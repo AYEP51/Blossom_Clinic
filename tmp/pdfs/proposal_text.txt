@@ -1,0 +1,212 @@
+--- PAGE 1 ---
+ITT626: BACK-END TECHNOLOGY
+Semester March – August 2026
+BACK-END TECHNOLOGY Case Study Report:
+[ Blossom Clinic, Clinic Queue, and Symptom Pre-Check
+Web Application Using QR-Code ]
+Prepared by:
+Name Student ID
+MUHAMAD ARIF HAZIQ BIN MOHD 2025117261
+YAZIHASMAWI
+Prepared for:
+TS. DR. NORKHUSHAINI BT AWANG
+(Leave this part blank. For lecturer’s comments only)
+Remarks:
+
+--- PAGE 2 ---
+TABLE OF CONTENT
+1.0 Introduction…………………………………………………………3
+1.1 project background………………………………………...…3
+1.2 problem statement………………………………………...….4
+1.3 objective…………………………………………………,,……5
+2.0 Module for each user………………………………………….…...5
+2.1 patient module……………………………………………...….5
+2.2 doctor module……………………………………………...…..6
+2.3 admin module……………………………………………..…...6
+3.0 Use Case……………………………………………………….……..7
+4.0 Flow Chart……………………………………………………….……8
+5.0 Entity Relationship Diagram………………………………….…...9
+6.0 User Interface……………………………………………………10-11
+6.1 Sign-in……………………………………………………..10-11
+6.2 Patient……………………………………………………..12-15
+References……………………………………………………………....16
+2
+
+--- PAGE 3 ---
+1.0 INTRODUCTION
+1.1 Project Background
+Patient flow is a significant concern in healthcare to deliver good services
+and patient trust. When patients go to a clinic, they are anticipating that they will
+be underserved and in a speedy manner. The study reveals that the close
+relationship exists between ineffective management of queues and patient
+dissatisfaction since long and unpredictable waiting time usually results in the
+frustration of patient anxiety and burnout in the staff (Hassan et al. 2022). Most
+clinics are still, today, using manual forms of registering clients which makes use
+of paper records. Such an outdated system of work can pose recreational
+bottlenecks that overload clinic employees with numerous tasks slowing down
+the speed of service delivery and congested and uncomfortable waiting lines for
+patients (Susilo et al. 2024).
+But it is a fact in most of the public clinics nowadays that people find
+themselves waiting in long queues as the present system is unable to
+accommodate the number of people per day. It is extremely normal to find
+patients coming too early in the morning not knowing their status in the queue
+only to spend hours in a packed room without knowing how long they should
+wait. A significant number of patients also do not have a proper access method
+of checking availability of appointments without leaving their houses. The
+absence of transparency implies that the patients are frustrated since they do not
+have the ability to decide on their time and cannot plan their visit easily.
+Therefore, this project aims to develop a website called Blossom Clinic for
+public clinics to help improve clinic service and provide patients with a
+transparent and efficient queuing experience.
+3
+
+--- PAGE 4 ---
+1.2 Problem Statement
+Even with new digital tools, there still are clinics that face major problems
+because they use old, manual systems. Patients usually experience problems
+when making appointments as they are not certain of which department they
+require and that results in their errors about the appointment making and
+wastage of time by the clinic (Qu Kai et al., 2025). Moreover, patients may spend
+a long time waiting in the clinic in such systems because they are not provided
+with real-time updates, and they are not told when it is their turn to be attended
+to, which may result in disappointments with the provided care (Hassan et al.,
+2022).
+However, these manual ways of working also create too much extra work
+for the clinic staff. When staff must process paper forms and check-ins by hand,
+the work becomes slower and there is a higher chance of making mistakes with
+patient data (Susilo et al., 2024). Some digital systems already exist, but they
+often have limits, such as failing to link with the pharmacy or failing to provide live
+updates to patients, which makes the experience less smooth (Suhaimi et al.,
+2025).
+Having no single, easy-to-use connected platform to handle all of them,
+patients believe that they need no control over their appointments and can barely
+communicate with physicians (Kharosheh et al., 2023). This disconnection can
+be a bad experience, since patrons end up wasting time in the dark when
+deciding how far along the queue they are.
+Thus, the combination of symptom checks and a real live queue tracking
+is created in a web application for clinic monitoring and mobile application for
+outpatients. This system can resolve the issue between manual methods and the
+contemporary digital comfort. Qr-Code is also introduced in this project to ensure
+the patients confirmation, they must scan the code physically and then the queue
+number will be assigned on mobile apps. Blossom Clinic will focus, save time
+and maintain the best experience for patients.
+4
+
+--- PAGE 5 ---
+1.3 Objective
+● To design a Clinic Queue and Symptom pre-check Web Application
+● To develop a Clinic Queue and Symptom pre-check Web Application
+● To evaluate the functionality of the proposed web application
+2.0 MODULE FOR EACH USER
+2.1 Patient Module
+Table 2.1.1: Patient Module
+Modules Functions
+Register account
+login/Logout to the system
+View Clinic Menu
+Book Appointment
+Make Online Payment
+Patient View Booking List
+Scan Clinic Qr-Code
+Queue Number Automatically
+Generated
+View Digital Queue Status
+View Booking History
+Edit Profile
+5
+
+--- PAGE 6 ---
+2.2 Doctor Module
+Table 2.1.2: Doctor Module
+Modules Functions
+Login/Logout to the system
+View appointment list
+View patient queue
+Doctor
+Call next patient
+Update patient medical records
+View history/report
+Edit Profile
+2.3 Admin Module
+Table 2.1.3: Admin Module
+Modules Functions
+Login/Logout to the system
+Manage patient account
+Manage doctor account
+Manage appointment details
+Admin
+View patient queue
+Manage payment record
+View Report
+Generate Report
+6
+
+--- PAGE 7 ---
+3.0 USE CASE
+Figure 3.0.1: Blossom Clinic Use Case Diagram
+7
+
+--- PAGE 8 ---
+4.0 FLOW CHART
+Figure 4.0.1: Clinic Blossom Flow Chart
+8
+
+--- PAGE 9 ---
+5.0 ENTITY RELATIONSHIP DIAGRAM (ERD)
+Figure 5.0.1: Clinic Blossom Entity Relationship Diagram (ERD)
+9
+
+--- PAGE 10 ---
+6.0 USER INTERFACE
+6.1 Sign-in
+Figure 6.1.1: Sign-In Page (Login)
+10
+
+--- PAGE 11 ---
+Figure 6.1.2: Sign-In Page (Register)
+11
+
+--- PAGE 12 ---
+6.2 Patient
+Figure 6.2.1: Clinic Home Page
+Figure 6.2.2: Clinic Booking with pre-check symptoms
+12
+
+--- PAGE 13 ---
+Figure 6.2.3: Transaction or Payment Page
+Figure 6.2.4: Queue number announcement Page
+13
+
+--- PAGE 14 ---
+Figure 6.2.5: Scan Qr-Code Page
+Figure 6.2.6: consultation summary page
+14
+
+--- PAGE 15 ---
+Figure 6.2.7: Report page
+Figure 6.2.8: Booking and Payment History
+15
+
+--- PAGE 16 ---
+REFERENCES
+Hassan, H. A., Ibrahim, S., & Badran, F. M. (2022). Queue Management system
+and its relation with Patient Satisfaction of Outpatient Clinics. Egyptian Journal
+of Nursing and Health Sciences, 3(1),225-245.
+https://journals.ekb.eg/article_327887_8a59e52ad3c05d7d8b189940452a3a14.p
+df
+KHAROSHEH, B., & JAWABREH, T. (2023). Clinic App and Website (Doctoral
+dissertation, AN-NAJAH NATIONAL
+UNIVERSITY).https://repository.najah.edu/server/api/core/bitstreams/0e0b505e-0
+b14-4be1-87e6-ab12be181a3a/content
+QU KAI, W. K. A., & Singh, P. R. SMART HOSPITAL APPOINTMENT SYSTEM
+BASED ON WEB TECHNOLOGY.
+https://ftsm.ukm.my/v6/public/assets/file/technicalreport/A192201_TReport.pdf
+Suhaimi, N. H. S. (2025). DEVELOPING WEB-BASED QUEUE MANAGEMENT
+IN OUTPATIENT CLINICS WITH QKLINIK. International Journal of Software
+Engineering and Computer Systems, 11(2), 147-159.
+https://journal.ump.edu.my/ijsecs/article/view/13142
+Susilo, H., Ihksan, M., Abdillah, N., & Fauzi, D. (2024). Transformation of Patient
+Queuing System at Medika Saintika Clinic based on Web. Journal of Medical
+Record and Infomation Technologi (JOMRIT), 2(1), 17-24.
+https://jurnal.syedzasaintika.ac.id/index.php/jomrit/article/view/2741
+16
