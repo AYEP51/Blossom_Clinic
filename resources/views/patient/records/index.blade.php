@@ -11,8 +11,8 @@
             <span class="status-pill">{{ $records->count() }} records</span>
         </div>
         <form class="search-form" method="GET" action="{{ route('patient.records.index') }}">
-            <input name="search" value="{{ $search }}" placeholder="Search diagnosis, medicine, or doctor">
-            <button class="btn btn-secondary" type="submit">Search</button>
+            <input name="search" value="{{ $search }}" placeholder="Search diagnosis, treatment, medicine, doctor, date, payment, queue, or notes">
+            <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('patient.records.index') }}">Clear</a>
             @endif
@@ -37,7 +37,7 @@
                             <td>{{ $record->diagnosis }}</td>
                             <td>{{ $record->medicine ?: '-' }}</td>
                             <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
-                            <td><a class="btn btn-primary btn-small" href="{{ route('patient.records.report', $record) }}">View Report</a></td>
+                            <td><a class="btn btn-primary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="file-text"></i> View Report</a></td>
                         </tr>
                     @empty
                         <tr>

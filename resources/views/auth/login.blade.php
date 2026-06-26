@@ -13,7 +13,8 @@
         </div>
 
         @if (session('status'))
-            <div class="panel" style="margin-bottom:16px;">
+            <div class="alert-toast success" style="margin-bottom:16px;">
+                <i data-lucide="check-circle-2"></i>
                 <strong>{{ session('status') }}</strong>
             </div>
         @endif

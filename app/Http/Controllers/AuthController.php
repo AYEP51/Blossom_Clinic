@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -52,49 +51,93 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'exists:users,email'],
         ]);
 
-        $token = Str::random(64);
+        $code = (string) random_int(100000, 999999);
 
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $validated['email']],
             [
-                'token' => Hash::make($token),
+                'token' => Hash::make($code),
                 'created_at' => now(),
             ]
         );
 
-        return back()->with([
-            'status' => 'Password reset link generated successfully.',
-            'reset_link' => route('password.reset', ['token' => $token, 'email' => $validated['email']]),
+        $request->session()->put('password_reset_email', $validated['email']);
+        $request->session()->forget('password_reset_verified');
+
+        return redirect()->route('password.verify')->with([
+            'status' => 'Verification code sent. Enter the 6-digit code to continue.',
+            'dev_code' => app()->environment(['local', 'testing']) ? $code : null,
+        ]);
+    }
+
+    public function showPasswordVerification(Request $request)
+    {
+        if (! $request->session()->has('password_reset_email')) {
+            return redirect()->route('password.request');
+        }
+
+        return view('auth.verify-password-code', [
+            'email' => $request->session()->get('password_reset_email'),
+        ]);
+    }
+
+    public function verifyPasswordCode(Request $request)
+    {
+        $email = $request->session()->get('password_reset_email');
+
+        if (! $email) {
+            return redirect()->route('password.request');
+        }
+
+        $validated = $request->validate([
+            'code' => ['required', 'digits:6'],
+        ]);
+
+        $reset = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (! $reset || now()->diffInMinutes($reset->created_at) > 15 || ! Hash::check($validated['code'], $reset->token)) {
+            return back()->withErrors(['code' => 'The verification code is invalid or expired.']);
+        }
+
+        $request->session()->put('password_reset_verified', true);
+
+        return redirect()->route('password.new')->with('status', 'Verification successful. Create your new password.');
+    }
+
+    public function showNewPassword(Request $request)
+    {
+        if (! $request->session()->get('password_reset_verified')) {
+            return redirect()->route('password.request');
+        }
+
+        return view('auth.reset-password', [
+            'email' => $request->session()->get('password_reset_email'),
         ]);
     }
 
     public function showResetPassword(Request $request, string $token)
     {
-        return view('auth.reset-password', [
-            'token' => $token,
-            'email' => $request->query('email'),
-        ]);
+        return redirect()->route('password.request')->with('status', 'Please verify your email before creating a new password.');
     }
 
     public function resetPassword(Request $request)
     {
+        if (! $request->session()->get('password_reset_verified')) {
+            return redirect()->route('password.request');
+        }
+
+        $email = $request->session()->get('password_reset_email');
+
         $validated = $request->validate([
-            'email' => ['required', 'email', 'exists:users,email'],
-            'token' => ['required', 'string'],
             'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
-        $reset = DB::table('password_reset_tokens')->where('email', $validated['email'])->first();
-
-        if (! $reset || ! Hash::check($validated['token'], $reset->token)) {
-            return back()->withErrors(['email' => 'This password reset link is invalid or expired.']);
-        }
-
-        User::where('email', $validated['email'])->update([
+        User::where('email', $email)->update([
             'password' => Hash::make($validated['password']),
         ]);
 
-        DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+        $request->session()->forget(['password_reset_email', 'password_reset_verified']);
 
         return redirect()->route('login')->with('status', 'Password updated. Please sign in with your new password.');
     }

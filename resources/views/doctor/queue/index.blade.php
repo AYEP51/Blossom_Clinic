@@ -8,28 +8,28 @@
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">
-                <span class="metric-icon">W</span>
+                <span class="metric-icon"><i data-lucide="hourglass"></i></span>
                 <div>
                     <div class="metric-value">{{ $waitingQueues->where('queue_status', 'waiting')->count() }}</div>
                     <span class="muted">Waiting</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">C</span>
+                <span class="metric-icon"><i data-lucide="volume-2"></i></span>
                 <div>
                     <div class="metric-value">{{ $waitingQueues->where('queue_status', 'called')->count() }}</div>
                     <span class="muted">Called</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">R</span>
+                <span class="metric-icon"><i data-lucide="door-open"></i></span>
                 <div>
                     <div class="metric-value">{{ $doctor->room }}</div>
                     <span class="muted">Consultation Room</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">D</span>
+                <span class="metric-icon"><i data-lucide="check-check"></i></span>
                 <div>
                     <div class="metric-value">{{ $completedToday }}</div>
                     <span class="muted">Completed Today</span>
@@ -42,12 +42,12 @@
                 <h2>Live Patient Queue</h2>
                 <form method="POST" action="{{ route('doctor.queue.call-next') }}">
                     @csrf
-                    <button class="btn btn-primary" type="submit">Call Next Patient</button>
+                    <button class="btn btn-primary" type="submit"><i data-lucide="megaphone"></i> Call Next Patient</button>
                 </form>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.queue.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, phone, queue number, or status">
-                <button class="btn btn-secondary" type="submit">Search</button>
+                <input name="search" value="{{ $search }}" placeholder="Search patient, appointment, payment, queue, status, date, room, or amount">
+                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('doctor.queue.index') }}">Clear</a>
                 @endif

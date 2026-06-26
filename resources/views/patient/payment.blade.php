@@ -37,19 +37,22 @@
                 <form class="panel form-stack" method="POST" action="{{ route('patient.payment.pay', $appointment) }}">
                     @csrf
                     <div class="panel-title">
-                        <h3>Payment Summary</h3>
+                        <h3>FPX Payment Summary</h3>
                     </div>
                     <p>Consultation Fee: <strong>RM {{ number_format($appointment->payment->payment_amount, 2) }}</strong></p>
                     <p>Total Due: <strong>RM {{ number_format($appointment->payment->payment_amount, 2) }}</strong></p>
+                    <p class="muted">Your appointment slot is reserved while this FPX session is pending. If payment is cancelled or expires, the slot is released automatically.</p>
                     <div class="payment-methods">
-                        @foreach (['FPX', 'Touch n Go', 'Boost', 'GrabPay'] as $method)
-                            <label class="radio-tile">
-                                <input type="radio" name="payment_method" value="{{ $method }}" @checked($loop->first)>
-                                <span>{{ $method }}</span>
-                            </label>
-                        @endforeach
+                        <label class="radio-tile">
+                            <input type="radio" name="payment_method" value="FPX Online Banking" checked>
+                            <span><i data-lucide="landmark"></i> FPX Online Banking</span>
+                        </label>
                     </div>
-                    <button class="btn btn-primary btn-wide" type="submit">Confirm &amp; Pay RM {{ number_format($appointment->payment->payment_amount, 2) }}</button>
+                    @if ($appointment->payment->payment_status === 'pending')
+                        <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="external-link"></i> Continue to Secure FPX</button>
+                    @else
+                        <a class="btn btn-secondary btn-wide" href="{{ route('patient.appointments.create') }}">Book A New Slot</a>
+                    @endif
                 </form>
             </div>
         </section>
@@ -59,7 +62,7 @@
                 <div>
                     <span class="muted">Queue in progress</span>
                     <span class="queue-number rose">{{ $appointment->queue->queue_number ?? 'Pending' }}</span>
-                    <span class="muted">Your queue number is secured after payment and physical QR scan.</span>
+                    <span class="muted">Your attendance QR appears after successful payment. Queue number is assigned after clinic scan.</span>
                 </div>
                 <span class="queue-divider"></span>
                 <div>

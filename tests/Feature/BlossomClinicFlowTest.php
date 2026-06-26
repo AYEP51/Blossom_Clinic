@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Doctor;
+use App\Models\Appointment;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class BlossomClinicFlowTest extends TestCase
@@ -54,13 +56,26 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('admin.reports.index'))->assertOk()->assertSee('Payment For Each Doctor');
     }
 
-    public function test_forgot_password_generates_reset_link(): void
+    public function test_forgot_password_uses_same_site_verification_flow(): void
     {
         $this->get(route('password.request'))->assertOk()->assertSee('Reset Password');
 
         $this->post(route('password.email'), ['email' => 'patient@blossom.test'])
-            ->assertSessionHas('reset_link')
+            ->assertRedirect(route('password.verify'))
+            ->assertSessionHas('dev_code')
             ->assertSessionHas('status');
+
+        $code = session('dev_code');
+
+        $this->post(route('password.verify.store'), ['code' => $code])
+            ->assertRedirect(route('password.new'));
+
+        $this->post(route('password.update'), [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertRedirect(route('login'));
+
+        $this->assertTrue(Hash::check('new-password', User::where('email', 'patient@blossom.test')->first()->password));
     }
 
     public function test_patient_cannot_book_an_already_taken_slot(): void
@@ -77,5 +92,44 @@ class BlossomClinicFlowTest extends TestCase
                 'reason' => 'Duplicate slot test',
             ])
             ->assertSessionHasErrors('appointment_time');
+    }
+
+    public function test_cancelled_payment_releases_appointment_slot(): void
+    {
+        $user = User::where('email', 'patient@blossom.test')->firstOrFail();
+        $doctor = Doctor::where('email', 'doctor@blossom.test')->firstOrFail();
+        $date = today()->addDays(30)->toDateString();
+
+        Appointment::whereDate('appointment_date', $date)
+            ->where('appointment_time', '12:30:00')
+            ->delete();
+
+        $this->actingAs($user)
+            ->post(route('patient.appointments.store'), [
+                'doctor_id' => $doctor->id,
+                'appointment_date' => $date,
+                'appointment_time' => '12:30',
+                'symptom_details' => ['Headache'],
+                'reason' => 'Payment cancellation test',
+            ])
+            ->assertRedirect();
+
+        $appointment = $user->patient->appointments()->whereDate('appointment_date', $date)->firstOrFail();
+
+        $this->actingAs($user)
+            ->post(route('patient.payment.checkout.cancel', $appointment->payment))
+            ->assertRedirect(route('patient.appointments.index'));
+
+        $response = $this->actingAs($user)
+            ->post(route('patient.appointments.store'), [
+                'doctor_id' => $doctor->id,
+                'appointment_date' => $date,
+                'appointment_time' => '12:30',
+                'symptom_details' => ['Headache'],
+                'reason' => 'Released slot test',
+            ]);
+
+        $newAppointment = $user->patient->appointments()->latest('id')->first();
+        $response->assertRedirect(route('patient.payment', $newAppointment));
     }
 }

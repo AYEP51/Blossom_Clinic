@@ -8,28 +8,28 @@
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">
-                <span class="metric-icon">R</span>
+                <span class="metric-icon"><i data-lucide="file-heart"></i></span>
                 <div>
                     <div class="metric-value">{{ $records->count() }}</div>
                     <span class="muted">Medical Records</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">C</span>
+                <span class="metric-icon"><i data-lucide="calendar-check"></i></span>
                 <div>
                     <div class="metric-value">{{ $completedAppointments->count() }}</div>
                     <span class="muted">Completed Appointments</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">P</span>
+                <span class="metric-icon"><i data-lucide="users"></i></span>
                 <div>
                     <div class="metric-value">{{ $records->pluck('patient_id')->unique()->count() }}</div>
                     <span class="muted">Patients Handled</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">DR</span>
+                <span class="metric-icon"><i data-lucide="stethoscope"></i></span>
                 <div>
                     <div class="metric-value">{{ $doctor->room }}</div>
                     <span class="muted">{{ $doctor->specialization }}</span>
@@ -42,8 +42,8 @@
                 <h2>Consultation History</h2>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.records.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, diagnosis, or medicine">
-                <button class="btn btn-secondary" type="submit">Search</button>
+                <input name="search" value="{{ $search }}" placeholder="Search patient, diagnosis, treatment, medicine, notes, payment, date, or queue">
+                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('doctor.records.index') }}">Clear</a>
                 @endif

@@ -8,28 +8,28 @@
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">
-                <span class="metric-icon">A</span>
+                <span class="metric-icon"><i data-lucide="calendar-days"></i></span>
                 <div>
                     <div class="metric-value">{{ $appointments->count() }}</div>
                     <span class="muted">Total Bookings</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">U</span>
+                <span class="metric-icon"><i data-lucide="calendar-clock"></i></span>
                 <div>
                     <div class="metric-value">{{ $upcomingAppointments->count() }}</div>
                     <span class="muted">Upcoming</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">C</span>
+                <span class="metric-icon"><i data-lucide="calendar-check"></i></span>
                 <div>
                     <div class="metric-value">{{ $completedAppointments->count() }}</div>
                     <span class="muted">Completed</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">Q</span>
+                <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
                 <div>
                     <div class="metric-value">{{ $appointments->first()?->queue?->queue_number ?? '-' }}</div>
                     <span class="muted">Latest Queue</span>
@@ -40,11 +40,11 @@
         <section class="panel">
             <div class="panel-title">
                 <h2>Appointment List</h2>
-                <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
+                <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
             </div>
             <form class="search-form" method="GET" action="{{ route('patient.appointments.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, or reason">
-                <button class="btn btn-secondary" type="submit">Search</button>
+                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, reason, date, payment, queue, amount, or room">
+                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
                 @endif

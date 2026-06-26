@@ -14,6 +14,7 @@ class AdminProfile extends Model
         'admin_name',
         'email',
         'phone_number',
+        'avatar',
     ];
 
     public function user()

@@ -10,9 +10,23 @@
             <h2>Patient Profile</h2>
             <span class="status-pill success">Active</span>
         </div>
-        <form class="form-stack" method="POST" action="{{ route('patient.profile.update') }}">
+        <form class="form-stack" method="POST" action="{{ route('patient.profile.update') }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            <div class="profile-editor">
+                <div class="avatar-preview">
+                    @if ($patient->avatar)
+                        <img src="{{ asset($patient->avatar) }}" alt="{{ $patient->patient_name }}">
+                    @else
+                        <span>{{ collect(explode(' ', $patient->patient_name))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('') }}</span>
+                    @endif
+                </div>
+                <div class="field">
+                    <label>Profile Picture</label>
+                    <input name="avatar" type="file" accept="image/png,image/jpeg,image/webp">
+                    @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
+                </div>
+            </div>
             <div class="form-grid">
                 <div class="field"><label>Full Name</label><input name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></div>
                 <div class="field"><label>IC Number</label><input name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></div>
@@ -27,6 +41,16 @@
                 </div>
                 <div class="field"><label>Date of Birth</label><input name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></div>
                 <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
+            </div>
+
+            <div class="section-divider"></div>
+            <div class="panel-title">
+                <h2>Security Settings</h2>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>Current Password</label><input name="current_password" type="password" autocomplete="current-password"></div>
+                <div class="field"><label>New Password</label><input name="password" type="password" autocomplete="new-password"></div>
+                <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
             </div>
             <button class="btn btn-primary" type="submit">Save Profile</button>
         </form>

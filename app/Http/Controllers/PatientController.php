@@ -7,15 +7,21 @@ use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Models\MedicalRecord;
 use App\Models\Payment;
+use App\Services\AppointmentPaymentService;
+use App\Services\HostedPaymentGateway;
+use App\Support\ClinicCodes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class PatientController extends Controller
 {
     public function dashboard()
     {
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+
         $patient = $this->patient();
         $appointments = $patient->appointments()
             ->with(['doctor', 'payment', 'queue', 'medicalRecord'])
@@ -45,7 +51,9 @@ class PatientController extends Controller
 
     public function createAppointment()
     {
-        $bookedSlots = Appointment::where('appointment_status', '!=', 'cancelled')
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+
+        $bookedSlots = Appointment::whereNotNull('active_slot_key')
             ->orderBy('appointment_date')
             ->orderBy('appointment_time')
             ->get(['appointment_date', 'appointment_time'])
@@ -65,19 +73,9 @@ class PatientController extends Controller
     {
         $patient = $this->patient();
         $search = $request->query('search');
-        $appointments = $patient->appointments()
-            ->with(['doctor', 'payment', 'queue', 'medicalRecord'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('reason', 'like', "%{$search}%")
-                        ->orWhere('appointment_status', 'like', "%{$search}%")
-                        ->orWhere('symptom_details', 'like', "%{$search}%")
-                        ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"));
-                });
-            })
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
-            ->get();
+        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'medicalRecord']);
+        $this->applyAppointmentSearch($query, $search);
+        $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
 
         return view('patient.appointments.index', [
             'patient' => $patient,
@@ -99,9 +97,10 @@ class PatientController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $slotTaken = Appointment::where('appointment_status', '!=', 'cancelled')
-            ->whereDate('appointment_date', $validated['appointment_date'])
-            ->where('appointment_time', \Carbon\Carbon::parse($validated['appointment_time'])->format('H:i:s'))
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+
+        $activeSlotKey = ClinicCodes::activeSlotKey($validated['appointment_date'], $validated['appointment_time']);
+        $slotTaken = Appointment::where('active_slot_key', $activeSlotKey)
             ->exists();
 
         if ($slotTaken) {
@@ -115,6 +114,7 @@ class PatientController extends Controller
             'doctor_id' => $validated['doctor_id'],
             'appointment_date' => $validated['appointment_date'],
             'appointment_time' => $validated['appointment_time'],
+            'active_slot_key' => $activeSlotKey,
             'symptom_details' => $validated['symptom_details'],
             'reason' => $validated['reason'] ?? 'Consultation for selected symptoms',
             'appointment_status' => 'payment_required',
@@ -122,13 +122,14 @@ class PatientController extends Controller
 
         $appointment->payment()->create([
             'payment_amount' => 80.00,
-            'payment_method' => 'FPX',
+            'payment_method' => 'FPX Online Banking',
             'payment_status' => 'pending',
+            'expires_at' => now()->addMinutes(15),
         ]);
 
         $appointment->queue()->create([
             'queue_status' => 'pending_payment',
-            'qr_code' => $this->uniqueQrCode('BC-PENDING'),
+            'qr_code' => ClinicCodes::uniqueQrCode('BC-PENDING'),
             'room' => $appointment->doctor->room,
         ]);
 
@@ -138,6 +139,12 @@ class PatientController extends Controller
     public function payment(Appointment $appointment)
     {
         $this->authorizePatientAppointment($appointment);
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+        $appointment->refresh();
+
+        if ($appointment->payment?->payment_status === 'paid') {
+            return redirect()->route('patient.queue.activation', $appointment);
+        }
 
         return view('patient.payment', [
             'patient' => $this->patient(),
@@ -163,13 +170,7 @@ class PatientController extends Controller
             'appointments' => $appointments,
             'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))
                 ->with('appointment.doctor')
-                ->when($search, function ($query) use ($search) {
-                    $query->where(function ($query) use ($search) {
-                        $query->where('payment_method', 'like', "%{$search}%")
-                            ->orWhere('payment_status', 'like', "%{$search}%")
-                            ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
-                    });
-                })
+                ->tap(fn ($query) => $this->applyPaymentSearch($query, $search))
                 ->orderBy('payment_date')
                 ->orderBy('id')
                 ->get(),
@@ -179,27 +180,29 @@ class PatientController extends Controller
         ]);
     }
 
-    public function pay(Request $request, Appointment $appointment)
+    public function pay(Request $request, Appointment $appointment, HostedPaymentGateway $gateway)
     {
         $this->authorizePatientAppointment($appointment);
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+        $appointment->refresh()->load(['payment', 'patient', 'doctor']);
 
-        $validated = $request->validate([
-            'payment_method' => ['required', 'string', 'max:50'],
+        $request->validate([
+            'payment_method' => ['required', Rule::in(['FPX Online Banking'])],
         ]);
 
-        $appointment->payment()->update([
-            'payment_method' => $validated['payment_method'],
-            'payment_status' => 'paid',
-            'payment_date' => now(),
-        ]);
+        if ($appointment->payment?->payment_status !== 'pending') {
+            return redirect()->route('patient.appointments.index')->with('status', 'This payment session is no longer active. Please book a new appointment slot.');
+        }
 
-        $appointment->update(['appointment_status' => 'awaiting_qr_scan']);
-        $appointment->queue()->update([
-            'queue_status' => 'awaiting_scan',
-            'qr_code' => $this->uniqueQrCode('BC-ATTEND-' . now()->format('Ymd')),
-        ]);
+        try {
+            $payment = $gateway->createCheckout($appointment->payment);
+        } catch (\Throwable $exception) {
+            report($exception);
 
-        return redirect()->route('patient.queue.activation', $appointment);
+            return back()->withErrors(['payment_method' => 'Unable to open the FPX payment gateway. Please try again in a moment.']);
+        }
+
+        return redirect($payment->checkout_url);
     }
 
     public function queueActivation(Appointment $appointment)
@@ -225,7 +228,7 @@ class PatientController extends Controller
 
         $queue = $appointment->queue;
         $queue->update([
-            'queue_number' => $queue->queue_number ?? $this->nextQueueNumber(),
+            'queue_number' => $queue->queue_number ?? ClinicCodes::nextQueueNumber(),
             'queue_status' => 'waiting',
             'check_in_time' => now(),
             'room' => $appointment->doctor->room,
@@ -257,18 +260,9 @@ class PatientController extends Controller
     {
         $patient = $this->patient();
         $search = $request->query('search');
-        $appointments = $patient->appointments()
-            ->with(['doctor', 'payment', 'queue'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('appointment_status', 'like', "%{$search}%")
-                        ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"))
-                        ->orWhereHas('queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
-                });
-            })
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
-            ->get();
+        $query = $patient->appointments()->with(['doctor', 'payment', 'queue']);
+        $this->applyAppointmentSearch($query, $search);
+        $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
         $activeAppointment = $appointments->first(fn ($appointment) => ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
 
@@ -329,8 +323,14 @@ class PatientController extends Controller
                 ->when($search, function ($query) use ($search) {
                     $query->where(function ($query) use ($search) {
                         $query->where('diagnosis', 'like', "%{$search}%")
+                            ->orWhere('treatment', 'like', "%{$search}%")
                             ->orWhere('medicine', 'like', "%{$search}%")
-                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                            ->orWhere('notes', 'like', "%{$search}%")
+                            ->orWhere('prescription_record', 'like', "%{$search}%")
+                            ->orWhere('record_date', 'like', "%{$search}%")
+                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
+                            ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
+                            ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
                     });
                 })
                 ->orderBy('record_date')
@@ -345,7 +345,9 @@ class PatientController extends Controller
         $doctors = Doctor::when($search, fn ($query) => $query
                 ->where('doctor_name', 'like', "%{$search}%")
                 ->orWhere('specialization', 'like', "%{$search}%")
-                ->orWhere('room', 'like', "%{$search}%"))
+                ->orWhere('room', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('phone_number', 'like', "%{$search}%"))
             ->orderBy('doctor_name')
             ->get();
 
@@ -385,13 +387,31 @@ class PatientController extends Controller
             'gender' => ['required', Rule::in(['Male', 'Female'])],
             'date_of_birth' => ['nullable', 'date'],
             'address' => ['nullable', 'string', 'max:255'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'current_password' => ['nullable', 'required_with:password', 'current_password'],
+            'password' => ['nullable', 'confirmed', 'min:8'],
         ]);
 
+        if ($request->hasFile('avatar')) {
+            $validated['avatar'] = $this->storeAvatar($request, $patient->avatar);
+        } else {
+            unset($validated['avatar']);
+        }
+
+        $password = $validated['password'] ?? null;
+        unset($validated['current_password'], $validated['password'], $validated['password_confirmation']);
+
         $patient->update($validated);
-        $patient->user?->update([
+        $userData = [
             'name' => $validated['patient_name'],
             'email' => $validated['email'],
-        ]);
+        ];
+
+        if ($password) {
+            $userData['password'] = Hash::make($password);
+        }
+
+        $patient->user?->update($userData);
 
         return back()->with('status', 'Profile updated successfully.');
     }
@@ -410,23 +430,79 @@ class PatientController extends Controller
         abort_if($appointment->patient_id !== $this->patient()->id, 403);
     }
 
-    private function nextQueueNumber(): string
+    private function applyAppointmentSearch($query, ?string $search): void
     {
-        $maxNumber = ClinicQueue::whereDate('check_in_time', today())
-            ->whereNotNull('queue_number')
-            ->pluck('queue_number')
-            ->map(fn ($number) => (int) preg_replace('/\D+/', '', $number))
-            ->max() ?? 0;
+        if (! filled($search)) {
+            return;
+        }
 
-        return 'A ' . str_pad((string) ($maxNumber + 1), 3, '0', STR_PAD_LEFT);
+        $like = '%' . trim($search) . '%';
+        $query->where(function ($query) use ($like) {
+            $query->where('reason', 'like', $like)
+                ->orWhere('appointment_status', 'like', $like)
+                ->orWhere('symptom_details', 'like', $like)
+                ->orWhere('appointment_date', 'like', $like)
+                ->orWhere('appointment_time', 'like', $like)
+                ->orWhere('active_slot_key', 'like', $like)
+                ->orWhereHas('doctor', fn ($doctor) => $doctor
+                    ->where('doctor_name', 'like', $like)
+                    ->orWhere('specialization', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('room', 'like', $like))
+                ->orWhereHas('payment', fn ($payment) => $payment
+                    ->where('payment_method', 'like', $like)
+                    ->orWhere('payment_status', 'like', $like)
+                    ->orWhere('payment_amount', 'like', $like)
+                    ->orWhere('payment_date', 'like', $like)
+                    ->orWhere('gateway_provider', 'like', $like)
+                    ->orWhere('gateway_reference', 'like', $like))
+                ->orWhereHas('queue', fn ($queue) => $queue
+                    ->where('queue_number', 'like', $like)
+                    ->orWhere('queue_status', 'like', $like)
+                    ->orWhere('qr_code', 'like', $like)
+                    ->orWhere('room', 'like', $like));
+        });
     }
 
-    private function uniqueQrCode(string $prefix): string
+    private function applyPaymentSearch($query, ?string $search): void
     {
-        do {
-            $code = $prefix . '-' . Str::upper(Str::random(10));
-        } while (ClinicQueue::where('qr_code', $code)->exists());
+        if (! filled($search)) {
+            return;
+        }
 
-        return $code;
+        $like = '%' . trim($search) . '%';
+        $query->where(function ($query) use ($like) {
+            $query->where('payment_method', 'like', $like)
+                ->orWhere('payment_status', 'like', $like)
+                ->orWhere('payment_amount', 'like', $like)
+                ->orWhere('payment_date', 'like', $like)
+                ->orWhere('gateway_provider', 'like', $like)
+                ->orWhere('gateway_reference', 'like', $like)
+                ->orWhereHas('appointment', fn ($appointment) => $appointment
+                    ->where('appointment_status', 'like', $like)
+                    ->orWhere('appointment_date', 'like', $like)
+                    ->orWhere('appointment_time', 'like', $like)
+                    ->orWhere('reason', 'like', $like))
+                ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
+                    ->where('doctor_name', 'like', $like)
+                    ->orWhere('specialization', 'like', $like)
+                    ->orWhere('room', 'like', $like));
+        });
+    }
+
+    private function storeAvatar(Request $request, ?string $currentAvatar): string
+    {
+        $directory = public_path('uploads/profiles');
+        File::ensureDirectoryExists($directory);
+
+        if ($currentAvatar && str_starts_with($currentAvatar, 'uploads/profiles/')) {
+            File::delete(public_path($currentAvatar));
+        }
+
+        $file = $request->file('avatar');
+        $filename = 'patient-' . $this->patient()->id . '-' . time() . '.' . $file->getClientOriginalExtension();
+        $file->move($directory, $filename);
+
+        return 'uploads/profiles/' . $filename;
     }
 }

@@ -18,6 +18,7 @@ class Patient extends Model
         'gender',
         'date_of_birth',
         'address',
+        'avatar',
     ];
 
     protected $casts = [

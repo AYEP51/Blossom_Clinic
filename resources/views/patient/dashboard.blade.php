@@ -24,7 +24,7 @@
                             <h2>{{ $activeAppointment->doctor->doctor_name }}</h2>
                             <p class="muted">{{ $activeAppointment->doctor->specialization }}</p>
                             <p>{{ \Carbon\Carbon::parse($activeAppointment->appointment_time)->format('h:i A') }} · {{ $activeAppointment->doctor->room }}</p>
-                            <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}">View Details</a>
+                            <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}"><i data-lucide="eye"></i> View Details</a>
                         </div>
                     </div>
                 @else
@@ -38,38 +38,38 @@
                     <h2>Quick Actions</h2>
                 </div>
                 <div class="quick-grid">
-                    <a class="quick-action" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
-                    <a class="quick-action" href="{{ route('patient.queue.index') }}">My Queue</a>
-                    <a class="quick-action" href="{{ $activeAppointment ? route('patient.payment', $activeAppointment) : route('patient.history') }}">Make Payment</a>
-                    <a class="quick-action" href="{{ route('patient.records.latest') }}">Medical Records</a>
+                    <a class="quick-action" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
+                    <a class="quick-action" href="{{ route('patient.queue.index') }}"><i data-lucide="list-ordered"></i> My Queue</a>
+                    <a class="quick-action" href="{{ $activeAppointment ? route('patient.payment', $activeAppointment) : route('patient.history') }}"><i data-lucide="credit-card"></i> Make Payment</a>
+                    <a class="quick-action" href="{{ route('patient.records.latest') }}"><i data-lucide="file-heart"></i> Medical Records</a>
                 </div>
             </div>
         </section>
 
         <section class="metric-grid">
             <div class="metric-card">
-                <span class="metric-icon">A</span>
+                <span class="metric-icon"><i data-lucide="calendar-clock"></i></span>
                 <div>
                     <div class="metric-value">{{ $upcomingCount }}</div>
                     <span class="muted">Upcoming Appointments</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">Q</span>
+                <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
                 <div>
                     <div class="metric-value">{{ $activeQueue?->queue_number ?? '-' }}</div>
                     <span class="muted">Queue Number</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">C</span>
+                <span class="metric-icon"><i data-lucide="check-check"></i></span>
                 <div>
                     <div class="metric-value">{{ $completedCount }}</div>
                     <span class="muted">Completed Appointments</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon">RM</span>
+                <span class="metric-icon"><i data-lucide="badge-dollar-sign"></i></span>
                 <div>
                     <div class="metric-value">RM {{ number_format($outstandingPayment, 2) }}</div>
                     <span class="muted">Outstanding Payment</span>

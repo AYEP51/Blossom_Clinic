@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
+    Route::get('/forgot-password/verify', [AuthController::class, 'showPasswordVerification'])->name('password.verify');
+    Route::post('/forgot-password/verify', [AuthController::class, 'verifyPasswordCode'])->name('password.verify.store');
+    Route::get('/forgot-password/new-password', [AuthController::class, 'showNewPassword'])->name('password.new');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
@@ -28,6 +32,10 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/payments', [PatientController::class, 'payments'])->name('payments.index');
     Route::get('/appointments/{appointment}/payment', [PatientController::class, 'payment'])->name('payment');
     Route::post('/appointments/{appointment}/payment', [PatientController::class, 'pay'])->name('payment.pay');
+    Route::get('/payments/{payment}/checkout', [PaymentController::class, 'checkout'])->name('payment.checkout');
+    Route::post('/payments/{payment}/checkout/complete', [PaymentController::class, 'completeLocalCheckout'])->name('payment.checkout.complete');
+    Route::post('/payments/{payment}/checkout/cancel', [PaymentController::class, 'cancelLocalCheckout'])->name('payment.checkout.cancel');
+    Route::get('/payments/{payment}/return', [PaymentController::class, 'gatewayReturn'])->name('payment.return');
     Route::get('/queue', [PatientController::class, 'queue'])->name('queue.index');
     Route::get('/appointments/{appointment}/queue/activation', [PatientController::class, 'queueActivation'])->name('queue.activation');
     Route::post('/appointments/{appointment}/queue/scan', [PatientController::class, 'scanQr'])->name('queue.scan');
@@ -40,6 +48,8 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
     Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
 });
+
+Route::post('/payment-gateway/billplz/callback', [PaymentController::class, 'billplzCallback'])->name('payment.billplz.callback');
 
 Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () {
     Route::get('/dashboard', [DoctorController::class, 'dashboard'])->name('dashboard');

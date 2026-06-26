@@ -12,14 +12,18 @@
             </div>
         </div>
 
+        @if (session('status'))
+            <div class="alert-toast success" style="margin-bottom:16px;">
+                <strong>{{ session('status') }}</strong>
+            </div>
+        @endif
+
         <form class="form-stack" method="POST" action="{{ route('password.update') }}">
             @csrf
-            <input type="hidden" name="token" value="{{ $token }}">
 
             <div class="field">
                 <label for="email">Email Address</label>
-                <input id="email" name="email" type="email" value="{{ old('email', $email) }}" required>
-                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+                <input id="email" type="email" value="{{ $email }}" disabled>
             </div>
 
             <div class="field">
@@ -33,7 +37,7 @@
                 <input id="password_confirmation" name="password_confirmation" type="password" required>
             </div>
 
-            <button class="btn btn-primary btn-wide" type="submit">Update Password</button>
+            <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="key-round"></i> Update Password</button>
         </form>
     </main>
 @endsection

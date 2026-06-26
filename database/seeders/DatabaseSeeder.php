@@ -10,6 +10,7 @@ use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\ClinicCodes;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -111,6 +112,7 @@ class DatabaseSeeder extends Seeder
                 'symptom_details' => ['Fever', 'Cough', 'Fatigue'],
                 'reason' => 'Consultation for selected symptoms',
                 'appointment_status' => 'waiting',
+                'active_slot_key' => ClinicCodes::activeSlotKey(today()->toDateString(), '10:30:00'),
             ]
         );
 
@@ -118,7 +120,7 @@ class DatabaseSeeder extends Seeder
             ['appointment_id' => $activeAppointment->id],
             [
                 'payment_amount' => 80.00,
-                'payment_method' => 'FPX',
+                'payment_method' => 'FPX Online Banking',
                 'payment_status' => 'paid',
                 'payment_date' => now()->subMinutes(18),
             ]
@@ -148,6 +150,7 @@ class DatabaseSeeder extends Seeder
                 'symptom_details' => ['Sore Throat', 'Headache'],
                 'reason' => 'General consultation',
                 'appointment_status' => 'in_consultation',
+                'active_slot_key' => ClinicCodes::activeSlotKey(today()->toDateString(), '10:00:00'),
             ]
         );
 
@@ -155,7 +158,7 @@ class DatabaseSeeder extends Seeder
             ['appointment_id' => $servingAppointment->id],
             [
                 'payment_amount' => 80.00,
-                'payment_method' => 'FPX',
+                'payment_method' => 'FPX Online Banking',
                 'payment_status' => 'paid',
                 'payment_date' => now()->subMinutes(35),
             ]
@@ -185,6 +188,7 @@ class DatabaseSeeder extends Seeder
                 'symptom_details' => ['Fatigue', 'Muscle Ache'],
                 'reason' => 'Follow-up consultation',
                 'appointment_status' => 'completed',
+                'active_slot_key' => ClinicCodes::activeSlotKey(today()->subDays(7)->toDateString(), '09:00:00'),
             ]
         );
 
@@ -192,7 +196,7 @@ class DatabaseSeeder extends Seeder
             ['appointment_id' => $completedAppointment->id],
             [
                 'payment_amount' => 80.00,
-                'payment_method' => 'FPX',
+                'payment_method' => 'FPX Online Banking',
                 'payment_status' => 'paid',
                 'payment_date' => today()->subDays(7)->setTime(8, 45),
             ]

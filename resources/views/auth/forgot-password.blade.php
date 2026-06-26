@@ -13,12 +13,8 @@
         </div>
 
         @if (session('status'))
-            <div class="panel" style="margin-bottom:16px;">
+            <div class="alert-toast info" style="margin-bottom:16px;">
                 <strong>{{ session('status') }}</strong>
-                @if (session('reset_link'))
-                    <p class="muted">Development reset link:</p>
-                    <a class="text-link" href="{{ session('reset_link') }}">{{ session('reset_link') }}</a>
-                @endif
             </div>
         @endif
 
@@ -29,7 +25,7 @@
                 <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="Enter your email" required autofocus>
                 @error('email') <span class="field-error">{{ $message }}</span> @enderror
             </div>
-            <button class="btn btn-primary btn-wide" type="submit">Generate Reset Link</button>
+            <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="mail-check"></i> Send Verification Code</button>
             <p class="auth-switch"><a href="{{ route('login') }}">Back to Sign In</a></p>
         </form>
     </main>

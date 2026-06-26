@@ -5,6 +5,10 @@
         ?? $user->adminProfile?->admin_name
         ?? $user->name;
     $initials = collect(explode(' ', $displayName))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('');
+    $profileImage = $user->patient?->avatar
+        ?? $user->doctor?->avatar
+        ?? $user->adminProfile?->avatar
+        ?? null;
     $profileRoute = match ($user->role) {
         'doctor' => route('doctor.profile'),
         'admin' => route('admin.profile'),
@@ -28,29 +32,28 @@
     $patientActive = $activeAppointment ?? null;
     $navs = [
         'patient' => [
-            ['label' => 'Dashboard', 'route' => route('patient.dashboard'), 'match' => 'patient.dashboard', 'symbol' => 'H'],
-            ['label' => 'My Appointments', 'route' => route('patient.appointments.index'), 'match' => 'patient.appointments.index', 'symbol' => 'A'],
-            ['label' => 'Book Appointment', 'route' => route('patient.appointments.create'), 'match' => 'patient.appointments.create|patient.appointments.store', 'symbol' => '+'],
-            ['label' => 'My Queue', 'route' => route('patient.queue.index'), 'match' => 'patient.queue.*', 'symbol' => 'Q'],
-            ['label' => 'Payments', 'route' => route('patient.payments.index'), 'match' => 'patient.payments.*|patient.payment*', 'symbol' => 'RM'],
-            ['label' => 'Medical Records', 'route' => route('patient.records.index'), 'match' => 'patient.records.*', 'symbol' => 'R'],
-            ['label' => 'Clinic Menu', 'route' => route('patient.menu'), 'match' => 'patient.menu', 'symbol' => 'M'],
-            ['label' => 'Profile', 'route' => route('patient.profile'), 'match' => 'patient.profile', 'symbol' => 'P'],
+            ['label' => 'Dashboard', 'route' => route('patient.dashboard'), 'match' => 'patient.dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'My Appointments', 'route' => route('patient.appointments.index'), 'match' => 'patient.appointments.index', 'icon' => 'calendar-check'],
+            ['label' => 'Book Appointment', 'route' => route('patient.appointments.create'), 'match' => 'patient.appointments.create|patient.appointments.store', 'icon' => 'calendar-plus'],
+            ['label' => 'My Queue', 'route' => route('patient.queue.index'), 'match' => 'patient.queue.*', 'icon' => 'list-ordered'],
+            ['label' => 'Payments', 'route' => route('patient.payments.index'), 'match' => 'patient.payments.*|patient.payment*', 'icon' => 'credit-card'],
+            ['label' => 'Medical Records', 'route' => route('patient.records.index'), 'match' => 'patient.records.*', 'icon' => 'file-heart'],
+            ['label' => 'Clinic Menu', 'route' => route('patient.menu'), 'match' => 'patient.menu', 'icon' => 'stethoscope'],
         ],
         'doctor' => [
-            ['label' => 'Dashboard', 'route' => route('doctor.dashboard'), 'match' => 'doctor.dashboard', 'symbol' => 'D'],
-            ['label' => 'Appointment List', 'route' => route('doctor.appointments.index'), 'match' => 'doctor.appointments.*', 'symbol' => 'A'],
-            ['label' => 'Patient Queue', 'route' => route('doctor.queue.index'), 'match' => 'doctor.queue.*', 'symbol' => 'Q'],
-            ['label' => 'History Report', 'route' => route('doctor.records.index'), 'match' => 'doctor.records.*', 'symbol' => 'R'],
+            ['label' => 'Dashboard', 'route' => route('doctor.dashboard'), 'match' => 'doctor.dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'Appointment List', 'route' => route('doctor.appointments.index'), 'match' => 'doctor.appointments.*', 'icon' => 'clipboard-list'],
+            ['label' => 'Patient Queue', 'route' => route('doctor.queue.index'), 'match' => 'doctor.queue.*', 'icon' => 'list-ordered'],
+            ['label' => 'History Report', 'route' => route('doctor.records.index'), 'match' => 'doctor.records.*', 'icon' => 'file-clock'],
         ],
         'admin' => [
-            ['label' => 'Dashboard', 'route' => route('admin.dashboard'), 'match' => 'admin.dashboard', 'symbol' => 'D'],
-            ['label' => 'Patient Account', 'route' => route('admin.patients.index'), 'match' => 'admin.patients.*', 'symbol' => 'P'],
-            ['label' => 'Doctor Account', 'route' => route('admin.doctors.index'), 'match' => 'admin.doctors.*', 'symbol' => 'DR'],
-            ['label' => 'Appointment Details', 'route' => route('admin.appointments.index'), 'match' => 'admin.appointments.*', 'symbol' => 'A'],
-            ['label' => 'Patient Queue', 'route' => route('admin.queue.index'), 'match' => 'admin.queue.*', 'symbol' => 'Q'],
-            ['label' => 'Payment Record', 'route' => route('admin.payments.index'), 'match' => 'admin.payments.*', 'symbol' => '$'],
-            ['label' => 'Report', 'route' => route('admin.reports.index'), 'match' => 'admin.reports.*', 'symbol' => 'R'],
+            ['label' => 'Dashboard', 'route' => route('admin.dashboard'), 'match' => 'admin.dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'Patient Account', 'route' => route('admin.patients.index'), 'match' => 'admin.patients.*', 'icon' => 'users'],
+            ['label' => 'Doctor Account', 'route' => route('admin.doctors.index'), 'match' => 'admin.doctors.*', 'icon' => 'user-round-check'],
+            ['label' => 'Appointment Details', 'route' => route('admin.appointments.index'), 'match' => 'admin.appointments.*', 'icon' => 'calendar-days'],
+            ['label' => 'Patient Queue', 'route' => route('admin.queue.index'), 'match' => 'admin.queue.*', 'icon' => 'list-ordered'],
+            ['label' => 'Payment Record', 'route' => route('admin.payments.index'), 'match' => 'admin.payments.*', 'icon' => 'wallet-cards'],
+            ['label' => 'Report', 'route' => route('admin.reports.index'), 'match' => 'admin.reports.*', 'icon' => 'chart-no-axes-combined'],
         ],
     ];
 @endphp
@@ -62,6 +65,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Blossom Clinic')</title>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
     <div class="app-shell">
@@ -76,7 +80,7 @@
                         $isActive = collect(explode('|', $item['match']))->contains(fn ($pattern) => request()->routeIs($pattern));
                     @endphp
                     <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}">
-                        <span class="nav-icon">{{ $item['symbol'] }}</span>
+                        <span class="nav-icon"><i data-lucide="{{ $item['icon'] }}"></i></span>
                         <span>{{ $item['label'] }}</span>
                     </a>
                 @endforeach
@@ -92,26 +96,32 @@
                 <div class="topbar-actions">
                     <details class="notification-menu">
                         <summary>
-                            <span class="status-pill">{{ count($notifications) }} alerts</span>
+                            <span class="status-pill"><i data-lucide="bell"></i> {{ count($notifications) }} alerts</span>
                         </summary>
                         <div class="dropdown-panel">
                             <h3>Notifications</h3>
                             @foreach ($notifications as $notification)
-                                <p>{{ $notification }}</p>
+                                <p><i data-lucide="info"></i> {{ $notification }}</p>
                             @endforeach
                         </div>
                     </details>
 
                     <details class="profile-menu">
                         <summary class="user-chip">
-                            <span class="avatar">{{ $initials }}</span>
+                            <span class="avatar">
+                                @if ($profileImage)
+                                    <img src="{{ asset($profileImage) }}" alt="{{ $displayName }}">
+                                @else
+                                    {{ $initials }}
+                                @endif
+                            </span>
                             <span>{{ $displayName }}</span>
                         </summary>
                         <div class="dropdown-panel">
-                            <a class="dropdown-link" href="{{ $profileRoute }}">Edit Profile</a>
+                            <a class="dropdown-link" href="{{ $profileRoute }}"><i data-lucide="settings"></i> Profile Settings</a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
-                                <button class="dropdown-link danger" type="submit">Log Out</button>
+                                <button class="dropdown-link danger" type="submit"><i data-lucide="log-out"></i> Log Out</button>
                             </form>
                         </div>
                     </details>
@@ -120,15 +130,17 @@
 
             <main class="main-content">
                 @if (session('status'))
-                    <div class="panel" style="margin-bottom:18px;">
+                    <div class="alert-toast success" style="margin-bottom:18px;">
+                        <i data-lucide="check-circle-2"></i>
                         <strong>{{ session('status') }}</strong>
                     </div>
                 @endif
 
                 @if ($errors->any())
-                    <div class="panel" style="border-color:#f5b5b5; margin-bottom:18px;">
+                    <div class="alert-toast danger" style="margin-bottom:18px;">
+                        <i data-lucide="triangle-alert"></i>
                         @foreach ($errors->all() as $error)
-                            <p class="field-error">{{ $error }}</p>
+                            <p>{{ $error }}</p>
                         @endforeach
                     </div>
                 @endif
@@ -137,5 +149,12 @@
             </main>
         </div>
     </div>
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        });
+    </script>
 </body>
 </html>

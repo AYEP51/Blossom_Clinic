@@ -38,6 +38,23 @@
             </div>
         </section>
 
+        @if ($activeAppointment && $activeQueue?->queue_status === 'awaiting_scan')
+            <section class="panel qr-compact-panel">
+                <div class="panel-title">
+                    <h2>Attendance QR</h2>
+                    <span class="status-pill warning">Not scanned yet</span>
+                </div>
+                <div class="qr-compact">
+                    <div class="qr-art">{!! \App\Support\QrCodeSvg::render($activeQueue->qr_code, 6) !!}</div>
+                    <div>
+                        <strong>{{ $activeQueue->qr_code }}</strong>
+                        <p class="muted">Show this QR at Blossom Clinic reception. After physical scan, your queue number will be generated automatically.</p>
+                        <a class="btn btn-secondary" href="{{ route('patient.queue.activation', $activeAppointment) }}">Open Full QR</a>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <section class="panel">
             <div class="panel-title">
                 <h2>Queue Timeline</h2>

@@ -7,7 +7,11 @@ use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Payment;
+use App\Services\AppointmentPaymentService;
+use App\Support\ClinicCodes;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
@@ -37,7 +41,12 @@ class AdminController extends Controller
                     $query->where('patient_name', 'like', "%{$search}%")
                         ->orWhere('ic_number', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('gender', 'like', "%{$search}%")
+                        ->orWhere('address', 'like', "%{$search}%")
+                        ->orWhereHas('appointments', fn ($appointment) => $appointment
+                            ->where('appointment_status', 'like', "%{$search}%")
+                            ->orWhere('appointment_date', 'like', "%{$search}%"));
                 }))
                 ->orderBy('patient_name')
                 ->get(),
@@ -95,6 +104,7 @@ class AdminController extends Controller
                 ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
                     $query->where('doctor_name', 'like', "%{$search}%")
                         ->orWhere('specialization', 'like', "%{$search}%")
+                        ->orWhere('phone_number', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 }))
@@ -156,8 +166,12 @@ class AdminController extends Controller
                         $query->where('appointment_status', 'like', "%{$search}%")
                             ->orWhere('reason', 'like', "%{$search}%")
                             ->orWhere('symptom_details', 'like', "%{$search}%")
-                            ->orWhereHas('patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                            ->orWhere('appointment_date', 'like', "%{$search}%")
+                            ->orWhere('appointment_time', 'like', "%{$search}%")
+                            ->orWhereHas('patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%")->orWhere('phone_number', 'like', "%{$search}%"))
+                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                            ->orWhereHas('payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
+                            ->orWhereHas('queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%")->orWhere('qr_code', 'like', "%{$search}%"));
                     });
                 })
                 ->orderBy('appointment_date')
@@ -196,11 +210,9 @@ class AdminController extends Controller
             'symptom_details' => ['nullable', 'string'],
         ]);
 
-        $slotTaken = Appointment::where('id', '!=', $appointment->id)
-            ->where('appointment_status', '!=', 'cancelled')
-            ->whereDate('appointment_date', $validated['appointment_date'])
-            ->where('appointment_time', \Carbon\Carbon::parse($validated['appointment_time'])->format('H:i:s'))
-            ->exists();
+        $activeSlotKey = ClinicCodes::activeSlotKey($validated['appointment_date'], $validated['appointment_time']);
+        $slotTaken = $validated['appointment_status'] !== 'cancelled'
+            && Appointment::where('id', '!=', $appointment->id)->where('active_slot_key', $activeSlotKey)->exists();
 
         if ($slotTaken) {
             return back()
@@ -219,6 +231,7 @@ class AdminController extends Controller
             'doctor_id' => $validated['doctor_id'],
             'appointment_date' => $validated['appointment_date'],
             'appointment_time' => $validated['appointment_time'],
+            'active_slot_key' => $validated['appointment_status'] === 'cancelled' ? null : $activeSlotKey,
             'appointment_status' => $validated['appointment_status'],
             'reason' => $validated['reason'] ?? null,
             'symptom_details' => $symptoms,
@@ -245,8 +258,10 @@ class AdminController extends Controller
                     $query->where('queue_number', 'like', "%{$search}%")
                         ->orWhere('queue_status', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
+                        ->orWhere('check_in_time', 'like', "%{$search}%")
                         ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"));
                 });
             })
             ->orderBy('check_in_time')
@@ -298,8 +313,14 @@ class AdminController extends Controller
                 $query->where(function ($query) use ($search) {
                     $query->where('payment_method', 'like', "%{$search}%")
                         ->orWhere('payment_status', 'like', "%{$search}%")
+                        ->orWhere('payment_amount', 'like', "%{$search}%")
+                        ->orWhere('payment_date', 'like', "%{$search}%")
+                        ->orWhere('gateway_provider', 'like', "%{$search}%")
+                        ->orWhere('gateway_reference', 'like', "%{$search}%")
                         ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment', fn ($appointment) => $appointment->where('appointment_date', 'like', "%{$search}%")->orWhere('appointment_time', 'like', "%{$search}%")->orWhere('appointment_status', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
                 });
             })
             ->orderBy('payment_date')
@@ -329,8 +350,8 @@ class AdminController extends Controller
     {
         return view('admin.payments.edit', [
             'payment' => $payment->load(['appointment.patient', 'appointment.doctor']),
-            'statuses' => ['pending', 'paid', 'failed', 'refunded'],
-            'methods' => ['FPX', 'Touch n Go', 'Boost', 'GrabPay', 'Cash'],
+            'statuses' => ['pending', 'paid', 'failed', 'refunded', 'cancelled'],
+            'methods' => ['FPX Online Banking', 'FPX', 'Cash'],
         ]);
     }
 
@@ -339,7 +360,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'payment_amount' => ['required', 'numeric', 'min:0'],
             'payment_method' => ['required', 'string', 'max:80'],
-            'payment_status' => ['required', Rule::in(['pending', 'paid', 'failed', 'refunded'])],
+            'payment_status' => ['required', Rule::in(['pending', 'paid', 'failed', 'refunded', 'cancelled'])],
             'payment_date' => ['nullable', 'date'],
         ]);
 
@@ -353,8 +374,9 @@ class AdminController extends Controller
         ]);
 
         if ($validated['payment_status'] === 'paid') {
-            $payment->appointment->update(['appointment_status' => 'awaiting_qr_scan']);
-            $payment->appointment->queue?->update(['queue_status' => 'awaiting_scan']);
+            app(AppointmentPaymentService::class)->markPaid($payment->refresh(), $validated['payment_method']);
+        } elseif (in_array($validated['payment_status'], ['cancelled', 'failed'])) {
+            app(AppointmentPaymentService::class)->cancel($payment->refresh(), $validated['payment_status']);
         }
 
         return redirect()->route('admin.payments.show', $payment)->with('status', 'Payment record updated successfully.');
@@ -409,13 +431,31 @@ class AdminController extends Controller
             'admin_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('admin_profiles', 'email')->ignore($admin->id), Rule::unique('users', 'email')->ignore($admin->user_id)],
             'phone_number' => ['nullable', 'string', 'max:30'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'current_password' => ['nullable', 'required_with:password', 'current_password'],
+            'password' => ['nullable', 'confirmed', 'min:8'],
         ]);
 
+        if ($request->hasFile('avatar')) {
+            $validated['avatar'] = $this->storeAvatar($request, $admin->avatar);
+        } else {
+            unset($validated['avatar']);
+        }
+
+        $password = $validated['password'] ?? null;
+        unset($validated['current_password'], $validated['password'], $validated['password_confirmation']);
+
         $admin->update($validated);
-        $admin->user?->update([
+        $userData = [
             'name' => $validated['admin_name'],
             'email' => $validated['email'],
-        ]);
+        ];
+
+        if ($password) {
+            $userData['password'] = Hash::make($password);
+        }
+
+        $admin->user?->update($userData);
 
         return back()->with('status', 'Profile updated successfully.');
     }
@@ -441,5 +481,21 @@ class AdminController extends Controller
             'patientCount' => Patient::count(),
             'doctorCount' => Doctor::count(),
         ];
+    }
+
+    private function storeAvatar(Request $request, ?string $currentAvatar): string
+    {
+        $directory = public_path('uploads/profiles');
+        File::ensureDirectoryExists($directory);
+
+        if ($currentAvatar && str_starts_with($currentAvatar, 'uploads/profiles/')) {
+            File::delete(public_path($currentAvatar));
+        }
+
+        $file = $request->file('avatar');
+        $filename = 'admin-' . request()->user()->id . '-' . time() . '.' . $file->getClientOriginalExtension();
+        $file->move($directory, $filename);
+
+        return 'uploads/profiles/' . $filename;
     }
 }

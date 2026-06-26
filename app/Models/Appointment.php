@@ -14,6 +14,7 @@ class Appointment extends Model
         'doctor_id',
         'appointment_date',
         'appointment_time',
+        'active_slot_key',
         'symptom_details',
         'reason',
         'appointment_status',
