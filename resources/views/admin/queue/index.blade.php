@@ -1,0 +1,57 @@
+@extends('layouts.app')
+
+@section('title', 'Patient Queue - Blossom Clinic')
+@section('eyebrow', 'Admin / Patient Queue')
+@section('page_title', 'Patient Queue')
+
+@section('content')
+    <div class="grid">
+        <section class="metric-grid">
+            <div class="metric-card"><span class="metric-icon">W</span><div><div class="metric-value">{{ $waitingCount }}</div><span class="muted">Waiting</span></div></div>
+            <div class="metric-card"><span class="metric-icon">C</span><div><div class="metric-value">{{ $calledCount }}</div><span class="muted">Called</span></div></div>
+            <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">{{ $completedCount }}</div><span class="muted">Completed</span></div></div>
+            <div class="metric-card"><span class="metric-icon">Q</span><div><div class="metric-value">{{ $queues->count() }}</div><span class="muted">Total Queue</span></div></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Manage Patient Queue</h2>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Queue</th>
+                            <th>Patient</th>
+                            <th>Doctor</th>
+                            <th>Room</th>
+                            <th>Check-In</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($queues as $queue)
+                            <tr>
+                                <td><strong>{{ $queue->queue_number ?? 'Pending' }}</strong><br><span class="muted">{{ $queue->qr_code }}</span></td>
+                                <td>{{ $queue->appointment->patient->patient_name }}</td>
+                                <td>{{ $queue->appointment->doctor->doctor_name }}</td>
+                                <td>{{ $queue->room }}</td>
+                                <td>{{ $queue->check_in_time?->format('M d, h:i A') ?? '-' }}</td>
+                                <td><span class="status-pill">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
+                                <td class="action-bar">
+                                    <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}">Update</a>
+                                    <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+@endsection

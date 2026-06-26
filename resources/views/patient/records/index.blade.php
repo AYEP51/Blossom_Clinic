@@ -1,0 +1,44 @@
+@extends('layouts.app')
+
+@section('title', 'Medical Records - Blossom Clinic')
+@section('eyebrow', 'Patient / Medical Records')
+@section('page_title', 'Medical Records')
+
+@section('content')
+    <section class="panel">
+        <div class="panel-title">
+            <h2>Consultation Records</h2>
+            <span class="status-pill">{{ $records->count() }} records</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Report Date</th>
+                        <th>Doctor</th>
+                        <th>Diagnosis</th>
+                        <th>Medicine</th>
+                        <th>Follow-Up</th>
+                        <th>Report</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($records as $record)
+                        <tr>
+                            <td>{{ $record->record_date->format('M d, Y') }}</td>
+                            <td>{{ $record->doctor->doctor_name }}<br><span class="muted">{{ $record->doctor->specialization }}</span></td>
+                            <td>{{ $record->diagnosis }}</td>
+                            <td>{{ $record->medicine ?: '-' }}</td>
+                            <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
+                            <td><a class="btn btn-primary btn-small" href="{{ route('patient.records.report', $record) }}">View Report</a></td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6">No medical records yet.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endsection

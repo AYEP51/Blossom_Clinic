@@ -1,0 +1,38 @@
+@extends('layouts.app')
+
+@section('title', 'Update Payment - Blossom Clinic')
+@section('eyebrow', 'Admin / Update Payment')
+@section('page_title', 'Update Payment Detail')
+
+@section('content')
+    <section class="panel">
+        <form class="form-stack" method="POST" action="{{ route('admin.payments.update', $payment) }}">
+            @csrf
+            @method('PUT')
+            <div class="form-grid">
+                <div class="field"><label>Amount</label><input name="payment_amount" type="number" step="0.01" value="{{ old('payment_amount', $payment->payment_amount) }}" required></div>
+                <div class="field">
+                    <label>Method</label>
+                    <select name="payment_method" required>
+                        @foreach ($methods as $method)
+                            <option value="{{ $method }}" @selected(old('payment_method', $payment->payment_method) === $method)>{{ $method }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Status</label>
+                    <select name="payment_status" required>
+                        @foreach ($statuses as $status)
+                            <option value="{{ $status }}" @selected(old('payment_status', $payment->payment_status) === $status)>{{ $status }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field"><label>Payment Date</label><input name="payment_date" type="datetime-local" value="{{ old('payment_date', $payment->payment_date?->format('Y-m-d\TH:i')) }}"></div>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" type="submit">Save Payment Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.payments.show', $payment) }}">Cancel</a>
+            </div>
+        </form>
+    </section>
+@endsection

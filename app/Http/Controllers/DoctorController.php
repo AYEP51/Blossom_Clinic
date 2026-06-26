@@ -27,6 +27,58 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->get(),
             'todayCompleted' => $appointments->where('appointment_status', 'completed')->count(),
+            'todayAppointments' => $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday())->count(),
+            'pendingRecords' => $appointments->filter(fn ($appointment) => in_array($appointment->appointment_status, ['called', 'in_consultation']) || $appointment->queue?->queue_status === 'called')->count(),
+        ]);
+    }
+
+    public function appointments()
+    {
+        $doctor = $this->doctor();
+
+        return view('doctor.appointments.index', [
+            'doctor' => $doctor,
+            'appointments' => $doctor->appointments()
+                ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+                ->latest('appointment_date')
+                ->latest('appointment_time')
+                ->get(),
+        ]);
+    }
+
+    public function queue()
+    {
+        $doctor = $this->doctor();
+
+        return view('doctor.queue.index', [
+            'doctor' => $doctor,
+            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+                ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+                ->with('appointment.patient', 'appointment.payment')
+                ->orderBy('check_in_time')
+                ->get(),
+            'completedToday' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+                ->where('queue_status', 'completed')
+                ->whereDate('completed_at', today())
+                ->count(),
+        ]);
+    }
+
+    public function records()
+    {
+        $doctor = $this->doctor();
+
+        return view('doctor.records.index', [
+            'doctor' => $doctor,
+            'records' => $doctor->medicalRecords()
+                ->with(['patient', 'appointment.payment', 'appointment.queue'])
+                ->latest('record_date')
+                ->get(),
+            'completedAppointments' => $doctor->appointments()
+                ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+                ->where('appointment_status', 'completed')
+                ->latest('appointment_date')
+                ->get(),
         ]);
     }
 
@@ -49,7 +101,7 @@ class DoctorController extends Controller
             $queue->appointment->update(['appointment_status' => 'in_consultation']);
         }
 
-        return redirect()->route('doctor.dashboard');
+        return redirect()->route('doctor.queue.index');
     }
 
     public function complete(Request $request, Appointment $appointment)
@@ -88,7 +140,7 @@ class DoctorController extends Controller
             'completed_at' => now(),
         ]);
 
-        return redirect()->route('doctor.dashboard');
+        return redirect()->route('doctor.records.index');
     }
 
     private function doctor()

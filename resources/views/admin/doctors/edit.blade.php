@@ -1,0 +1,25 @@
+@extends('layouts.app')
+
+@section('title', 'Update Doctor - Blossom Clinic')
+@section('eyebrow', 'Admin / Update Doctor')
+@section('page_title', 'Update Doctor Detail')
+
+@section('content')
+    <section class="panel">
+        <form class="form-stack" method="POST" action="{{ route('admin.doctors.update', $doctor) }}">
+            @csrf
+            @method('PUT')
+            <div class="form-grid">
+                <div class="field"><label>Name</label><input name="doctor_name" value="{{ old('doctor_name', $doctor->doctor_name) }}" required></div>
+                <div class="field"><label>Specialization</label><input name="specialization" value="{{ old('specialization', $doctor->specialization) }}" required></div>
+                <div class="field"><label>Phone</label><input name="phone_number" value="{{ old('phone_number', $doctor->phone_number) }}" required></div>
+                <div class="field"><label>Email</label><input name="email" type="email" value="{{ old('email', $doctor->email) }}" required></div>
+                <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" type="submit">Save Doctor Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.doctors.show', $doctor) }}">Cancel</a>
+            </div>
+        </form>
+    </section>
+@endsection

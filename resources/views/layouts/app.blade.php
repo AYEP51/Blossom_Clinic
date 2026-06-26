@@ -7,35 +7,31 @@
     $initials = collect(explode(' ', $displayName))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('');
 
     $patientActive = $activeAppointment ?? null;
-    $patientQueueRoute = $patientActive
-        ? route('patient.queue.status', $patientActive)
-        : route('patient.dashboard');
-
     $navs = [
         'patient' => [
             ['label' => 'Dashboard', 'route' => route('patient.dashboard'), 'match' => 'patient.dashboard', 'symbol' => 'H'],
-            ['label' => 'My Appointments', 'route' => route('patient.history'), 'match' => 'patient.history', 'symbol' => 'A'],
-            ['label' => 'Book Appointment', 'route' => route('patient.appointments.create'), 'match' => 'patient.appointments.*', 'symbol' => '+'],
-            ['label' => 'My Queue', 'route' => $patientQueueRoute, 'match' => 'patient.queue.*', 'symbol' => 'Q'],
-            ['label' => 'Payments', 'route' => route('patient.history'), 'match' => 'patient.payment*', 'symbol' => 'RM'],
-            ['label' => 'Medical Records', 'route' => route('patient.records.latest'), 'match' => 'patient.records.*', 'symbol' => 'R'],
-            ['label' => 'Clinic Menu', 'route' => route('patient.dashboard'), 'match' => 'patient.menu', 'symbol' => 'M'],
+            ['label' => 'My Appointments', 'route' => route('patient.appointments.index'), 'match' => 'patient.appointments.index', 'symbol' => 'A'],
+            ['label' => 'Book Appointment', 'route' => route('patient.appointments.create'), 'match' => 'patient.appointments.create|patient.appointments.store', 'symbol' => '+'],
+            ['label' => 'My Queue', 'route' => route('patient.queue.index'), 'match' => 'patient.queue.*', 'symbol' => 'Q'],
+            ['label' => 'Payments', 'route' => route('patient.payments.index'), 'match' => 'patient.payments.*|patient.payment*', 'symbol' => 'RM'],
+            ['label' => 'Medical Records', 'route' => route('patient.records.index'), 'match' => 'patient.records.*', 'symbol' => 'R'],
+            ['label' => 'Clinic Menu', 'route' => route('patient.menu'), 'match' => 'patient.menu', 'symbol' => 'M'],
             ['label' => 'Profile', 'route' => route('patient.profile'), 'match' => 'patient.profile', 'symbol' => 'P'],
         ],
         'doctor' => [
             ['label' => 'Dashboard', 'route' => route('doctor.dashboard'), 'match' => 'doctor.dashboard', 'symbol' => 'D'],
-            ['label' => 'Appointment List', 'route' => route('doctor.dashboard'), 'match' => 'doctor.appointments.*', 'symbol' => 'A'],
-            ['label' => 'Patient Queue', 'route' => route('doctor.dashboard'), 'match' => 'doctor.queue.*', 'symbol' => 'Q'],
-            ['label' => 'History Report', 'route' => route('doctor.dashboard'), 'match' => 'doctor.records.*', 'symbol' => 'R'],
+            ['label' => 'Appointment List', 'route' => route('doctor.appointments.index'), 'match' => 'doctor.appointments.*', 'symbol' => 'A'],
+            ['label' => 'Patient Queue', 'route' => route('doctor.queue.index'), 'match' => 'doctor.queue.*', 'symbol' => 'Q'],
+            ['label' => 'History Report', 'route' => route('doctor.records.index'), 'match' => 'doctor.records.*', 'symbol' => 'R'],
         ],
         'admin' => [
             ['label' => 'Dashboard', 'route' => route('admin.dashboard'), 'match' => 'admin.dashboard', 'symbol' => 'D'],
-            ['label' => 'Patient Account', 'route' => route('admin.dashboard'), 'match' => 'admin.patients.*', 'symbol' => 'P'],
-            ['label' => 'Doctor Account', 'route' => route('admin.dashboard'), 'match' => 'admin.doctors.*', 'symbol' => 'DR'],
-            ['label' => 'Appointment Details', 'route' => route('admin.dashboard'), 'match' => 'admin.appointments.*', 'symbol' => 'A'],
-            ['label' => 'Patient Queue', 'route' => route('admin.dashboard'), 'match' => 'admin.queue.*', 'symbol' => 'Q'],
-            ['label' => 'Payment Record', 'route' => route('admin.dashboard'), 'match' => 'admin.payments.*', 'symbol' => '$'],
-            ['label' => 'Report', 'route' => route('admin.dashboard'), 'match' => 'admin.reports.*', 'symbol' => 'R'],
+            ['label' => 'Patient Account', 'route' => route('admin.patients.index'), 'match' => 'admin.patients.*', 'symbol' => 'P'],
+            ['label' => 'Doctor Account', 'route' => route('admin.doctors.index'), 'match' => 'admin.doctors.*', 'symbol' => 'DR'],
+            ['label' => 'Appointment Details', 'route' => route('admin.appointments.index'), 'match' => 'admin.appointments.*', 'symbol' => 'A'],
+            ['label' => 'Patient Queue', 'route' => route('admin.queue.index'), 'match' => 'admin.queue.*', 'symbol' => 'Q'],
+            ['label' => 'Payment Record', 'route' => route('admin.payments.index'), 'match' => 'admin.payments.*', 'symbol' => '$'],
+            ['label' => 'Report', 'route' => route('admin.reports.index'), 'match' => 'admin.reports.*', 'symbol' => 'R'],
         ],
     ];
 @endphp
@@ -57,7 +53,10 @@
 
             <nav class="nav-list" aria-label="Primary">
                 @foreach ($navs[$user->role] as $item)
-                    <a class="nav-link @if(request()->routeIs($item['match'])) active @endif" href="{{ $item['route'] }}">
+                    @php
+                        $isActive = collect(explode('|', $item['match']))->contains(fn ($pattern) => request()->routeIs($pattern));
+                    @endphp
+                    <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}">
                         <span class="nav-icon">{{ $item['symbol'] }}</span>
                         <span>{{ $item['label'] }}</span>
                     </a>

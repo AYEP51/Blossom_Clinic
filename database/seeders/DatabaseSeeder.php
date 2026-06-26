@@ -2,21 +2,228 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\AdminProfile;
+use App\Models\Appointment;
+use App\Models\ClinicQueue;
+use App\Models\Doctor;
+use App\Models\MedicalRecord;
+use App\Models\Patient;
+use App\Models\Payment;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        $adminUser = User::updateOrCreate(
+            ['email' => 'admin@blossom.test'],
+            ['name' => 'Clinic Admin', 'role' => 'admin', 'password' => 'password']
+        );
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        AdminProfile::updateOrCreate(
+            ['user_id' => $adminUser->id],
+            [
+                'admin_name' => 'Clinic Admin',
+                'email' => 'admin@blossom.test',
+                'phone_number' => '03-7788 1200',
+            ]
+        );
+
+        $doctorUser = User::updateOrCreate(
+            ['email' => 'doctor@blossom.test'],
+            ['name' => 'Dr. Aiman Hakimi', 'role' => 'doctor', 'password' => 'password']
+        );
+
+        $doctor = Doctor::updateOrCreate(
+            ['user_id' => $doctorUser->id],
+            [
+                'doctor_name' => 'Dr. Aiman Hakimi',
+                'specialization' => 'General Practitioner',
+                'phone_number' => '012-410 7788',
+                'email' => 'doctor@blossom.test',
+                'room' => 'Room 2',
+                'avatar' => null,
+            ]
+        );
+
+        $doctorTwoUser = User::updateOrCreate(
+            ['email' => 'doctor.liyana@blossom.test'],
+            ['name' => 'Dr. Liyana Farah', 'role' => 'doctor', 'password' => 'password']
+        );
+
+        Doctor::updateOrCreate(
+            ['user_id' => $doctorTwoUser->id],
+            [
+                'doctor_name' => 'Dr. Liyana Farah',
+                'specialization' => 'Family Medicine',
+                'phone_number' => '012-410 7799',
+                'email' => 'doctor.liyana@blossom.test',
+                'room' => 'Room 5',
+                'avatar' => null,
+            ]
+        );
+
+        $patientUser = User::updateOrCreate(
+            ['email' => 'patient@blossom.test'],
+            ['name' => 'Nur Aisyah', 'role' => 'patient', 'password' => 'password']
+        );
+
+        $patient = Patient::updateOrCreate(
+            ['user_id' => $patientUser->id],
+            [
+                'patient_name' => 'Nur Aisyah',
+                'ic_number' => 'BC-NA-20240501',
+                'phone_number' => '011-2345 6701',
+                'email' => 'patient@blossom.test',
+                'gender' => 'Female',
+                'date_of_birth' => '2000-05-14',
+                'address' => 'No. 18, Jalan Blossom, Shah Alam',
+            ]
+        );
+
+        $queuePatientUser = User::updateOrCreate(
+            ['email' => 'amir@blossom.test'],
+            ['name' => 'Amir Haziq', 'role' => 'patient', 'password' => 'password']
+        );
+
+        $queuePatient = Patient::updateOrCreate(
+            ['user_id' => $queuePatientUser->id],
+            [
+                'patient_name' => 'Amir Haziq',
+                'ic_number' => 'BC-AH-20240502',
+                'phone_number' => '011-2345 6702',
+                'email' => 'amir@blossom.test',
+                'gender' => 'Male',
+                'date_of_birth' => '1999-11-20',
+                'address' => 'No. 22, Jalan Klinik, Klang',
+            ]
+        );
+
+        $activeAppointment = Appointment::updateOrCreate(
+            [
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'appointment_date' => today()->toDateString(),
+                'appointment_time' => '10:30:00',
+            ],
+            [
+                'symptom_details' => ['Fever', 'Cough', 'Fatigue'],
+                'reason' => 'Consultation for selected symptoms',
+                'appointment_status' => 'waiting',
+            ]
+        );
+
+        Payment::updateOrCreate(
+            ['appointment_id' => $activeAppointment->id],
+            [
+                'payment_amount' => 80.00,
+                'payment_method' => 'FPX',
+                'payment_status' => 'paid',
+                'payment_date' => now()->subMinutes(18),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['qr_code' => 'BC-DEMO-A005'],
+            [
+                'appointment_id' => $activeAppointment->id,
+                'queue_number' => 'A 005',
+                'queue_status' => 'waiting',
+                'check_in_time' => now()->subMinutes(12),
+                'called_at' => null,
+                'completed_at' => null,
+                'room' => 'Room 2',
+            ]
+        );
+
+        $servingAppointment = Appointment::updateOrCreate(
+            [
+                'patient_id' => $queuePatient->id,
+                'doctor_id' => $doctor->id,
+                'appointment_date' => today()->toDateString(),
+                'appointment_time' => '10:00:00',
+            ],
+            [
+                'symptom_details' => ['Sore Throat', 'Headache'],
+                'reason' => 'General consultation',
+                'appointment_status' => 'in_consultation',
+            ]
+        );
+
+        Payment::updateOrCreate(
+            ['appointment_id' => $servingAppointment->id],
+            [
+                'payment_amount' => 80.00,
+                'payment_method' => 'FPX',
+                'payment_status' => 'paid',
+                'payment_date' => now()->subMinutes(35),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['qr_code' => 'BC-DEMO-A003'],
+            [
+                'appointment_id' => $servingAppointment->id,
+                'queue_number' => 'A 003',
+                'queue_status' => 'called',
+                'check_in_time' => now()->subMinutes(30),
+                'called_at' => now()->subMinutes(4),
+                'completed_at' => null,
+                'room' => 'Room 2',
+            ]
+        );
+
+        $completedAppointment = Appointment::updateOrCreate(
+            [
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'appointment_date' => today()->subDays(7)->toDateString(),
+                'appointment_time' => '09:00:00',
+            ],
+            [
+                'symptom_details' => ['Fatigue', 'Muscle Ache'],
+                'reason' => 'Follow-up consultation',
+                'appointment_status' => 'completed',
+            ]
+        );
+
+        Payment::updateOrCreate(
+            ['appointment_id' => $completedAppointment->id],
+            [
+                'payment_amount' => 80.00,
+                'payment_method' => 'FPX',
+                'payment_status' => 'paid',
+                'payment_date' => today()->subDays(7)->setTime(8, 45),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['qr_code' => 'BC-DEMO-A002'],
+            [
+                'appointment_id' => $completedAppointment->id,
+                'queue_number' => 'A 002',
+                'queue_status' => 'completed',
+                'check_in_time' => today()->subDays(7)->setTime(8, 50),
+                'called_at' => today()->subDays(7)->setTime(9, 5),
+                'completed_at' => today()->subDays(7)->setTime(9, 35),
+                'room' => 'Room 2',
+            ]
+        );
+
+        MedicalRecord::updateOrCreate(
+            ['appointment_id' => $completedAppointment->id],
+            [
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'diagnosis' => 'Acute post-viral fatigue with mild upper respiratory symptoms.',
+                'treatment' => 'Recommended rest, hydration, light physical activity, and review if symptoms persist.',
+                'medicine' => 'Medication A 500mg once daily. Medication B 100mg once daily.',
+                'notes' => 'Patient reviewed for ongoing fatigue and mild upper respiratory symptoms.',
+                'prescription_record' => 'Medication A and Medication B prescribed with detailed instructions.',
+                'follow_up_at' => today()->addWeeks(2)->setTime(9, 0),
+                'record_date' => today()->subDays(7),
+            ]
+        );
     }
 }

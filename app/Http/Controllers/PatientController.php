@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Models\MedicalRecord;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -48,6 +49,23 @@ class PatientController extends Controller
             'doctors' => Doctor::orderBy('doctor_name')->get(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
             'timeSlots' => ['09:00', '09:30', '10:00', '10:30', '11:30', '12:00', '12:30', '15:30', '20:30'],
+        ]);
+    }
+
+    public function appointments()
+    {
+        $patient = $this->patient();
+        $appointments = $patient->appointments()
+            ->with(['doctor', 'payment', 'queue', 'medicalRecord'])
+            ->latest('appointment_date')
+            ->latest('appointment_time')
+            ->get();
+
+        return view('patient.appointments.index', [
+            'patient' => $patient,
+            'appointments' => $appointments,
+            'upcomingAppointments' => $appointments->whereNotIn('appointment_status', ['completed', 'cancelled']),
+            'completedAppointments' => $appointments->where('appointment_status', 'completed'),
         ]);
     }
 
@@ -97,6 +115,26 @@ class PatientController extends Controller
             'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
                 ->latest('called_at')
                 ->value('queue_number') ?? 'A 003',
+        ]);
+    }
+
+    public function payments()
+    {
+        $patient = $this->patient();
+        $appointments = $patient->appointments()
+            ->with(['doctor', 'payment', 'queue'])
+            ->latest('appointment_date')
+            ->get();
+
+        return view('patient.payments.index', [
+            'patient' => $patient,
+            'appointments' => $appointments,
+            'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))
+                ->with('appointment.doctor')
+                ->latest()
+                ->get(),
+            'paidTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment?->payment_status === 'paid')->sum('payment_amount'),
+            'pendingTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment && $payment->payment_status !== 'paid')->sum('payment_amount'),
         ]);
     }
 
@@ -171,6 +209,34 @@ class PatientController extends Controller
         ]);
     }
 
+    public function queue()
+    {
+        $patient = $this->patient();
+        $appointments = $patient->appointments()
+            ->with(['doctor', 'payment', 'queue'])
+            ->latest('appointment_date')
+            ->latest('appointment_time')
+            ->get();
+        $activeAppointment = $appointments->first(fn ($appointment) => ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeQueue = $activeAppointment?->queue;
+
+        return view('patient.queue.index', [
+            'patient' => $patient,
+            'appointments' => $appointments,
+            'activeAppointment' => $activeAppointment,
+            'activeQueue' => $activeQueue,
+            'patientsAhead' => $activeQueue?->check_in_time
+                ? ClinicQueue::where('queue_status', 'waiting')
+                    ->whereNotNull('check_in_time')
+                    ->where('check_in_time', '<', $activeQueue->check_in_time)
+                    ->count()
+                : 0,
+            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
+                ->latest('called_at')
+                ->value('queue_number') ?? 'A 003',
+        ]);
+    }
+
     public function history()
     {
         return view('patient.history', [
@@ -189,11 +255,43 @@ class PatientController extends Controller
             ? $medicalRecord
             : $patient->medicalRecords()->with(['doctor', 'appointment.payment'])->latest('record_date')->first();
 
-        abort_if(! $record || $record->patient_id !== $patient->id, 404);
+        abort_if($record && $record->patient_id !== $patient->id, 404);
 
         return view('patient.records.report', [
             'patient' => $patient,
-            'record' => $record->load(['doctor', 'appointment.payment', 'appointment.queue']),
+            'record' => $record?->load(['doctor', 'appointment.payment', 'appointment.queue']),
+        ]);
+    }
+
+    public function records()
+    {
+        $patient = $this->patient();
+
+        return view('patient.records.index', [
+            'patient' => $patient,
+            'records' => $patient->medicalRecords()
+                ->with(['doctor', 'appointment.payment', 'appointment.queue'])
+                ->latest('record_date')
+                ->get(),
+        ]);
+    }
+
+    public function menu()
+    {
+        return view('patient.menu', [
+            'patient' => $this->patient(),
+            'doctors' => Doctor::orderBy('doctor_name')->get(),
+            'services' => [
+                ['name' => 'General Consultation', 'room' => 'Room 2', 'fee' => 80.00, 'duration' => '20 min'],
+                ['name' => 'Symptom Pre-Check', 'room' => 'Online', 'fee' => 0.00, 'duration' => '5 min'],
+                ['name' => 'Follow-Up Review', 'room' => 'Room 5', 'fee' => 60.00, 'duration' => '15 min'],
+                ['name' => 'Pharmacy Collection', 'room' => 'Room 12', 'fee' => 0.00, 'duration' => '10 min'],
+            ],
+            'announcements' => [
+                'Scan the physical clinic QR code after payment to activate your queue number.',
+                'Please arrive 15 minutes before your appointment time.',
+                'Medication collection is handled at Room 12 after consultation.',
+            ],
         ]);
     }
 
@@ -220,8 +318,12 @@ class PatientController extends Controller
 
     private function nextQueueNumber(): string
     {
-        $count = ClinicQueue::whereDate('check_in_time', today())->count() + 1;
+        $maxNumber = ClinicQueue::whereDate('check_in_time', today())
+            ->whereNotNull('queue_number')
+            ->pluck('queue_number')
+            ->map(fn ($number) => (int) preg_replace('/\D+/', '', $number))
+            ->max() ?? 0;
 
-        return 'A ' . str_pad((string) $count, 3, '0', STR_PAD_LEFT);
+        return 'A ' . str_pad((string) ($maxNumber + 1), 3, '0', STR_PAD_LEFT);
     }
 }

@@ -1,0 +1,90 @@
+@extends('layouts.app')
+
+@section('title', 'My Appointments - Blossom Clinic')
+@section('eyebrow', 'Patient / Appointment List')
+@section('page_title', 'My Appointments')
+
+@section('content')
+    <div class="grid">
+        <section class="metric-grid">
+            <div class="metric-card">
+                <span class="metric-icon">A</span>
+                <div>
+                    <div class="metric-value">{{ $appointments->count() }}</div>
+                    <span class="muted">Total Bookings</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">U</span>
+                <div>
+                    <div class="metric-value">{{ $upcomingAppointments->count() }}</div>
+                    <span class="muted">Upcoming</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">C</span>
+                <div>
+                    <div class="metric-value">{{ $completedAppointments->count() }}</div>
+                    <span class="muted">Completed</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">Q</span>
+                <div>
+                    <div class="metric-value">{{ $appointments->first()?->queue?->queue_number ?? '-' }}</div>
+                    <span class="muted">Latest Queue</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Appointment List</h2>
+                <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Doctor</th>
+                            <th>Symptoms</th>
+                            <th>Payment</th>
+                            <th>Queue</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($appointments as $appointment)
+                            <tr>
+                                <td>{{ $appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</td>
+                                <td>{{ $appointment->doctor->doctor_name }}<br><span class="muted">{{ $appointment->doctor->specialization }}</span></td>
+                                <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
+                                <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
+                                <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
+                                <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
+                                <td class="action-bar">
+                                    @if ($appointment->payment?->payment_status !== 'paid')
+                                        <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
+                                    @elseif ($appointment->queue?->queue_status === 'awaiting_scan')
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.activation', $appointment) }}">Scan QR</a>
+                                    @elseif ($appointment->queue)
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Queue</a>
+                                    @endif
+                                    @if ($appointment->medicalRecord)
+                                        <a class="text-link" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">Report</a>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7">No appointments yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+@endsection

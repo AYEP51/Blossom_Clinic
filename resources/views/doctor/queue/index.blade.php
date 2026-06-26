@@ -1,0 +1,80 @@
+@extends('layouts.app')
+
+@section('title', 'Patient Queue - Blossom Clinic')
+@section('eyebrow', 'Doctor / Patient Queue')
+@section('page_title', 'Patient Queue')
+
+@section('content')
+    <div class="grid">
+        <section class="metric-grid">
+            <div class="metric-card">
+                <span class="metric-icon">W</span>
+                <div>
+                    <div class="metric-value">{{ $waitingQueues->where('queue_status', 'waiting')->count() }}</div>
+                    <span class="muted">Waiting</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">C</span>
+                <div>
+                    <div class="metric-value">{{ $waitingQueues->where('queue_status', 'called')->count() }}</div>
+                    <span class="muted">Called</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">R</span>
+                <div>
+                    <div class="metric-value">{{ $doctor->room }}</div>
+                    <span class="muted">Consultation Room</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">D</span>
+                <div>
+                    <div class="metric-value">{{ $completedToday }}</div>
+                    <span class="muted">Completed Today</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Live Patient Queue</h2>
+                <form method="POST" action="{{ route('doctor.queue.call-next') }}">
+                    @csrf
+                    <button class="btn btn-primary" type="submit">Call Next Patient</button>
+                </form>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Queue</th>
+                            <th>Patient</th>
+                            <th>Payment</th>
+                            <th>Check-In</th>
+                            <th>Status</th>
+                            <th>Next Step</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($waitingQueues as $queue)
+                            <tr>
+                                <td><strong>{{ $queue->queue_number }}</strong></td>
+                                <td>{{ $queue->appointment->patient->patient_name }}</td>
+                                <td>{{ $queue->appointment->payment?->payment_status ?? 'pending' }}</td>
+                                <td>{{ $queue->check_in_time?->format('h:i A') ?? '-' }}</td>
+                                <td><span class="status-pill {{ $queue->queue_status === 'called' ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
+                                <td><a class="text-link" href="{{ route('doctor.appointments.index') }}">Update record</a></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6">No waiting patients.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+@endsection

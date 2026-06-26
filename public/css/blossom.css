@@ -190,6 +190,17 @@ textarea {
     background: #747985;
 }
 
+.btn-danger {
+    color: #fff;
+    background: #b42318;
+}
+
+.btn-small {
+    min-height: 34px;
+    padding: 8px 12px;
+    font-size: .9rem;
+}
+
 .btn-wide {
     width: 100%;
 }
@@ -716,6 +727,78 @@ textarea {
     gap: 18px;
 }
 
+.action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.detail-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff8fb;
+    padding: 14px;
+}
+
+.detail-item span {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: .86rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.detail-item strong {
+    display: block;
+    color: var(--ink);
+    font-size: 1rem;
+}
+
+.timeline {
+    display: grid;
+    gap: 12px;
+}
+
+.timeline-item {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    padding: 14px;
+}
+
+.timeline-dot {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--rose);
+    font-weight: 900;
+}
+
+.stat-band {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.delete-form {
+    display: inline;
+}
+
 .completion-form {
     display: grid;
     gap: 10px;
@@ -740,7 +823,9 @@ textarea {
     .dashboard-grid,
     .two-column,
     .report-grid,
-    .admin-grid {
+    .admin-grid,
+    .detail-grid,
+    .stat-band {
         grid-template-columns: 1fr;
     }
 }

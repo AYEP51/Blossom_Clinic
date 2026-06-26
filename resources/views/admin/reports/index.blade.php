@@ -1,0 +1,102 @@
+@extends('layouts.app')
+
+@section('title', 'Admin Report - Blossom Clinic')
+@section('eyebrow', 'Admin / Report')
+@section('page_title', 'Clinic Report')
+
+@section('content')
+    <div class="grid">
+        <section class="admin-grid">
+            <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Income Today</span></div></div>
+            <div class="metric-card"><span class="metric-icon">M</span><div><div class="metric-value">RM {{ number_format($incomeMonth, 2) }}</div><span class="muted">Income This Month</span></div></div>
+            <div class="metric-card"><span class="metric-icon">Y</span><div><div class="metric-value">RM {{ number_format($incomeYear, 2) }}</div><span class="muted">Income This Year</span></div></div>
+        </section>
+
+        <section class="dashboard-grid">
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Payment For Each Doctor</h2>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Doctor</th>
+                                <th>Total Payment</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($paymentByDoctor as $doctor => $total)
+                                <tr>
+                                    <td>{{ $doctor }}</td>
+                                    <td>RM {{ number_format($total, 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="2">No paid payment records.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Doctor Patient Handling</h2>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Doctor</th>
+                                <th>Patients Completed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($patientsHandledByDoctor as $doctor => $count)
+                                <tr>
+                                    <td>{{ $doctor }}</td>
+                                    <td>{{ $count }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="2">No completed appointments yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Generated Consultation Reports</h2>
+                <button class="btn btn-muted" type="button" onclick="window.print()">Print Report</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Patient</th>
+                            <th>Doctor</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($completedReports as $appointment)
+                            <tr>
+                                <td>{{ $appointment->appointment_date->format('M d, Y') }}</td>
+                                <td>{{ $appointment->patient->patient_name }}</td>
+                                <td>{{ $appointment->doctor->doctor_name }}</td>
+                                <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
+                                <td><span class="status-pill success">report generated</span></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5">No reports generated yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+@endsection

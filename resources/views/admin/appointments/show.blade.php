@@ -1,0 +1,28 @@
+@extends('layouts.app')
+
+@section('title', 'Appointment Detail - Blossom Clinic')
+@section('eyebrow', 'Admin / Appointment Detail')
+@section('page_title', 'Appointment Detail')
+
+@section('content')
+    <section class="panel">
+        <div class="panel-title">
+            <h2>{{ $appointment->patient->patient_name }} Appointment</h2>
+            <div class="action-bar">
+                <a class="btn btn-primary" href="{{ route('admin.appointments.edit', $appointment) }}">Update Detail</a>
+                <a class="btn btn-secondary" href="{{ route('admin.appointments.index') }}">Back</a>
+            </div>
+        </div>
+        <div class="detail-grid">
+            <div class="detail-item"><span>Patient</span><strong>{{ $appointment->patient->patient_name }}</strong></div>
+            <div class="detail-item"><span>Doctor</span><strong>{{ $appointment->doctor->doctor_name }}</strong></div>
+            <div class="detail-item"><span>Date</span><strong>{{ $appointment->appointment_date->format('M d, Y') }}</strong></div>
+            <div class="detail-item"><span>Time</span><strong>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</strong></div>
+            <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }}</strong></div>
+            <div class="detail-item"><span>Queue</span><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></div>
+            <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $appointment->appointment_status) }}</strong></div>
+            <div class="detail-item"><span>Symptoms</span><strong>{{ implode(', ', $appointment->symptom_details ?? []) }}</strong></div>
+            <div class="detail-item"><span>Reason</span><strong>{{ $appointment->reason ?? '-' }}</strong></div>
+        </div>
+    </section>
+@endsection

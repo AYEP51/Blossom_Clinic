@@ -1,0 +1,76 @@
+@extends('layouts.app')
+
+@section('title', 'History Report - Blossom Clinic')
+@section('eyebrow', 'Doctor / History Report')
+@section('page_title', 'History Report')
+
+@section('content')
+    <div class="grid">
+        <section class="metric-grid">
+            <div class="metric-card">
+                <span class="metric-icon">R</span>
+                <div>
+                    <div class="metric-value">{{ $records->count() }}</div>
+                    <span class="muted">Medical Records</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">C</span>
+                <div>
+                    <div class="metric-value">{{ $completedAppointments->count() }}</div>
+                    <span class="muted">Completed Appointments</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">P</span>
+                <div>
+                    <div class="metric-value">{{ $records->pluck('patient_id')->unique()->count() }}</div>
+                    <span class="muted">Patients Handled</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-icon">DR</span>
+                <div>
+                    <div class="metric-value">{{ $doctor->room }}</div>
+                    <span class="muted">{{ $doctor->specialization }}</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Consultation History</h2>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Patient</th>
+                            <th>Diagnosis</th>
+                            <th>Medicine</th>
+                            <th>Follow-Up</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($records as $record)
+                            <tr>
+                                <td>{{ $record->record_date->format('M d, Y') }}</td>
+                                <td>{{ $record->patient->patient_name }}</td>
+                                <td>{{ $record->diagnosis }}</td>
+                                <td>{{ $record->medicine ?: '-' }}</td>
+                                <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
+                                <td><span class="status-pill success">report generated</span></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6">No reports generated yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+@endsection

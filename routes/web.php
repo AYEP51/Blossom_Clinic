@@ -18,25 +18,58 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 
 Route::middleware('auth')->prefix('patient')->name('patient.')->group(function () {
     Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
+    Route::get('/appointments', [PatientController::class, 'appointments'])->name('appointments.index');
     Route::get('/appointments/create', [PatientController::class, 'createAppointment'])->name('appointments.create');
     Route::post('/appointments', [PatientController::class, 'storeAppointment'])->name('appointments.store');
+    Route::get('/payments', [PatientController::class, 'payments'])->name('payments.index');
     Route::get('/appointments/{appointment}/payment', [PatientController::class, 'payment'])->name('payment');
     Route::post('/appointments/{appointment}/payment', [PatientController::class, 'pay'])->name('payment.pay');
+    Route::get('/queue', [PatientController::class, 'queue'])->name('queue.index');
     Route::get('/appointments/{appointment}/queue/activation', [PatientController::class, 'queueActivation'])->name('queue.activation');
     Route::post('/appointments/{appointment}/queue/scan', [PatientController::class, 'scanQr'])->name('queue.scan');
     Route::get('/appointments/{appointment}/queue/status', [PatientController::class, 'queueStatus'])->name('queue.status');
     Route::get('/history', [PatientController::class, 'history'])->name('history');
+    Route::get('/records', [PatientController::class, 'records'])->name('records.index');
     Route::get('/records/report', [PatientController::class, 'report'])->name('records.latest');
     Route::get('/records/{medicalRecord}/report', [PatientController::class, 'report'])->name('records.report');
+    Route::get('/clinic-menu', [PatientController::class, 'menu'])->name('menu');
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
 });
 
 Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () {
     Route::get('/dashboard', [DoctorController::class, 'dashboard'])->name('dashboard');
+    Route::get('/appointments', [DoctorController::class, 'appointments'])->name('appointments.index');
+    Route::get('/queue', [DoctorController::class, 'queue'])->name('queue.index');
     Route::post('/queue/call-next', [DoctorController::class, 'callNext'])->name('queue.call-next');
     Route::post('/appointments/{appointment}/complete', [DoctorController::class, 'complete'])->name('appointments.complete');
+    Route::get('/records', [DoctorController::class, 'records'])->name('records.index');
 });
 
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/patients', [AdminController::class, 'patients'])->name('patients.index');
+    Route::get('/patients/{patient}', [AdminController::class, 'showPatient'])->name('patients.show');
+    Route::get('/patients/{patient}/edit', [AdminController::class, 'editPatient'])->name('patients.edit');
+    Route::put('/patients/{patient}', [AdminController::class, 'updatePatient'])->name('patients.update');
+    Route::delete('/patients/{patient}', [AdminController::class, 'destroyPatient'])->name('patients.destroy');
+    Route::get('/doctors', [AdminController::class, 'doctors'])->name('doctors.index');
+    Route::get('/doctors/{doctor}', [AdminController::class, 'showDoctor'])->name('doctors.show');
+    Route::get('/doctors/{doctor}/edit', [AdminController::class, 'editDoctor'])->name('doctors.edit');
+    Route::put('/doctors/{doctor}', [AdminController::class, 'updateDoctor'])->name('doctors.update');
+    Route::delete('/doctors/{doctor}', [AdminController::class, 'destroyDoctor'])->name('doctors.destroy');
+    Route::get('/appointments', [AdminController::class, 'appointments'])->name('appointments.index');
+    Route::get('/appointments/{appointment}', [AdminController::class, 'showAppointment'])->name('appointments.show');
+    Route::get('/appointments/{appointment}/edit', [AdminController::class, 'editAppointment'])->name('appointments.edit');
+    Route::put('/appointments/{appointment}', [AdminController::class, 'updateAppointment'])->name('appointments.update');
+    Route::delete('/appointments/{appointment}', [AdminController::class, 'destroyAppointment'])->name('appointments.destroy');
+    Route::get('/queue', [AdminController::class, 'queue'])->name('queue.index');
+    Route::get('/queue/{clinicQueue}/edit', [AdminController::class, 'editQueue'])->name('queue.edit');
+    Route::put('/queue/{clinicQueue}', [AdminController::class, 'updateQueue'])->name('queue.update');
+    Route::delete('/queue/{clinicQueue}', [AdminController::class, 'destroyQueue'])->name('queue.destroy');
+    Route::get('/payments', [AdminController::class, 'payments'])->name('payments.index');
+    Route::get('/payments/{payment}', [AdminController::class, 'showPayment'])->name('payments.show');
+    Route::get('/payments/{payment}/edit', [AdminController::class, 'editPayment'])->name('payments.edit');
+    Route::put('/payments/{payment}', [AdminController::class, 'updatePayment'])->name('payments.update');
+    Route::delete('/payments/{payment}', [AdminController::class, 'destroyPayment'])->name('payments.destroy');
+    Route::get('/reports', [AdminController::class, 'reports'])->name('reports.index');
 });

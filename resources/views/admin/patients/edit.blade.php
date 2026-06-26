@@ -1,0 +1,33 @@
+@extends('layouts.app')
+
+@section('title', 'Update Patient - Blossom Clinic')
+@section('eyebrow', 'Admin / Update Patient')
+@section('page_title', 'Update Patient Detail')
+
+@section('content')
+    <section class="panel">
+        <form class="form-stack" method="POST" action="{{ route('admin.patients.update', $patient) }}">
+            @csrf
+            @method('PUT')
+            <div class="form-grid">
+                <div class="field"><label>Name</label><input name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></div>
+                <div class="field"><label>IC Number</label><input name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></div>
+                <div class="field"><label>Phone</label><input name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" required></div>
+                <div class="field"><label>Email</label><input name="email" type="email" value="{{ old('email', $patient->email) }}" required></div>
+                <div class="field">
+                    <label>Gender</label>
+                    <select name="gender" required>
+                        <option value="Male" @selected(old('gender', $patient->gender) === 'Male')>Male</option>
+                        <option value="Female" @selected(old('gender', $patient->gender) === 'Female')>Female</option>
+                    </select>
+                </div>
+                <div class="field"><label>Date of Birth</label><input name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></div>
+                <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-primary" type="submit">Save Patient Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.patients.show', $patient) }}">Cancel</a>
+            </div>
+        </form>
+    </section>
+@endsection

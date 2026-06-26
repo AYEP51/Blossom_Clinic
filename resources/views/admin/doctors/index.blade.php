@@ -1,0 +1,48 @@
+@extends('layouts.app')
+
+@section('title', 'Doctor Account - Blossom Clinic')
+@section('eyebrow', 'Admin / Doctor Account')
+@section('page_title', 'Doctor Account')
+
+@section('content')
+    <section class="panel">
+        <div class="panel-title">
+            <h2>Manage Doctor Account</h2>
+            <span class="status-pill">{{ $doctors->count() }} doctors</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Specialization</th>
+                        <th>Room</th>
+                        <th>Patients Handled</th>
+                        <th>Reports</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($doctors as $doctor)
+                        <tr>
+                            <td>{{ $doctor->doctor_name }}<br><span class="muted">{{ $doctor->email }}</span></td>
+                            <td>{{ $doctor->specialization }}</td>
+                            <td>{{ $doctor->room }}</td>
+                            <td>{{ $doctor->appointments_count }}</td>
+                            <td>{{ $doctor->medical_records_count }}</td>
+                            <td class="action-bar">
+                                <a class="btn btn-secondary btn-small" href="{{ route('admin.doctors.show', $doctor) }}">View</a>
+                                <a class="btn btn-primary btn-small" href="{{ route('admin.doctors.edit', $doctor) }}">Update</a>
+                                <form class="delete-form" method="POST" action="{{ route('admin.doctors.destroy', $doctor) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endsection
