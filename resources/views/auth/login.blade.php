@@ -12,6 +12,12 @@
             </div>
         </div>
 
+        @if (session('status'))
+            <div class="panel" style="margin-bottom:16px;">
+                <strong>{{ session('status') }}</strong>
+            </div>
+        @endif
+
         <form class="form-stack" method="POST" action="{{ route('login.store') }}">
             @csrf
 
@@ -32,15 +38,10 @@
                     <input type="checkbox" name="remember" value="1">
                     <span>Remember me</span>
                 </label>
-                <a class="text-link" href="{{ route('login') }}">Forgot Password?</a>
+                <a class="text-link" href="{{ route('password.request') }}">Forgot Password?</a>
             </div>
 
             <button class="btn btn-primary btn-wide" type="submit">Sign In</button>
-
-            <div class="divider">or</div>
-
-            <button class="social-button" type="button">G Continue with Google</button>
-            <button class="social-button" type="button">f Continue with Facebook</button>
 
             <p class="auth-switch">Don&apos;t have an account? <a href="{{ route('register') }}">Register</a></p>
         </form>

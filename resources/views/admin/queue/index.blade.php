@@ -17,6 +17,13 @@
             <div class="panel-title">
                 <h2>Manage Patient Queue</h2>
             </div>
+            <form class="search-form" method="GET" action="{{ route('admin.queue.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search patient, doctor, queue number, room, or status">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -41,7 +48,7 @@
                                 <td><span class="status-pill">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
                                 <td class="action-bar">
                                     <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}">Update</a>
-                                    <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}">
+                                    <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}" onsubmit="return confirm('Are you sure you want to permanently delete this queue detail?')">
                                         @csrf
                                         @method('DELETE')
                                         <button class="btn btn-danger btn-small" type="submit">Delete</button>

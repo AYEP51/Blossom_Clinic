@@ -81,6 +81,7 @@
                                         </label>
                                     @endforeach
                                 </div>
+                                <p class="muted" id="slotHelp">Booked slots are disabled automatically for the selected date.</p>
                             </div>
                         </div>
                     </div>
@@ -90,4 +91,24 @@
 
         <button class="btn btn-primary" type="submit">Confirm</button>
     </form>
+
+    <script>
+        const bookedSlots = @json($bookedSlots);
+        const dateInput = document.querySelector('[name="appointment_date"]');
+        const timeInputs = document.querySelectorAll('[name="appointment_time"]');
+        const refreshSlots = () => {
+            const taken = bookedSlots[dateInput.value] || [];
+            timeInputs.forEach((input) => {
+                const isTaken = taken.includes(input.value);
+                input.disabled = isTaken;
+                input.closest('.radio-tile').classList.toggle('is-disabled', isTaken);
+                if (isTaken && input.checked) {
+                    input.checked = false;
+                }
+            });
+        };
+
+        dateInput.addEventListener('change', refreshSlots);
+        refreshSlots();
+    </script>
 @endsection

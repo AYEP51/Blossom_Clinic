@@ -17,8 +17,11 @@
 
             <div class="two-column">
                 <div class="qr-panel">
-                    <h2>To activate your queue, scan the physical QR code at the Blossom Clinic reception counter.</h2>
-                    <p class="muted">Only the physical code at the clinic can assign your final queue number.</p>
+                    <h2>Attendance Confirmation QR</h2>
+                    <p class="muted">This unique QR belongs to this paid appointment only. Scan it physically at Blossom Clinic reception to confirm attendance and receive your queue number.</p>
+                    <div class="qr-art">
+                        {!! \App\Support\QrCodeSvg::render($appointment->queue->qr_code) !!}
+                    </div>
                     <div class="qr-box">{{ $appointment->queue->qr_code }}</div>
                     <p>Your final queue number will be generated after physical scan.</p>
                     <form method="POST" action="{{ route('patient.queue.scan', $appointment) }}">

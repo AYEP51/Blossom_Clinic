@@ -42,6 +42,13 @@
             <div class="panel-title">
                 <h2>Queue Timeline</h2>
             </div>
+            <form class="search-form" method="GET" action="{{ route('patient.queue.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search queue number, status, or doctor">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="timeline">
                 @forelse ($appointments as $appointment)
                     <div class="timeline-item">

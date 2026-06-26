@@ -6,6 +6,12 @@
 
 @section('content')
     <div class="grid">
+        <section class="admin-grid">
+            <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Profit Today</span></div></div>
+            <div class="metric-card"><span class="metric-icon">M</span><div><div class="metric-value">RM {{ number_format($incomeMonth, 2) }}</div><span class="muted">Profit This Month</span></div></div>
+            <div class="metric-card"><span class="metric-icon">Y</span><div><div class="metric-value">RM {{ number_format($incomeYear, 2) }}</div><span class="muted">Profit This Year</span></div></div>
+        </section>
+
         <section class="metric-grid">
             <div class="metric-card"><span class="metric-icon">RM</span><div><div class="metric-value">RM {{ number_format($paidTotal, 2) }}</div><span class="muted">Paid</span></div></div>
             <div class="metric-card"><span class="metric-icon">P</span><div><div class="metric-value">RM {{ number_format($pendingTotal, 2) }}</div><span class="muted">Pending</span></div></div>
@@ -17,6 +23,13 @@
             <div class="panel-title">
                 <h2>Manage Payment Record</h2>
             </div>
+            <form class="search-form" method="GET" action="{{ route('admin.payments.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search patient, doctor, method, or status">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -42,7 +55,7 @@
                                 <td class="action-bar">
                                     <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.show', $payment) }}">View</a>
                                     <a class="btn btn-primary btn-small" href="{{ route('admin.payments.edit', $payment) }}">Update</a>
-                                    <form class="delete-form" method="POST" action="{{ route('admin.payments.destroy', $payment) }}">
+                                    <form class="delete-form" method="POST" action="{{ route('admin.payments.destroy', $payment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this payment record?')">
                                         @csrf
                                         @method('DELETE')
                                         <button class="btn btn-danger btn-small" type="submit">Delete</button>

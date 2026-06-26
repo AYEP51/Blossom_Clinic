@@ -41,6 +41,13 @@
             <div class="panel-title">
                 <h2>Payment Record</h2>
             </div>
+            <form class="search-form" method="GET" action="{{ route('patient.payments.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search payment method, status, or doctor">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('patient.payments.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>

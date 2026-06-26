@@ -10,6 +10,13 @@
             <h2>Manage Appointment Details</h2>
             <span class="status-pill">{{ $appointments->count() }} records</span>
         </div>
+        <form class="search-form" method="GET" action="{{ route('admin.appointments.index') }}">
+            <input name="search" value="{{ $search }}" placeholder="Search patient, doctor, symptoms, status, or reason">
+            <button class="btn btn-secondary" type="submit">Search</button>
+            @if ($search)
+                <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
+            @endif
+        </form>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
@@ -37,7 +44,7 @@
                             <td class="action-bar">
                                 <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}">View</a>
                                 <a class="btn btn-primary btn-small" href="{{ route('admin.appointments.edit', $appointment) }}">Update</a>
-                                <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}">
+                                <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this appointment detail?')">
                                     @csrf
                                     @method('DELETE')
                                     <button class="btn btn-danger btn-small" type="submit">Delete</button>

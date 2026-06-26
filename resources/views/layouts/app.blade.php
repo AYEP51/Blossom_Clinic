@@ -5,6 +5,25 @@
         ?? $user->adminProfile?->admin_name
         ?? $user->name;
     $initials = collect(explode(' ', $displayName))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('');
+    $profileRoute = match ($user->role) {
+        'doctor' => route('doctor.profile'),
+        'admin' => route('admin.profile'),
+        default => route('patient.profile'),
+    };
+    $notifications = match ($user->role) {
+        'doctor' => [
+            'Queue patients are ready for consultation.',
+            'Complete medical records after each consultation.',
+        ],
+        'admin' => [
+            'Review paid and pending payment records daily.',
+            'Confirm before updating or deleting clinic records.',
+        ],
+        default => [
+            'Scan the clinic QR after payment to activate your queue.',
+            'Arrive 15 minutes before appointment time.',
+        ],
+    };
 
     $patientActive = $activeAppointment ?? null;
     $navs = [
@@ -62,14 +81,6 @@
                     </a>
                 @endforeach
             </nav>
-
-            <form class="logout-form" method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button class="logout-button" type="submit">
-                    <span class="nav-icon">X</span>
-                    <span>Log Out</span>
-                </button>
-            </form>
         </aside>
 
         <div class="content-shell">
@@ -78,14 +89,42 @@
                     <small>@yield('eyebrow', 'Good morning,')</small>
                     <h1 class="page-title">@yield('page_title', $displayName)</h1>
                 </div>
-                <div class="user-chip">
-                    <span class="status-pill">2 alerts</span>
-                    <span class="avatar">{{ $initials }}</span>
-                    <span>{{ $displayName }}</span>
+                <div class="topbar-actions">
+                    <details class="notification-menu">
+                        <summary>
+                            <span class="status-pill">{{ count($notifications) }} alerts</span>
+                        </summary>
+                        <div class="dropdown-panel">
+                            <h3>Notifications</h3>
+                            @foreach ($notifications as $notification)
+                                <p>{{ $notification }}</p>
+                            @endforeach
+                        </div>
+                    </details>
+
+                    <details class="profile-menu">
+                        <summary class="user-chip">
+                            <span class="avatar">{{ $initials }}</span>
+                            <span>{{ $displayName }}</span>
+                        </summary>
+                        <div class="dropdown-panel">
+                            <a class="dropdown-link" href="{{ $profileRoute }}">Edit Profile</a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button class="dropdown-link danger" type="submit">Log Out</button>
+                            </form>
+                        </div>
+                    </details>
                 </div>
             </header>
 
             <main class="main-content">
+                @if (session('status'))
+                    <div class="panel" style="margin-bottom:18px;">
+                        <strong>{{ session('status') }}</strong>
+                    </div>
+                @endif
+
                 @if ($errors->any())
                     <div class="panel" style="border-color:#f5b5b5; margin-bottom:18px;">
                         @foreach ($errors->all() as $error)

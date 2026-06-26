@@ -338,6 +338,79 @@ textarea {
     align-items: center;
     gap: 12px;
     font-weight: 800;
+    cursor: pointer;
+}
+
+.topbar-actions {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.profile-menu,
+.notification-menu {
+    position: relative;
+}
+
+.profile-menu summary,
+.notification-menu summary {
+    list-style: none;
+}
+
+.profile-menu summary::-webkit-details-marker,
+.notification-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.dropdown-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 12px);
+    z-index: 20;
+    width: 280px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: var(--shadow);
+    padding: 14px;
+}
+
+.dropdown-panel h3 {
+    margin: 0 0 10px;
+    color: var(--rose-dark);
+}
+
+.dropdown-panel p {
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+    color: var(--muted);
+}
+
+.dropdown-panel p:last-child {
+    border-bottom: 0;
+}
+
+.dropdown-link {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    padding: 11px 12px;
+    color: var(--ink);
+    font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dropdown-link:hover {
+    background: var(--rose-soft);
+}
+
+.dropdown-link.danger {
+    color: #b42318;
 }
 
 .avatar {
@@ -604,6 +677,13 @@ textarea {
     background: var(--rose);
 }
 
+.radio-tile.is-disabled span {
+    color: #98a2b3;
+    background: #f2f4f7;
+    border-color: #d0d5dd;
+    cursor: not-allowed;
+}
+
 .payment-methods {
     display: flex;
     flex-wrap: wrap;
@@ -628,18 +708,30 @@ textarea {
 }
 
 .qr-box {
-    width: 176px;
-    height: 176px;
-    display: grid;
-    place-items: center;
-    border: 8px solid #3b1c2b;
+    width: min(100%, 320px);
+    padding: 10px 12px;
+    border: 1px solid var(--line);
     border-radius: 8px;
-    background:
-        linear-gradient(90deg, #111 12px, transparent 12px) 0 0 / 28px 28px,
-        linear-gradient(#111 12px, transparent 12px) 0 0 / 28px 28px,
-        #fff;
+    background: #fff;
     color: var(--rose);
     font-weight: 900;
+    font-size: 0.86rem;
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+}
+
+.qr-art {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: var(--shadow);
+}
+
+.qr-svg {
+    display: block;
+    width: min(64vw, 296px);
+    height: auto;
 }
 
 .scanner {
@@ -797,6 +889,22 @@ textarea {
 
 .delete-form {
     display: inline;
+}
+
+.search-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.search-form input {
+    min-width: min(100%, 320px);
+    flex: 1;
+    border: 1px solid #efb7ca;
+    border-radius: 8px;
+    padding: 12px 14px;
 }
 
 .completion-form {

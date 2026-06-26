@@ -10,6 +10,13 @@
             <h2>Consultation Records</h2>
             <span class="status-pill">{{ $records->count() }} records</span>
         </div>
+        <form class="search-form" method="GET" action="{{ route('patient.records.index') }}">
+            <input name="search" value="{{ $search }}" placeholder="Search diagnosis, medicine, or doctor">
+            <button class="btn btn-secondary" type="submit">Search</button>
+            @if ($search)
+                <a class="text-link" href="{{ route('patient.records.index') }}">Clear</a>
+            @endif
+        </form>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>

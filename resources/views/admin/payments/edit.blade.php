@@ -6,7 +6,7 @@
 
 @section('content')
     <section class="panel">
-        <form class="form-stack" method="POST" action="{{ route('admin.payments.update', $payment) }}">
+        <form class="form-stack" method="POST" action="{{ route('admin.payments.update', $payment) }}" onsubmit="return confirm('Do you want to update this payment information?')">
             @csrf
             @method('PUT')
             <div class="form-grid">

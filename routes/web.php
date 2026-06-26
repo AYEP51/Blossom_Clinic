@@ -10,6 +10,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/', [AuthController::class, 'showLogin'])->name('home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.store');
 });
@@ -34,6 +38,7 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/records/{medicalRecord}/report', [PatientController::class, 'report'])->name('records.report');
     Route::get('/clinic-menu', [PatientController::class, 'menu'])->name('menu');
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
+    Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
 });
 
 Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () {
@@ -43,6 +48,8 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::post('/queue/call-next', [DoctorController::class, 'callNext'])->name('queue.call-next');
     Route::post('/appointments/{appointment}/complete', [DoctorController::class, 'complete'])->name('appointments.complete');
     Route::get('/records', [DoctorController::class, 'records'])->name('records.index');
+    Route::get('/profile', [DoctorController::class, 'profile'])->name('profile');
+    Route::put('/profile', [DoctorController::class, 'updateProfile'])->name('profile.update');
 });
 
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
@@ -72,4 +79,6 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::put('/payments/{payment}', [AdminController::class, 'updatePayment'])->name('payments.update');
     Route::delete('/payments/{payment}', [AdminController::class, 'destroyPayment'])->name('payments.destroy');
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports.index');
+    Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
+    Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
 });

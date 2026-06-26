@@ -10,6 +10,13 @@
             <h2>Assigned Appointments</h2>
             <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}">View Patient Queue</a>
         </div>
+        <form class="search-form" method="GET" action="{{ route('doctor.appointments.index') }}">
+            <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, phone, symptoms, or status">
+            <button class="btn btn-secondary" type="submit">Search</button>
+            @if ($search)
+                <a class="text-link" href="{{ route('doctor.appointments.index') }}">Clear</a>
+            @endif
+        </form>
         <div class="grid">
             @forelse ($appointments as $appointment)
                 <article class="panel">

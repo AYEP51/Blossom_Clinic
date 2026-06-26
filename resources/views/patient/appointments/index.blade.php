@@ -42,6 +42,13 @@
                 <h2>Appointment List</h2>
                 <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
             </div>
+            <form class="search-form" method="GET" action="{{ route('patient.appointments.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, or reason">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -70,7 +77,7 @@
                                     @elseif ($appointment->queue?->queue_status === 'awaiting_scan')
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.activation', $appointment) }}">Scan QR</a>
                                     @elseif ($appointment->queue)
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Queue</a>
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.index') }}">Queue</a>
                                     @endif
                                     @if ($appointment->medicalRecord)
                                         <a class="text-link" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">Report</a>

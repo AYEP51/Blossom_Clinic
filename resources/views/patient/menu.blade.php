@@ -24,9 +24,16 @@
 
         <section class="dashboard-grid">
             <div class="panel">
-                <div class="panel-title">
-                    <h2>Available Doctors</h2>
-                </div>
+            <div class="panel-title">
+                <h2>Available Doctors</h2>
+            </div>
+                <form class="search-form" method="GET" action="{{ route('patient.menu') }}">
+                    <input name="search" value="{{ $search }}" placeholder="Search doctor, specialization, or room">
+                    <button class="btn btn-secondary" type="submit">Search</button>
+                    @if ($search)
+                        <a class="text-link" href="{{ route('patient.menu') }}">Clear</a>
+                    @endif
+                </form>
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>

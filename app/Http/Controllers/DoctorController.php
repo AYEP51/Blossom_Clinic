@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class DoctorController extends Controller
 {
@@ -14,8 +15,8 @@ class DoctorController extends Controller
         $doctor = $this->doctor();
         $appointments = $doctor->appointments()
             ->with(['patient', 'payment', 'queue', 'medicalRecord'])
-            ->latest('appointment_date')
-            ->latest('appointment_time')
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
             ->get();
 
         return view('doctor.dashboard', [
@@ -32,53 +33,89 @@ class DoctorController extends Controller
         ]);
     }
 
-    public function appointments()
+    public function appointments(Request $request)
     {
         $doctor = $this->doctor();
+        $search = $request->query('search');
 
         return view('doctor.appointments.index', [
             'doctor' => $doctor,
             'appointments' => $doctor->appointments()
                 ->with(['patient', 'payment', 'queue', 'medicalRecord'])
-                ->latest('appointment_date')
-                ->latest('appointment_time')
+                ->when($search, function ($query) use ($search) {
+                    $query->where(function ($query) use ($search) {
+                        $query->where('appointment_status', 'like', "%{$search}%")
+                            ->orWhere('reason', 'like', "%{$search}%")
+                            ->orWhere('symptom_details', 'like', "%{$search}%")
+                            ->orWhereHas('patient', fn ($patient) => $patient
+                                ->where('patient_name', 'like', "%{$search}%")
+                                ->orWhere('ic_number', 'like', "%{$search}%")
+                                ->orWhere('phone_number', 'like', "%{$search}%"));
+                    });
+                })
+                ->orderBy('appointment_date')
+                ->orderBy('appointment_time')
                 ->get(),
+            'search' => $search,
         ]);
     }
 
-    public function queue()
+    public function queue(Request $request)
     {
         $doctor = $this->doctor();
+        $search = $request->query('search');
 
         return view('doctor.queue.index', [
             'doctor' => $doctor,
             'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
                 ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
                 ->with('appointment.patient', 'appointment.payment')
+                ->when($search, function ($query) use ($search) {
+                    $query->where(function ($query) use ($search) {
+                        $query->where('queue_number', 'like', "%{$search}%")
+                            ->orWhere('queue_status', 'like', "%{$search}%")
+                            ->orWhereHas('appointment.patient', fn ($patient) => $patient
+                                ->where('patient_name', 'like', "%{$search}%")
+                                ->orWhere('ic_number', 'like', "%{$search}%")
+                                ->orWhere('phone_number', 'like', "%{$search}%"));
+                    });
+                })
                 ->orderBy('check_in_time')
                 ->get(),
             'completedToday' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
                 ->where('queue_status', 'completed')
                 ->whereDate('completed_at', today())
                 ->count(),
+            'search' => $search,
         ]);
     }
 
-    public function records()
+    public function records(Request $request)
     {
         $doctor = $this->doctor();
+        $search = $request->query('search');
 
         return view('doctor.records.index', [
             'doctor' => $doctor,
             'records' => $doctor->medicalRecords()
                 ->with(['patient', 'appointment.payment', 'appointment.queue'])
-                ->latest('record_date')
+                ->when($search, function ($query) use ($search) {
+                    $query->where(function ($query) use ($search) {
+                        $query->where('diagnosis', 'like', "%{$search}%")
+                            ->orWhere('medicine', 'like', "%{$search}%")
+                            ->orWhereHas('patient', fn ($patient) => $patient
+                                ->where('patient_name', 'like', "%{$search}%")
+                                ->orWhere('ic_number', 'like', "%{$search}%"));
+                    });
+                })
+                ->orderBy('record_date')
                 ->get(),
             'completedAppointments' => $doctor->appointments()
                 ->with(['patient', 'payment', 'queue', 'medicalRecord'])
                 ->where('appointment_status', 'completed')
-                ->latest('appointment_date')
+                ->orderBy('appointment_date')
                 ->get(),
+            'search' => $search,
         ]);
     }
 
@@ -141,6 +178,33 @@ class DoctorController extends Controller
         ]);
 
         return redirect()->route('doctor.records.index');
+    }
+
+    public function profile()
+    {
+        return view('doctor.profile', [
+            'doctor' => $this->doctor(),
+        ]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $doctor = $this->doctor();
+        $validated = $request->validate([
+            'doctor_name' => ['required', 'string', 'max:255'],
+            'specialization' => ['required', 'string', 'max:255'],
+            'phone_number' => ['required', 'string', 'max:30'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
+            'room' => ['required', 'string', 'max:80'],
+        ]);
+
+        $doctor->update($validated);
+        $doctor->user?->update([
+            'name' => $validated['doctor_name'],
+            'email' => $validated['email'],
+        ]);
+
+        return back()->with('status', 'Profile updated successfully.');
     }
 
     private function doctor()

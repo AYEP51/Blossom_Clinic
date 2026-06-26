@@ -10,6 +10,13 @@
             <h2>Manage Doctor Account</h2>
             <span class="status-pill">{{ $doctors->count() }} doctors</span>
         </div>
+        <form class="search-form" method="GET" action="{{ route('admin.doctors.index') }}">
+            <input name="search" value="{{ $search }}" placeholder="Search doctor name, specialization, room, or email">
+            <button class="btn btn-secondary" type="submit">Search</button>
+            @if ($search)
+                <a class="text-link" href="{{ route('admin.doctors.index') }}">Clear</a>
+            @endif
+        </form>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
@@ -33,7 +40,7 @@
                             <td class="action-bar">
                                 <a class="btn btn-secondary btn-small" href="{{ route('admin.doctors.show', $doctor) }}">View</a>
                                 <a class="btn btn-primary btn-small" href="{{ route('admin.doctors.edit', $doctor) }}">Update</a>
-                                <form class="delete-form" method="POST" action="{{ route('admin.doctors.destroy', $doctor) }}">
+                                <form class="delete-form" method="POST" action="{{ route('admin.doctors.destroy', $doctor) }}" onsubmit="return confirm('Are you sure you want to permanently delete this doctor account?')">
                                     @csrf
                                     @method('DELETE')
                                     <button class="btn btn-danger btn-small" type="submit">Delete</button>

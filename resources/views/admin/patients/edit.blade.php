@@ -6,7 +6,7 @@
 
 @section('content')
     <section class="panel">
-        <form class="form-stack" method="POST" action="{{ route('admin.patients.update', $patient) }}">
+        <form class="form-stack" method="POST" action="{{ route('admin.patients.update', $patient) }}" onsubmit="return confirm('Do you want to update this patient information?')">
             @csrf
             @method('PUT')
             <div class="form-grid">

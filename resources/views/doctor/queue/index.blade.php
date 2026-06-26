@@ -45,6 +45,13 @@
                     <button class="btn btn-primary" type="submit">Call Next Patient</button>
                 </form>
             </div>
+            <form class="search-form" method="GET" action="{{ route('doctor.queue.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, phone, queue number, or status">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('doctor.queue.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>

@@ -39,7 +39,7 @@
                 </div>
                 <div class="quick-grid">
                     <a class="quick-action" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
-                    <a class="quick-action" href="{{ $activeAppointment ? route('patient.queue.status', $activeAppointment) : route('patient.dashboard') }}">My Queue</a>
+                    <a class="quick-action" href="{{ route('patient.queue.index') }}">My Queue</a>
                     <a class="quick-action" href="{{ $activeAppointment ? route('patient.payment', $activeAppointment) : route('patient.history') }}">Make Payment</a>
                     <a class="quick-action" href="{{ route('patient.records.latest') }}">Medical Records</a>
                 </div>
@@ -82,7 +82,7 @@
                 <div class="panel-title">
                     <h2>Current Queue Status</h2>
                     @if ($activeAppointment)
-                        <a class="text-link" href="{{ route('patient.queue.status', $activeAppointment) }}">View Queue</a>
+                        <a class="text-link" href="{{ route('patient.queue.index') }}">View Queue</a>
                     @endif
                 </div>
                 <div class="queue-card">

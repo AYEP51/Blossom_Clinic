@@ -10,7 +10,7 @@
             <h2>{{ $queue->appointment->patient->patient_name }}</h2>
             <span class="status-pill">{{ $queue->appointment->doctor->doctor_name }}</span>
         </div>
-        <form class="form-stack" method="POST" action="{{ route('admin.queue.update', $queue) }}">
+        <form class="form-stack" method="POST" action="{{ route('admin.queue.update', $queue) }}" onsubmit="return confirm('Do you want to update this queue information?')">
             @csrf
             @method('PUT')
             <div class="form-grid">

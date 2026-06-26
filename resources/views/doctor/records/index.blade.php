@@ -41,6 +41,13 @@
             <div class="panel-title">
                 <h2>Consultation History</h2>
             </div>
+            <form class="search-form" method="GET" action="{{ route('doctor.records.index') }}">
+                <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, diagnosis, or medicine">
+                <button class="btn btn-secondary" type="submit">Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('doctor.records.index') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>

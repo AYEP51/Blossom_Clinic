@@ -26,10 +26,22 @@ class AdminController extends Controller
         return view('admin.dashboard', $this->adminSummaryData());
     }
 
-    public function patients()
+    public function patients(Request $request)
     {
+        $search = $request->query('search');
+
         return view('admin.patients.index', [
-            'patients' => Patient::with('user')->withCount(['appointments', 'medicalRecords'])->latest()->get(),
+            'patients' => Patient::with('user')
+                ->withCount(['appointments', 'medicalRecords'])
+                ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
+                    $query->where('patient_name', 'like', "%{$search}%")
+                        ->orWhere('ic_number', 'like', "%{$search}%")
+                        ->orWhere('phone_number', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                }))
+                ->orderBy('patient_name')
+                ->get(),
+            'search' => $search,
         ]);
     }
 
@@ -63,20 +75,32 @@ class AdminController extends Controller
             'email' => $validated['email'],
         ]);
 
-        return redirect()->route('admin.patients.show', $patient);
+        return redirect()->route('admin.patients.show', $patient)->with('status', 'Patient account updated successfully.');
     }
 
     public function destroyPatient(Patient $patient)
     {
         $patient->user?->delete() ?? $patient->delete();
 
-        return redirect()->route('admin.patients.index');
+        return redirect()->route('admin.patients.index')->with('status', 'Patient account deleted permanently.');
     }
 
-    public function doctors()
+    public function doctors(Request $request)
     {
+        $search = $request->query('search');
+
         return view('admin.doctors.index', [
-            'doctors' => Doctor::with('user')->withCount(['appointments', 'medicalRecords'])->latest()->get(),
+            'doctors' => Doctor::with('user')
+                ->withCount(['appointments', 'medicalRecords'])
+                ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
+                    $query->where('doctor_name', 'like', "%{$search}%")
+                        ->orWhere('specialization', 'like', "%{$search}%")
+                        ->orWhere('room', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                }))
+                ->orderBy('doctor_name')
+                ->get(),
+            'search' => $search,
         ]);
     }
 
@@ -111,23 +135,35 @@ class AdminController extends Controller
             'email' => $validated['email'],
         ]);
 
-        return redirect()->route('admin.doctors.show', $doctor);
+        return redirect()->route('admin.doctors.show', $doctor)->with('status', 'Doctor account updated successfully.');
     }
 
     public function destroyDoctor(Doctor $doctor)
     {
         $doctor->user?->delete() ?? $doctor->delete();
 
-        return redirect()->route('admin.doctors.index');
+        return redirect()->route('admin.doctors.index')->with('status', 'Doctor account deleted permanently.');
     }
 
-    public function appointments()
+    public function appointments(Request $request)
     {
+        $search = $request->query('search');
+
         return view('admin.appointments.index', [
             'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'queue', 'medicalRecord'])
-                ->latest('appointment_date')
-                ->latest('appointment_time')
+                ->when($search, function ($query) use ($search) {
+                    $query->where(function ($query) use ($search) {
+                        $query->where('appointment_status', 'like', "%{$search}%")
+                            ->orWhere('reason', 'like', "%{$search}%")
+                            ->orWhere('symptom_details', 'like', "%{$search}%")
+                            ->orWhereHas('patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
+                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                    });
+                })
+                ->orderBy('appointment_date')
+                ->orderBy('appointment_time')
                 ->get(),
+            'search' => $search,
         ]);
     }
 
@@ -160,6 +196,18 @@ class AdminController extends Controller
             'symptom_details' => ['nullable', 'string'],
         ]);
 
+        $slotTaken = Appointment::where('id', '!=', $appointment->id)
+            ->where('appointment_status', '!=', 'cancelled')
+            ->whereDate('appointment_date', $validated['appointment_date'])
+            ->where('appointment_time', \Carbon\Carbon::parse($validated['appointment_time'])->format('H:i:s'))
+            ->exists();
+
+        if ($slotTaken) {
+            return back()
+                ->withErrors(['appointment_time' => 'This appointment date and time is already booked. Please choose another slot.'])
+                ->withInput();
+        }
+
         $symptoms = collect(explode(',', $validated['symptom_details'] ?? ''))
             ->map(fn ($symptom) => trim($symptom))
             ->filter()
@@ -178,20 +226,31 @@ class AdminController extends Controller
 
         $appointment->queue?->update(['room' => $appointment->doctor->room]);
 
-        return redirect()->route('admin.appointments.show', $appointment);
+        return redirect()->route('admin.appointments.show', $appointment)->with('status', 'Appointment detail updated successfully.');
     }
 
     public function destroyAppointment(Appointment $appointment)
     {
         $appointment->delete();
 
-        return redirect()->route('admin.appointments.index');
+        return redirect()->route('admin.appointments.index')->with('status', 'Appointment detail deleted permanently.');
     }
 
-    public function queue()
+    public function queue(Request $request)
     {
+        $search = $request->query('search');
         $queues = ClinicQueue::with(['appointment.patient', 'appointment.doctor', 'appointment.payment'])
-            ->latest('check_in_time')
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('queue_number', 'like', "%{$search}%")
+                        ->orWhere('queue_status', 'like', "%{$search}%")
+                        ->orWhere('room', 'like', "%{$search}%")
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                });
+            })
+            ->orderBy('check_in_time')
+            ->orderBy('id')
             ->get();
 
         return view('admin.queue.index', [
@@ -199,6 +258,7 @@ class AdminController extends Controller
             'waitingCount' => $queues->where('queue_status', 'waiting')->count(),
             'calledCount' => $queues->where('queue_status', 'called')->count(),
             'completedCount' => $queues->where('queue_status', 'completed')->count(),
+            'search' => $search,
         ]);
     }
 
@@ -220,21 +280,30 @@ class AdminController extends Controller
 
         $clinicQueue->update($validated);
 
-        return redirect()->route('admin.queue.index');
+        return redirect()->route('admin.queue.index')->with('status', 'Queue detail updated successfully.');
     }
 
     public function destroyQueue(ClinicQueue $clinicQueue)
     {
         $clinicQueue->delete();
 
-        return redirect()->route('admin.queue.index');
+        return redirect()->route('admin.queue.index')->with('status', 'Queue detail deleted permanently.');
     }
 
-    public function payments()
+    public function payments(Request $request)
     {
+        $search = $request->query('search');
         $payments = Payment::with(['appointment.patient', 'appointment.doctor'])
-            ->latest('payment_date')
-            ->latest()
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('payment_method', 'like', "%{$search}%")
+                        ->orWhere('payment_status', 'like', "%{$search}%")
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%"));
+                });
+            })
+            ->orderBy('payment_date')
+            ->orderBy('id')
             ->get();
 
         return view('admin.payments.index', [
@@ -242,6 +311,10 @@ class AdminController extends Controller
             'paidTotal' => $payments->where('payment_status', 'paid')->sum('payment_amount'),
             'pendingTotal' => $payments->where('payment_status', 'pending')->sum('payment_amount'),
             'failedTotal' => $payments->where('payment_status', 'failed')->sum('payment_amount'),
+            'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
+            'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
+            'incomeYear' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->sum('payment_amount'),
+            'search' => $search,
         ]);
     }
 
@@ -284,22 +357,27 @@ class AdminController extends Controller
             $payment->appointment->queue?->update(['queue_status' => 'awaiting_scan']);
         }
 
-        return redirect()->route('admin.payments.show', $payment);
+        return redirect()->route('admin.payments.show', $payment)->with('status', 'Payment record updated successfully.');
     }
 
     public function destroyPayment(Payment $payment)
     {
         $payment->delete();
 
-        return redirect()->route('admin.payments.index');
+        return redirect()->route('admin.payments.index')->with('status', 'Payment record deleted permanently.');
     }
 
     public function reports()
     {
         $paidPayments = Payment::where('payment_status', 'paid')
             ->with(['appointment.patient', 'appointment.doctor'])
+            ->orderBy('payment_date')
+            ->orderBy('id')
             ->get();
-        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])->get();
+        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
+            ->get();
 
         return view('admin.reports.index', [
             'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
@@ -313,22 +391,47 @@ class AdminController extends Controller
                 ->groupBy(fn ($appointment) => $appointment->doctor->doctor_name)
                 ->map(fn ($items) => $items->count()),
             'completedReports' => $appointments->whereNotNull('medicalRecord'),
-            'recentPayments' => $paidPayments->sortByDesc('payment_date')->take(8),
+            'recentPayments' => $paidPayments->take(8),
         ]);
+    }
+
+    public function profile()
+    {
+        return view('admin.profile', [
+            'admin' => request()->user()->adminProfile,
+        ]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $admin = $request->user()->adminProfile;
+        $validated = $request->validate([
+            'admin_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('admin_profiles', 'email')->ignore($admin->id), Rule::unique('users', 'email')->ignore($admin->user_id)],
+            'phone_number' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $admin->update($validated);
+        $admin->user?->update([
+            'name' => $validated['admin_name'],
+            'email' => $validated['email'],
+        ]);
+
+        return back()->with('status', 'Profile updated successfully.');
     }
 
     private function adminSummaryData(): array
     {
-        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue'])->latest()->get();
-        $payments = Payment::with('appointment.patient', 'appointment.doctor')->latest()->get();
-        $queues = ClinicQueue::with('appointment.patient', 'appointment.doctor')->latest()->get();
+        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue'])->orderBy('appointment_date')->orderBy('appointment_time')->get();
+        $payments = Payment::with('appointment.patient', 'appointment.doctor')->orderBy('payment_date')->orderBy('id')->get();
+        $queues = ClinicQueue::with('appointment.patient', 'appointment.doctor')->orderBy('check_in_time')->orderBy('id')->get();
 
         return [
             'appointments' => $appointments->take(8),
             'payments' => $payments->take(8),
             'queues' => $queues->take(8),
-            'patients' => Patient::latest()->take(8)->get(),
-            'doctors' => Doctor::latest()->take(8)->get(),
+            'patients' => Patient::orderBy('patient_name')->take(8)->get(),
+            'doctors' => Doctor::orderBy('doctor_name')->take(8)->get(),
             'paidTotal' => $payments->where('payment_status', 'paid')->sum('payment_amount'),
             'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
             'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
