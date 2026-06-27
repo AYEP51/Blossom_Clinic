@@ -13,24 +13,13 @@
                 <h2>Book Appointment &amp; Symptom Pre-Check</h2>
             </div>
             <div class="stepper" style="--steps:3">
-                <div class="step active">1. Select Doctor</div>
-                <div class="step active">2. Symptom Pre-Check</div>
-                <div class="step">3. Review &amp; Confirm</div>
+                <div class="step active">1. Symptom Pre-Check</div>
+                <div class="step active">2. Today's Slot</div>
+                <div class="step">3. Pay &amp; Join Queue</div>
             </div>
 
             <div class="two-column">
                 <div class="grid">
-                    <div class="field">
-                        <label for="doctor_id">Select Doctor</label>
-                        <select id="doctor_id" name="doctor_id" required>
-                            @foreach ($doctors as $doctor)
-                                <option value="{{ $doctor->id }}" @selected(old('doctor_id') == $doctor->id)>
-                                    {{ $doctor->doctor_name }} - {{ $doctor->specialization }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     <div>
                         <h3>Symptom Selection</h3>
                         <div class="symptom-grid">
@@ -52,24 +41,22 @@
                 <aside class="grid">
                     <div class="panel">
                         <div class="panel-title">
-                            <h3>Doctor Recommendation</h3>
+                            <h3>Doctor Assignment</h3>
                         </div>
-                        @php $recommended = $doctors->first(); @endphp
-                        @if ($recommended)
-                            <h2>{{ $recommended->doctor_name }}</h2>
-                            <p class="muted">{{ $recommended->specialization }}</p>
-                            <p>Common symptoms for selected blossom cases are matched with this doctor.</p>
-                        @endif
+                        <h2>Assigned by Queue</h2>
+                        <p class="muted">Room 1 to Room 4</p>
+                        <p>The first available doctor who calls the next patient will receive your queue and consultation details.</p>
                     </div>
 
                     <div class="panel">
                         <div class="panel-title">
-                            <h3>Your Appointment Details</h3>
+                            <h3>Today's Appointment Details</h3>
                         </div>
                         <div class="form-grid">
                             <div class="field">
                                 <label for="appointment_date">Date</label>
-                                <input id="appointment_date" name="appointment_date" type="date" value="{{ old('appointment_date', now()->addDay()->format('Y-m-d')) }}" required>
+                                <input id="appointment_date" type="date" value="{{ $today }}" readonly>
+                                <p class="muted">Blossom Clinic accepts patient queue bookings for today only.</p>
                             </div>
                             <div class="field">
                                 <label>Time-slot</label>
@@ -81,7 +68,7 @@
                                         </label>
                                     @endforeach
                                 </div>
-                                <p class="muted" id="slotHelp">Booked slots are disabled automatically for the selected date.</p>
+                                <p class="muted" id="slotHelp">Booked slots are disabled automatically for today.</p>
                             </div>
                         </div>
                     </div>
@@ -94,10 +81,10 @@
 
     <script>
         const bookedSlots = @json($bookedSlots);
-        const dateInput = document.querySelector('[name="appointment_date"]');
+        const today = @json($today);
         const timeInputs = document.querySelectorAll('[name="appointment_time"]');
         const refreshSlots = () => {
-            const taken = bookedSlots[dateInput.value] || [];
+            const taken = bookedSlots[today] || [];
             timeInputs.forEach((input) => {
                 const isTaken = taken.includes(input.value);
                 input.disabled = isTaken;
@@ -108,7 +95,6 @@
             });
         };
 
-        dateInput.addEventListener('change', refreshSlots);
         refreshSlots();
     </script>
 @endsection

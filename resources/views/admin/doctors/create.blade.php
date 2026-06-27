@@ -1,0 +1,55 @@
+@extends('layouts.app')
+
+@section('title', 'Create Doctor - Blossom Clinic')
+@section('eyebrow', 'Admin / Doctor Account')
+@section('page_title', 'Create Doctor')
+
+@section('content')
+    <section class="panel">
+        <div class="panel-title">
+            <h2>New Doctor Account</h2>
+            <a class="btn btn-secondary btn-small" href="{{ route('admin.doctors.index') }}"><i data-lucide="arrow-left"></i> Back</a>
+        </div>
+
+        <form class="form-grid" method="POST" action="{{ route('admin.doctors.store') }}">
+            @csrf
+            <div class="field">
+                <label>Doctor Name</label>
+                <input name="doctor_name" value="{{ old('doctor_name') }}" placeholder="Dr. Aina Zahra" required>
+                @error('doctor_name') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Specialization</label>
+                <input name="specialization" value="{{ old('specialization') }}" placeholder="General Practitioner" required>
+                @error('specialization') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Room</label>
+                <input name="room" value="{{ old('room') }}" placeholder="Room 1" required>
+                @error('room') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Phone Number</label>
+                <input name="phone_number" value="{{ old('phone_number') }}" placeholder="0123456789" required>
+                @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Email</label>
+                <input name="email" type="email" value="{{ old('email') }}" placeholder="doctor@gmail.com" required>
+                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Password</label>
+                <input name="password" type="password" required>
+                @error('password') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label>Confirm Password</label>
+                <input name="password_confirmation" type="password" required>
+            </div>
+            <div class="field full">
+                <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Create Doctor Account</button>
+            </div>
+        </form>
+    </section>
+@endsection

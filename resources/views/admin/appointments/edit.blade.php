@@ -20,7 +20,8 @@
                 </div>
                 <div class="field">
                     <label>Doctor</label>
-                    <select name="doctor_id" required>
+                    <select name="doctor_id">
+                        <option value="">Assigned by queue</option>
                         @foreach ($doctors as $doctor)
                             <option value="{{ $doctor->id }}" @selected(old('doctor_id', $appointment->doctor_id) == $doctor->id)>{{ $doctor->doctor_name }} - {{ $doctor->room }}</option>
                         @endforeach

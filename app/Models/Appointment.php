@@ -33,7 +33,11 @@ class Appointment extends Model
 
     public function doctor()
     {
-        return $this->belongsTo(Doctor::class);
+        return $this->belongsTo(Doctor::class)->withDefault([
+            'doctor_name' => 'Assigned by queue',
+            'specialization' => 'Available clinic doctor',
+            'room' => 'Pending room',
+        ]);
     }
 
     public function payment()

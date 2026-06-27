@@ -15,9 +15,6 @@
         @if (session('status'))
             <div class="alert-toast info" style="margin-bottom:16px;">
                 <strong>{{ session('status') }}</strong>
-                @if (session('dev_code'))
-                    <p class="muted">Local development code: <strong>{{ session('dev_code') }}</strong></p>
-                @endif
             </div>
         @endif
 

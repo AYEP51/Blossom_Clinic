@@ -13,6 +13,7 @@
             </div>
             <div class="detail-grid">
                 <div class="detail-item"><span>Queue</span><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></div>
+                <div class="detail-item"><span>Patient ID</span><strong>#{{ $appointment->patient->id }}</strong></div>
                 <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $queue->queue_status) }}</strong></div>
                 <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }}</strong></div>
                 <div class="detail-item"><span>Appointment</span><strong>{{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</strong></div>
@@ -29,7 +30,7 @@
                 @endif
             </div>
 
-            @if (in_array($queue->queue_status, ['called', 'in_consultation', 'waiting']))
+            @if (in_array($queue->queue_status, ['called', 'in_consultation']))
                 <form class="completion-form" method="POST" action="{{ route('doctor.appointments.complete', $appointment) }}">
                     @csrf
                     <div class="form-grid">
@@ -61,7 +62,13 @@
                     <button class="btn btn-primary" type="submit"><i data-lucide="file-check-2"></i> Save Record & Complete Patient</button>
                 </form>
             @else
-                <p class="muted">This consultation is completed. The record is available in History Report.</p>
+                <p class="muted">
+                    @if ($queue->queue_status === 'waiting')
+                        Call this patient first to assign the consultation to {{ $doctor->room }} and open the medicine form.
+                    @else
+                        This consultation is completed. The record is available in History Report.
+                    @endif
+                </p>
             @endif
         </section>
     </div>

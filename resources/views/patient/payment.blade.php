@@ -25,8 +25,8 @@
                             <span>{{ $appointment->appointment_date->format('D') }}</span>
                         </div>
                         <div>
-                            <h2>{{ $appointment->doctor->doctor_name }}</h2>
-                            <p>{{ $appointment->doctor->specialization }}</p>
+                            <h2>Same-Day Clinic Queue</h2>
+                            <p>Doctor assigned when the next available room calls your number.</p>
                             <p>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }} · {{ $appointment->doctor->room }}</p>
                             <p class="muted">Reason: {{ $appointment->reason }}</p>
                             <p class="muted">Symptoms: {{ implode(', ', $appointment->symptom_details ?? []) }}</p>
@@ -62,7 +62,7 @@
                 <div>
                     <span class="muted">Queue in progress</span>
                     <span class="queue-number rose">{{ $appointment->queue->queue_number ?? 'Pending' }}</span>
-                    <span class="muted">Your attendance QR appears after successful payment. Queue number is assigned after clinic scan.</span>
+                    <span class="muted">Your queue number is assigned automatically after successful payment.</span>
                 </div>
                 <span class="queue-divider"></span>
                 <div>

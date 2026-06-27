@@ -30,7 +30,8 @@ class PatientController extends Controller
             ->orderBy('appointment_time')
             ->get();
 
-        $activeAppointment = $appointments->first(fn ($appointment) => ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
+            && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
 
         return view('patient.dashboard', [
@@ -44,9 +45,7 @@ class PatientController extends Controller
                 ->pluck('payment')
                 ->filter(fn ($payment) => $payment && $payment->payment_status !== 'paid')
                 ->sum('payment_amount'),
-            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
-                ->latest('called_at')
-                ->value('queue_number') ?? 'A 003',
+            'nowServing' => $this->nowServingQueueNumber(),
         ]);
     }
 
@@ -54,8 +53,9 @@ class PatientController extends Controller
     {
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
+        $today = today()->toDateString();
         $bookedSlots = Appointment::whereNotNull('active_slot_key')
-            ->orderBy('appointment_date')
+            ->whereDate('appointment_date', today())
             ->orderBy('appointment_time')
             ->get(['appointment_date', 'appointment_time'])
             ->groupBy(fn ($appointment) => $appointment->appointment_date->format('Y-m-d'))
@@ -63,10 +63,10 @@ class PatientController extends Controller
 
         return view('patient.appointments.create', [
             'patient' => $this->patient(),
-            'doctors' => Doctor::orderBy('doctor_name')->get(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
-            'timeSlots' => ['09:00', '09:30', '10:00', '10:30', '11:30', '12:00', '12:30', '15:30', '20:30'],
+            'timeSlots' => $this->todayTimeSlots(),
             'bookedSlots' => $bookedSlots,
+            'today' => $today,
         ]);
     }
 
@@ -89,10 +89,10 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
+        $today = today()->toDateString();
+
         $validated = $request->validate([
-            'doctor_id' => ['required', 'exists:doctors,id'],
-            'appointment_date' => ['required', 'date'],
-            'appointment_time' => ['required', 'date_format:H:i'],
+            'appointment_time' => ['required', 'date_format:H:i', Rule::in($this->todayTimeSlots())],
             'symptom_details' => ['required', 'array', 'min:1'],
             'symptom_details.*' => ['string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:255'],
@@ -100,7 +100,7 @@ class PatientController extends Controller
 
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
-        $activeSlotKey = ClinicCodes::activeSlotKey($validated['appointment_date'], $validated['appointment_time']);
+        $activeSlotKey = ClinicCodes::activeSlotKey($today, $validated['appointment_time']);
         $slotTaken = Appointment::where('active_slot_key', $activeSlotKey)
             ->exists();
 
@@ -112,8 +112,8 @@ class PatientController extends Controller
 
         $appointment = Appointment::create([
             'patient_id' => $this->patient()->id,
-            'doctor_id' => $validated['doctor_id'],
-            'appointment_date' => $validated['appointment_date'],
+            'doctor_id' => null,
+            'appointment_date' => $today,
             'appointment_time' => $validated['appointment_time'],
             'active_slot_key' => $activeSlotKey,
             'symptom_details' => $validated['symptom_details'],
@@ -131,7 +131,7 @@ class PatientController extends Controller
         $appointment->queue()->create([
             'queue_status' => 'pending_payment',
             'qr_code' => ClinicCodes::uniqueQrCode('BC-PENDING'),
-            'room' => $appointment->doctor->room,
+            'room' => 'Pending doctor',
         ]);
 
         return redirect()->route('patient.payment', $appointment);
@@ -144,15 +144,13 @@ class PatientController extends Controller
         $appointment->refresh();
 
         if ($appointment->payment?->payment_status === 'paid') {
-            return redirect()->route('patient.queue.activation', $appointment);
+            return redirect()->route('patient.queue.index');
         }
 
         return view('patient.payment', [
             'patient' => $this->patient(),
             'appointment' => $appointment->load(['doctor', 'payment', 'queue']),
-            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
-                ->latest('called_at')
-                ->value('queue_number') ?? 'A 003',
+            'nowServing' => $this->nowServingQueueNumber(),
         ]);
     }
 
@@ -210,13 +208,8 @@ class PatientController extends Controller
     {
         $this->authorizePatientAppointment($appointment);
 
-        return view('patient.queue.activation', [
-            'patient' => $this->patient(),
-            'appointment' => $appointment->load(['doctor', 'payment', 'queue']),
-            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
-                ->latest('called_at')
-                ->value('queue_number') ?? 'A 003',
-        ]);
+        return redirect()->route('patient.queue.index')
+            ->with('status', 'QR scanning has been removed. Your queue number is assigned automatically after successful payment.');
     }
 
     public function scanQr(Appointment $appointment)
@@ -227,17 +220,8 @@ class PatientController extends Controller
             return redirect()->route('patient.payment', $appointment);
         }
 
-        $queue = $appointment->queue;
-        $queue->update([
-            'queue_number' => $queue->queue_number ?? ClinicCodes::nextQueueNumber(),
-            'queue_status' => 'waiting',
-            'check_in_time' => now(),
-            'room' => $appointment->doctor->room,
-        ]);
-
-        $appointment->update(['appointment_status' => 'waiting']);
-
-        return redirect()->route('patient.queue.index');
+        return redirect()->route('patient.queue.index')
+            ->with('status', 'Your queue number is already active after payment.');
     }
 
     public function queueStatus(Appointment $appointment)
@@ -251,9 +235,7 @@ class PatientController extends Controller
                 ->whereNotNull('check_in_time')
                 ->where('check_in_time', '<', $appointment->queue?->check_in_time)
                 ->count(),
-            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
-                ->latest('called_at')
-                ->value('queue_number') ?? 'A 003',
+            'nowServing' => $this->nowServingQueueNumber(),
         ]);
     }
 
@@ -264,7 +246,8 @@ class PatientController extends Controller
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue']);
         $this->applyAppointmentSearch($query, $search);
         $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
-        $activeAppointment = $appointments->first(fn ($appointment) => ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
+            && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
 
         return view('patient.queue.index', [
@@ -275,12 +258,11 @@ class PatientController extends Controller
             'patientsAhead' => $activeQueue?->check_in_time
                 ? ClinicQueue::where('queue_status', 'waiting')
                     ->whereNotNull('check_in_time')
+                    ->whereDate('check_in_time', today())
                     ->where('check_in_time', '<', $activeQueue->check_in_time)
                     ->count()
                 : 0,
-            'nowServing' => ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
-                ->latest('called_at')
-                ->value('queue_number') ?? 'A 003',
+            'nowServing' => $this->nowServingQueueNumber(),
             'search' => $search,
         ]);
     }
@@ -346,9 +328,7 @@ class PatientController extends Controller
         $doctors = Doctor::when($search, fn ($query) => $query
                 ->where('doctor_name', 'like', "%{$search}%")
                 ->orWhere('specialization', 'like', "%{$search}%")
-                ->orWhere('room', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('phone_number', 'like', "%{$search}%"))
+                ->orWhere('room', 'like', "%{$search}%"))
             ->orderBy('doctor_name')
             ->get();
 
@@ -362,8 +342,8 @@ class PatientController extends Controller
                 ['name' => 'Pharmacy Collection', 'room' => 'Room 12', 'duration' => '10 min', 'description' => 'Medicine collection after consultation completion.'],
             ],
             'announcements' => [
-                'Scan the physical clinic QR code after payment to activate your queue number.',
-                'Please arrive 15 minutes before your appointment time.',
+                'Queue numbers are assigned automatically after successful payment.',
+                'Please arrive before your selected same-day time slot.',
                 'Medication collection is handled at Room 12 after consultation.',
             ],
             'clinicInfo' => [
@@ -497,6 +477,19 @@ class PatientController extends Controller
                     ->orWhere('specialization', 'like', $like)
                     ->orWhere('room', 'like', $like));
         });
+    }
+
+    private function todayTimeSlots(): array
+    {
+        return ['09:00', '09:30', '10:00', '10:30', '11:30', '12:00', '12:30', '15:30', '20:30'];
+    }
+
+    private function nowServingQueueNumber(): string
+    {
+        return ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
+            ->whereDate('called_at', today())
+            ->latest('called_at')
+            ->value('queue_number') ?? '-';
     }
 
     private function storeAvatar(Request $request, ?string $currentAvatar): string

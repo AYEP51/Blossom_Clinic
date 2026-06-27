@@ -51,6 +51,25 @@
             </div>
         </section>
 
+        <section class="panel">
+            <div class="panel-title">
+                <h2>Profit Trend</h2>
+                <span class="status-pill success">Last 6 months</span>
+            </div>
+            @php $maxIncome = max(1, $incomeSeries->max('total')); @endphp
+            <div class="bar-chart">
+                @foreach ($incomeSeries as $item)
+                    <div class="bar-item">
+                        <div class="bar-track">
+                            <span class="bar-fill" style="height: {{ max(8, ($item['total'] / $maxIncome) * 100) }}%"></span>
+                        </div>
+                        <strong>RM {{ number_format($item['total'], 0) }}</strong>
+                        <span class="muted">{{ $item['label'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
         <section class="dashboard-grid">
             <div class="panel">
                 <div class="panel-title">
@@ -69,6 +88,64 @@
             <div class="panel announcement">
                 <h2>Clinic Summary</h2>
                 <p>Total paid collection is RM {{ number_format($paidTotal, 2) }}. Completed consultations: {{ $completedCount }}.</p>
+            </div>
+        </section>
+
+        <section class="dashboard-grid">
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Recent Patient Accounts</h2>
+                    <a class="text-link" href="{{ route('admin.patients.index') }}">View all</a>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table compact-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Patient</th>
+                                <th>Contact</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($patients as $patient)
+                                <tr>
+                                    <td><strong>#{{ $patient->id }}</strong></td>
+                                    <td>{{ $patient->patient_name }}<br><span class="muted">{{ $patient->email }}</span></td>
+                                    <td>{{ $patient->phone_number }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Doctor Load Today</h2>
+                    <a class="text-link" href="{{ route('admin.doctors.index') }}">View all</a>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table compact-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Doctor</th>
+                                <th>Room</th>
+                                <th>Patients</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($doctorWorkload as $doctor)
+                                <tr>
+                                    <td><strong>#{{ $doctor->id }}</strong></td>
+                                    <td>{{ $doctor->doctor_name }}<br><span class="muted">{{ $doctor->specialization }}</span></td>
+                                    <td>{{ $doctor->room }}</td>
+                                    <td>{{ $doctor->appointments_count }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 

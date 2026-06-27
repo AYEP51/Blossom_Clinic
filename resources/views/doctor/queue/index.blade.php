@@ -22,7 +22,7 @@
                 </form>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.queue.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient, appointment, payment, queue, status, date, room, or amount">
+                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, appointment, payment, queue, status, date, room, or amount">
                 <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('doctor.queue.index') }}">Clear</a>
@@ -33,6 +33,7 @@
                     <thead>
                         <tr>
                             <th>Queue</th>
+                            <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Payment</th>
                             <th>Check-In</th>
@@ -44,6 +45,7 @@
                         @forelse ($waitingQueues as $queue)
                             <tr>
                                 <td><strong>{{ $queue->queue_number }}</strong></td>
+                                <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}<br><span class="muted">{{ $queue->appointment->patient->ic_number }}</span></td>
                                 <td>{{ $queue->appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td>{{ $queue->check_in_time?->format('h:i A') ?? '-' }}</td>
@@ -52,7 +54,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6">No waiting patients.</td>
+                                <td colspan="7">No waiting patients.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -70,6 +72,7 @@
                     <thead>
                         <tr>
                             <th>Queue</th>
+                            <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Completed</th>
                             <th>Report</th>
@@ -79,13 +82,14 @@
                         @forelse ($completedQueues as $queue)
                             <tr>
                                 <td><strong>{{ $queue->queue_number }}</strong></td>
+                                <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}</td>
                                 <td>{{ $queue->completed_at?->format('h:i A') ?? '-' }}</td>
                                 <td><a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.show', $queue) }}"><i data-lucide="eye"></i> View</a></td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4">No completed patients today.</td>
+                                <td colspan="5">No completed patients today.</td>
                             </tr>
                         @endforelse
                     </tbody>

@@ -61,6 +61,8 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::get('/queue/{clinicQueue}', [DoctorController::class, 'queueDetail'])->name('queue.show');
     Route::post('/appointments/{appointment}/complete', [DoctorController::class, 'complete'])->name('appointments.complete');
     Route::get('/records', [DoctorController::class, 'records'])->name('records.index');
+    Route::get('/records/{appointment}/print', [DoctorController::class, 'printRecord'])->name('records.print');
+    Route::get('/records/{appointment}/download', [DoctorController::class, 'downloadRecord'])->name('records.download');
     Route::get('/profile', [DoctorController::class, 'profile'])->name('profile');
     Route::put('/profile', [DoctorController::class, 'updateProfile'])->name('profile.update');
 });
@@ -68,11 +70,15 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/patients', [AdminController::class, 'patients'])->name('patients.index');
+    Route::get('/patients/create', [AdminController::class, 'createPatient'])->name('patients.create');
+    Route::post('/patients', [AdminController::class, 'storePatient'])->name('patients.store');
     Route::get('/patients/{patient}', [AdminController::class, 'showPatient'])->name('patients.show');
     Route::get('/patients/{patient}/edit', [AdminController::class, 'editPatient'])->name('patients.edit');
     Route::put('/patients/{patient}', [AdminController::class, 'updatePatient'])->name('patients.update');
     Route::delete('/patients/{patient}', [AdminController::class, 'destroyPatient'])->name('patients.destroy');
     Route::get('/doctors', [AdminController::class, 'doctors'])->name('doctors.index');
+    Route::get('/doctors/create', [AdminController::class, 'createDoctor'])->name('doctors.create');
+    Route::post('/doctors', [AdminController::class, 'storeDoctor'])->name('doctors.store');
     Route::get('/doctors/{doctor}', [AdminController::class, 'showDoctor'])->name('doctors.show');
     Route::get('/doctors/{doctor}/edit', [AdminController::class, 'editDoctor'])->name('doctors.edit');
     Route::put('/doctors/{doctor}', [AdminController::class, 'updateDoctor'])->name('doctors.update');

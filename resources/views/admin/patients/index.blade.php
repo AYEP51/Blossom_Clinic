@@ -8,10 +8,13 @@
     <section class="panel">
         <div class="panel-title">
             <h2>Manage Patient Account</h2>
-            <span class="status-pill">{{ $patients->count() }} patients</span>
+            <div class="action-bar">
+                <span class="status-pill">{{ $patients->count() }} patients</span>
+                <a class="btn btn-primary btn-small" href="{{ route('admin.patients.create') }}"><i data-lucide="user-plus"></i> Create Patient</a>
+            </div>
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.patients.index') }}">
-            <input name="search" value="{{ $search }}" placeholder="Search patient name, IC, phone, or email">
+            <input name="search" value="{{ $search }}" placeholder="Search patient ID, name, IC, phone, email, gender, address, or status">
             <button class="btn btn-secondary" type="submit">Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('admin.patients.index') }}">Clear</a>
@@ -21,6 +24,7 @@
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th>ID</th>
                         <th>Name</th>
                         <th>IC Number</th>
                         <th>Contact</th>
@@ -32,6 +36,7 @@
                 <tbody>
                     @foreach ($patients as $patient)
                         <tr>
+                            <td><strong>#{{ $patient->id }}</strong></td>
                             <td>{{ $patient->patient_name }}<br><span class="muted">{{ $patient->email }}</span></td>
                             <td>{{ $patient->ic_number }}</td>
                             <td>{{ $patient->phone_number }}</td>

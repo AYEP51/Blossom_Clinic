@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PasswordResetCodeMail;
 use App\Models\User;
-use App\Models\Doctor;
 use App\Models\Appointment;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class BlossomClinicFlowTest extends TestCase
@@ -29,7 +30,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.queue.index'))->assertOk()->assertSee('Live Queue Status');
         $this->actingAs($user)->get(route('patient.records.index'))->assertOk()->assertSee('Consultation Records');
         $this->actingAs($user)->get(route('patient.menu'))->assertOk()->assertSee('Clinic Services');
-        $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertOk()->assertSee('<svg class="qr-svg"', false);
+        $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertRedirect(route('patient.queue.index'));
         $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully');
     }
 
@@ -58,14 +59,21 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_forgot_password_uses_same_site_verification_flow(): void
     {
+        Mail::fake();
+
         $this->get(route('password.request'))->assertOk()->assertSee('Reset Password');
 
         $this->post(route('password.email'), ['email' => 'patient@blossom.test'])
             ->assertRedirect(route('password.verify'))
-            ->assertSessionHas('dev_code')
+            ->assertSessionMissing('dev_code')
             ->assertSessionHas('status');
 
-        $code = session('dev_code');
+        $code = null;
+        Mail::assertSent(PasswordResetCodeMail::class, function (PasswordResetCodeMail $mail) use (&$code) {
+            $code = $mail->code;
+
+            return true;
+        });
 
         $this->post(route('password.verify.store'), ['code' => $code])
             ->assertRedirect(route('password.new'));
@@ -81,12 +89,9 @@ class BlossomClinicFlowTest extends TestCase
     public function test_patient_cannot_book_an_already_taken_slot(): void
     {
         $user = User::where('email', 'patient@blossom.test')->firstOrFail();
-        $doctor = Doctor::where('email', 'doctor@blossom.test')->firstOrFail();
 
         $this->actingAs($user)
             ->post(route('patient.appointments.store'), [
-                'doctor_id' => $doctor->id,
-                'appointment_date' => today()->toDateString(),
                 'appointment_time' => '10:30',
                 'symptom_details' => ['Fever'],
                 'reason' => 'Duplicate slot test',
@@ -97,8 +102,7 @@ class BlossomClinicFlowTest extends TestCase
     public function test_cancelled_payment_releases_appointment_slot(): void
     {
         $user = User::where('email', 'patient@blossom.test')->firstOrFail();
-        $doctor = Doctor::where('email', 'doctor@blossom.test')->firstOrFail();
-        $date = today()->addDays(30)->toDateString();
+        $date = today()->toDateString();
 
         Appointment::whereDate('appointment_date', $date)
             ->where('appointment_time', '12:30:00')
@@ -106,15 +110,17 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('patient.appointments.store'), [
-                'doctor_id' => $doctor->id,
-                'appointment_date' => $date,
                 'appointment_time' => '12:30',
                 'symptom_details' => ['Headache'],
                 'reason' => 'Payment cancellation test',
             ])
             ->assertRedirect();
 
-        $appointment = $user->patient->appointments()->whereDate('appointment_date', $date)->firstOrFail();
+        $appointment = $user->patient->appointments()
+            ->whereDate('appointment_date', $date)
+            ->where('appointment_time', '12:30:00')
+            ->latest('id')
+            ->firstOrFail();
 
         $this->actingAs($user)
             ->post(route('patient.payment.checkout.cancel', $appointment->payment))
@@ -122,8 +128,6 @@ class BlossomClinicFlowTest extends TestCase
 
         $response = $this->actingAs($user)
             ->post(route('patient.appointments.store'), [
-                'doctor_id' => $doctor->id,
-                'appointment_date' => $date,
                 'appointment_time' => '12:30',
                 'symptom_details' => ['Headache'],
                 'reason' => 'Released slot test',

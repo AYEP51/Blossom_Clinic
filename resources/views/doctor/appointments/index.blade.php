@@ -12,7 +12,7 @@
         </div>
 
         <form class="search-form" method="GET" action="{{ route('doctor.appointments.index') }}">
-            <input name="search" value="{{ $search }}" placeholder="Search patient, IC, phone, symptoms, status, date, payment, queue, or room">
+            <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient name, IC, phone, symptoms, status, date, payment, queue, or room">
             <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('doctor.appointments.index') }}">Clear</a>
@@ -24,6 +24,7 @@
                 <thead>
                     <tr>
                         <th>Time</th>
+                        <th>Patient ID</th>
                         <th>Patient</th>
                         <th>Symptoms</th>
                         <th>Queue</th>
@@ -38,6 +39,7 @@
                                 <strong>{{ $appointment->appointment_date->format('M d, Y') }}</strong><br>
                                 <span class="muted">{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
                             </td>
+                            <td><strong>#{{ $appointment->patient->id }}</strong></td>
                             <td>
                                 <strong>{{ $appointment->patient->patient_name }}</strong><br>
                                 <span class="muted">{{ $appointment->patient->ic_number }} · {{ $appointment->patient->phone_number }}</span>
@@ -64,7 +66,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">No appointments assigned.</td>
+                            <td colspan="7">No appointments assigned.</td>
                         </tr>
                     @endforelse
                 </tbody>

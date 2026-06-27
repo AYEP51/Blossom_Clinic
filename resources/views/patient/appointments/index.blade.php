@@ -66,7 +66,7 @@
                         @forelse ($appointments as $appointment)
                             <tr>
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</td>
-                                <td>{{ $appointment->doctor->doctor_name }}<br><span class="muted">{{ $appointment->doctor->specialization }}</span></td>
+                                <td>{{ $appointment->doctor->doctor_name }}<br><span class="muted">{{ $appointment->doctor->room }}</span></td>
                                 <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                 <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
@@ -74,8 +74,6 @@
                                 <td class="action-bar">
                                     @if ($appointment->payment?->payment_status !== 'paid')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
-                                    @elseif ($appointment->queue?->queue_status === 'awaiting_scan')
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.activation', $appointment) }}"><i data-lucide="qr-code"></i> View QR Code</a>
                                     @elseif ($appointment->queue)
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.index') }}">Queue</a>
                                     @endif

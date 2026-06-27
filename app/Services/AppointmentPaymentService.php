@@ -19,7 +19,7 @@ class AppointmentPaymentService
         ]);
 
         $payment->appointment->update([
-            'appointment_status' => 'awaiting_qr_scan',
+            'appointment_status' => 'waiting',
             'active_slot_key' => ClinicCodes::activeSlotKey(
                 $payment->appointment->appointment_date->format('Y-m-d'),
                 \Carbon\Carbon::parse($payment->appointment->appointment_time)->format('H:i:s')
@@ -27,8 +27,10 @@ class AppointmentPaymentService
         ]);
 
         $payment->appointment->queue?->update([
-            'queue_status' => 'awaiting_scan',
-            'qr_code' => ClinicCodes::uniqueQrCode('BC-ATTEND-' . now()->format('Ymd')),
+            'queue_number' => $payment->appointment->queue->queue_number ?? ClinicCodes::nextQueueNumber(),
+            'queue_status' => 'waiting',
+            'check_in_time' => now(),
+            'room' => $payment->appointment->doctor_id ? $payment->appointment->doctor->room : 'Pending doctor',
         ]);
     }
 

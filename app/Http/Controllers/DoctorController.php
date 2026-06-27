@@ -25,7 +25,11 @@ class DoctorController extends Controller
         return view('doctor.dashboard', [
             'doctor' => $doctor,
             'appointments' => $appointments,
-            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where(function ($query) use ($doctor) {
+                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                    }))
                 ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
                 ->with('appointment.patient')
                 ->orderBy('check_in_time')
@@ -43,8 +47,11 @@ class DoctorController extends Controller
 
         return view('doctor.appointments.index', [
             'doctor' => $doctor,
-            'appointments' => $doctor->appointments()
+            'appointments' => Appointment::query()
                 ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+                ->where(function ($query) use ($doctor) {
+                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                })
                 ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
                 ->orderBy('appointment_date')
                 ->orderBy('appointment_time')
@@ -60,7 +67,11 @@ class DoctorController extends Controller
 
         return view('doctor.queue.index', [
             'doctor' => $doctor,
-            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where(function ($query) use ($doctor) {
+                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                    }))
                 ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
                 ->with('appointment.patient', 'appointment.payment')
                 ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
@@ -86,7 +97,7 @@ class DoctorController extends Controller
         $doctor = $this->doctor();
         $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord']);
 
-        abort_if($clinicQueue->appointment->doctor_id !== $doctor->id, 403);
+        abort_if($clinicQueue->appointment->doctor_id && $clinicQueue->appointment->doctor_id !== $doctor->id, 403);
 
         return view('doctor.queue.show', [
             'doctor' => $doctor,
@@ -117,11 +128,42 @@ class DoctorController extends Controller
         ]);
     }
 
+    public function printRecord(Appointment $appointment)
+    {
+        $this->authorizeDoctorReport($appointment);
+
+        return view('admin.reports.print', [
+            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord'])]),
+            'single' => true,
+        ]);
+    }
+
+    public function downloadRecord(Appointment $appointment)
+    {
+        $this->authorizeDoctorReport($appointment);
+        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord']);
+
+        $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.html';
+        $html = view('admin.reports.print', [
+            'appointments' => collect([$appointment]),
+            'single' => true,
+            'download' => true,
+        ])->render();
+
+        return response($html)
+            ->header('Content-Type', 'text/html')
+            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    }
+
     public function callNext()
     {
         $doctor = $this->doctor();
 
-        $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+        $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
+                ->whereDate('appointment_date', today())
+                ->where(function ($query) use ($doctor) {
+                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                }))
             ->where('queue_status', 'waiting')
             ->with('appointment')
             ->orderBy('check_in_time')
@@ -131,9 +173,13 @@ class DoctorController extends Controller
             $queue->update([
                 'queue_status' => 'called',
                 'called_at' => now(),
+                'room' => $doctor->room,
             ]);
 
-            $queue->appointment->update(['appointment_status' => 'in_consultation']);
+            $queue->appointment->update([
+                'doctor_id' => $doctor->id,
+                'appointment_status' => 'in_consultation',
+            ]);
         }
 
         return redirect()->route('doctor.queue.index');
@@ -232,6 +278,14 @@ class DoctorController extends Controller
         return $doctor;
     }
 
+    private function authorizeDoctorReport(Appointment $appointment): void
+    {
+        $doctor = $this->doctor();
+        $appointment->loadMissing('medicalRecord');
+
+        abort_if($appointment->doctor_id !== $doctor->id || ! $appointment->medicalRecord, 404);
+    }
+
     private function applyAppointmentSearch($query, ?string $search): void
     {
         if (! filled($search)) {
@@ -246,7 +300,8 @@ class DoctorController extends Controller
                 ->orWhere('appointment_date', 'like', $like)
                 ->orWhere('appointment_time', 'like', $like)
                 ->orWhereHas('patient', fn ($patient) => $patient
-                    ->where('patient_name', 'like', $like)
+                    ->where('id', 'like', $like)
+                    ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like)
                     ->orWhere('email', 'like', $like)
@@ -283,7 +338,8 @@ class DoctorController extends Controller
                     ->orWhere('appointment_time', 'like', $like)
                     ->orWhere('reason', 'like', $like))
                 ->orWhereHas('appointment.patient', fn ($patient) => $patient
-                    ->where('patient_name', 'like', $like)
+                    ->where('id', 'like', $like)
+                    ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like)
                     ->orWhere('email', 'like', $like))
@@ -309,7 +365,8 @@ class DoctorController extends Controller
                 ->orWhere('prescription_record', 'like', $like)
                 ->orWhere('record_date', 'like', $like)
                 ->orWhereHas('patient', fn ($patient) => $patient
-                    ->where('patient_name', 'like', $like)
+                    ->where('id', 'like', $like)
+                    ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like))
                 ->orWhereHas('appointment.payment', fn ($payment) => $payment

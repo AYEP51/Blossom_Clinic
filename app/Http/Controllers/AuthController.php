@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PasswordResetCodeMail;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Str;
@@ -142,12 +144,22 @@ class AuthController extends Controller
             ]
         );
 
+        try {
+            Mail::to($validated['email'])->send(new PasswordResetCodeMail($code));
+        } catch (\Throwable $exception) {
+            report($exception);
+            DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+
+            return back()
+                ->withErrors(['email' => 'Unable to send the verification code. Please configure real SMTP email in .env, then try again.'])
+                ->onlyInput('email');
+        }
+
         $request->session()->put('password_reset_email', $validated['email']);
         $request->session()->forget('password_reset_verified');
 
         return redirect()->route('password.verify')->with([
-            'status' => 'Verification code sent. Enter the 6-digit code to continue.',
-            'dev_code' => app()->environment(['local', 'testing']) ? $code : null,
+            'status' => 'Verification code sent to your registered email. Enter the 6-digit code to continue.',
         ]);
     }
 

@@ -53,7 +53,7 @@
                     <h2>Available Doctors</h2>
                 </div>
                 <form class="search-form" method="GET" action="{{ route('patient.menu') }}">
-                    <input name="search" value="{{ $search }}" placeholder="Search doctor, specialization, room, phone, or email">
+                    <input name="search" value="{{ $search }}" placeholder="Search doctor, specialization, or room">
                     <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                     @if ($search)
                         <a class="text-link" href="{{ route('patient.menu') }}">Clear</a>
@@ -66,7 +66,6 @@
                                 <th>Doctor</th>
                                 <th>Specialization</th>
                                 <th>Room</th>
-                                <th>Contact</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -75,11 +74,10 @@
                                     <td>{{ $doctor->doctor_name }}</td>
                                     <td>{{ $doctor->specialization }}</td>
                                     <td>{{ $doctor->room }}</td>
-                                    <td>{{ $doctor->phone_number }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4">No doctors found.</td>
+                                    <td colspan="3">No doctors found.</td>
                                 </tr>
                             @endforelse
                         </tbody>

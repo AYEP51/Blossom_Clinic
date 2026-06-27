@@ -2,23 +2,23 @@
 
 @section('title', 'Queue Status - Blossom Clinic')
 @section('eyebrow', 'Good morning,')
-@section('page_title', 'Scan to Activate Queue')
+@section('page_title', 'Queue Status')
 
 @section('content')
     <div class="grid">
         <section class="panel">
-            <h2>Scan &amp; Activate Your Queue</h2>
+            <h2>Your Queue Is Active</h2>
             <div class="stepper" style="--steps:4">
                 <div class="step done">1. Booking Complete</div>
                 <div class="step done">2. Payment Successful</div>
-                <div class="step done">3. At-Counter Check-In</div>
+                <div class="step done">3. Queue Number Assigned</div>
                 <div class="step active">4. Wait in Queue</div>
             </div>
 
             <div class="two-column">
                 <div class="scanner">
                     <div class="scanner-frame">
-                        <h2>Scanner Active</h2>
+                        <h2>Queue Active</h2>
                         <p>Queue number activated successfully.</p>
                         <span class="queue-number rose">{{ $appointment->queue->queue_number }}</span>
                         <span class="status-pill success">{{ str_replace('_', ' ', $appointment->queue->queue_status) }}</span>

@@ -16,7 +16,7 @@ class PaymentController extends Controller
         $payment->refresh()->load(['appointment.patient', 'appointment.doctor', 'appointment.queue']);
 
         if ($payment->payment_status === 'paid') {
-            return redirect()->route('patient.queue.activation', $payment->appointment);
+            return redirect()->route('patient.queue.index');
         }
 
         if ($payment->payment_status !== 'pending') {
@@ -51,7 +51,7 @@ class PaymentController extends Controller
 
         $payments->markPaid($payment, 'FPX Online Banking');
 
-        return redirect()->route('patient.queue.activation', $payment->appointment)->with('status', 'Payment successful. Your attendance QR is ready for clinic check-in.');
+        return redirect()->route('patient.queue.index')->with('status', 'Payment successful. Your queue number is active.');
     }
 
     public function cancelLocalCheckout(Payment $payment, AppointmentPaymentService $payments)
@@ -70,7 +70,7 @@ class PaymentController extends Controller
         if ($paid || $payment->fresh()->payment_status === 'paid') {
             $payments->markPaid($payment, 'FPX Online Banking');
 
-            return redirect()->route('patient.queue.activation', $payment->appointment)->with('status', 'Payment successful. Your attendance QR is ready for clinic check-in.');
+            return redirect()->route('patient.queue.index')->with('status', 'Payment successful. Your queue number is active.');
         }
 
         $payments->cancel($payment);

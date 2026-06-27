@@ -89,7 +89,7 @@
                     <div>
                         <span class="muted">Now Serving</span>
                         <span class="queue-number">{{ $nowServing }}</span>
-                        <span class="muted">{{ $activeAppointment?->doctor->room ?? 'Room 2' }}</span>
+                        <span class="muted">{{ $activeQueue?->room ?? 'Waiting for room' }}</span>
                     </div>
                     <span class="queue-divider"></span>
                     <div>
@@ -105,7 +105,7 @@
                     <h2>Clinic Announcements</h2>
                 </div>
                 <strong>Reminder</strong>
-                <p>Please arrive 15 minutes before your appointment time and scan the physical QR code at the reception counter.</p>
+                <p>Please arrive before your selected time slot. Your queue number becomes active automatically after successful payment.</p>
             </div>
         </section>
     </div>

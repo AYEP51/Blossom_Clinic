@@ -18,7 +18,7 @@
                 <h2>Manage Patient Queue</h2>
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.queue.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient, doctor, queue number, room, or status">
+                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, queue number, room, or status">
                 <button class="btn btn-secondary" type="submit">Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
@@ -29,6 +29,7 @@
                     <thead>
                         <tr>
                             <th>Queue</th>
+                            <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Doctor</th>
                             <th>Room</th>
@@ -40,7 +41,8 @@
                     <tbody>
                         @foreach ($queues as $queue)
                             <tr>
-                                <td><strong>{{ $queue->queue_number ?? 'Pending' }}</strong><br><span class="muted">{{ $queue->qr_code }}</span></td>
+                                <td><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></td>
+                                <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}</td>
                                 <td>{{ $queue->appointment->doctor->doctor_name }}</td>
                                 <td>{{ $queue->room }}</td>

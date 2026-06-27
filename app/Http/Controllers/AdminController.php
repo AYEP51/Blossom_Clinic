@@ -7,9 +7,11 @@ use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\AppointmentPaymentService;
 use App\Support\ClinicCodes;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -39,7 +41,8 @@ class AdminController extends Controller
             'patients' => Patient::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
                 ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
-                    $query->where('patient_name', 'like', "%{$search}%")
+                    $query->where('id', 'like', "%{$search}%")
+                        ->orWhere('patient_name', 'like', "%{$search}%")
                         ->orWhere('ic_number', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
@@ -53,6 +56,47 @@ class AdminController extends Controller
                 ->get(),
             'search' => $search,
         ]);
+    }
+
+    public function createPatient()
+    {
+        return view('admin.patients.create');
+    }
+
+    public function storePatient(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
+            'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
+            'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email', 'unique:patients,email'],
+            'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+        ]);
+
+        $patient = DB::transaction(function () use ($validated) {
+            $user = User::create([
+                'name' => $validated['patient_name'],
+                'email' => $validated['email'],
+                'role' => 'patient',
+                'password' => Hash::make($validated['password']),
+            ]);
+
+            return Patient::create([
+                'user_id' => $user->id,
+                'patient_name' => $validated['patient_name'],
+                'ic_number' => $validated['ic_number'],
+                'phone_number' => $validated['phone_number'],
+                'email' => $validated['email'],
+                'gender' => $validated['gender'],
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'address' => $validated['address'] ?? null,
+            ]);
+        });
+
+        return redirect()->route('admin.patients.show', $patient)->with('status', 'Patient account created successfully.');
     }
 
     public function showPatient(Patient $patient)
@@ -103,7 +147,8 @@ class AdminController extends Controller
             'doctors' => Doctor::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
                 ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
-                    $query->where('doctor_name', 'like', "%{$search}%")
+                    $query->where('id', 'like', "%{$search}%")
+                        ->orWhere('doctor_name', 'like', "%{$search}%")
                         ->orWhere('specialization', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
@@ -113,6 +158,43 @@ class AdminController extends Controller
                 ->get(),
             'search' => $search,
         ]);
+    }
+
+    public function createDoctor()
+    {
+        return view('admin.doctors.create');
+    }
+
+    public function storeDoctor(Request $request)
+    {
+        $validated = $request->validate([
+            'doctor_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
+            'specialization' => ['required', 'string', 'max:255'],
+            'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email', 'unique:doctors,email'],
+            'room' => ['required', 'string', 'max:80'],
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+        ]);
+
+        $doctor = DB::transaction(function () use ($validated) {
+            $user = User::create([
+                'name' => $validated['doctor_name'],
+                'email' => $validated['email'],
+                'role' => 'doctor',
+                'password' => Hash::make($validated['password']),
+            ]);
+
+            return Doctor::create([
+                'user_id' => $user->id,
+                'doctor_name' => $validated['doctor_name'],
+                'specialization' => $validated['specialization'],
+                'phone_number' => $validated['phone_number'],
+                'email' => $validated['email'],
+                'room' => $validated['room'],
+            ]);
+        });
+
+        return redirect()->route('admin.doctors.show', $doctor)->with('status', 'Doctor account created successfully.');
     }
 
     public function showDoctor(Doctor $doctor)
@@ -169,8 +251,8 @@ class AdminController extends Controller
                             ->orWhere('symptom_details', 'like', "%{$search}%")
                             ->orWhere('appointment_date', 'like', "%{$search}%")
                             ->orWhere('appointment_time', 'like', "%{$search}%")
-                            ->orWhereHas('patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%")->orWhere('phone_number', 'like', "%{$search}%"))
-                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                            ->orWhereHas('patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%")->orWhere('phone_number', 'like', "%{$search}%"))
+                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
                             ->orWhereHas('payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
                             ->orWhereHas('queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%")->orWhere('qr_code', 'like', "%{$search}%"));
                     });
@@ -195,7 +277,7 @@ class AdminController extends Controller
             'appointment' => $appointment->load(['patient', 'doctor']),
             'patients' => Patient::orderBy('patient_name')->get(),
             'doctors' => Doctor::orderBy('doctor_name')->get(),
-            'statuses' => ['payment_required', 'paid', 'awaiting_qr_scan', 'waiting', 'in_consultation', 'completed', 'cancelled'],
+            'statuses' => ['payment_required', 'paid', 'waiting', 'in_consultation', 'completed', 'cancelled'],
         ]);
     }
 
@@ -203,10 +285,10 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:patients,id'],
-            'doctor_id' => ['required', 'exists:doctors,id'],
+            'doctor_id' => ['nullable', 'exists:doctors,id'],
             'appointment_date' => ['required', 'date'],
             'appointment_time' => ['required', 'date_format:H:i'],
-            'appointment_status' => ['required', Rule::in(['payment_required', 'paid', 'awaiting_qr_scan', 'waiting', 'in_consultation', 'completed', 'cancelled'])],
+            'appointment_status' => ['required', Rule::in(['payment_required', 'paid', 'waiting', 'in_consultation', 'completed', 'cancelled'])],
             'reason' => ['nullable', 'string', 'max:255'],
             'symptom_details' => ['nullable', 'string'],
         ]);
@@ -238,7 +320,7 @@ class AdminController extends Controller
             'symptom_details' => $symptoms,
         ]);
 
-        $appointment->queue?->update(['room' => $appointment->doctor->room]);
+        $appointment->queue?->update(['room' => $appointment->doctor_id ? $appointment->doctor->room : 'Pending doctor']);
 
         return redirect()->route('admin.appointments.show', $appointment)->with('status', 'Appointment detail updated successfully.');
     }
@@ -260,8 +342,8 @@ class AdminController extends Controller
                         ->orWhere('queue_status', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
                         ->orWhere('check_in_time', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
                         ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"));
                 });
             })
@@ -282,7 +364,7 @@ class AdminController extends Controller
     {
         return view('admin.queue.edit', [
             'queue' => $clinicQueue->load(['appointment.patient', 'appointment.doctor']),
-            'statuses' => ['pending_payment', 'awaiting_scan', 'waiting', 'called', 'in_consultation', 'completed'],
+            'statuses' => ['pending_payment', 'waiting', 'called', 'in_consultation', 'completed'],
         ]);
     }
 
@@ -290,7 +372,7 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'queue_number' => ['nullable', 'string', 'max:20'],
-            'queue_status' => ['required', Rule::in(['pending_payment', 'awaiting_scan', 'waiting', 'called', 'in_consultation', 'completed'])],
+            'queue_status' => ['required', Rule::in(['pending_payment', 'waiting', 'called', 'in_consultation', 'completed'])],
             'room' => ['required', 'string', 'max:80'],
         ]);
 
@@ -318,8 +400,8 @@ class AdminController extends Controller
                         ->orWhere('payment_date', 'like', "%{$search}%")
                         ->orWhere('gateway_provider', 'like', "%{$search}%")
                         ->orWhere('gateway_reference', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
                         ->orWhereHas('appointment', fn ($appointment) => $appointment->where('appointment_date', 'like', "%{$search}%")->orWhere('appointment_time', 'like', "%{$search}%")->orWhere('appointment_status', 'like', "%{$search}%"))
                         ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
                 });
@@ -518,6 +600,21 @@ class AdminController extends Controller
             'completedCount' => $appointments->where('appointment_status', 'completed')->count(),
             'patientCount' => Patient::count(),
             'doctorCount' => Doctor::count(),
+            'incomeSeries' => collect(range(5, 0))->map(function ($offset) {
+                $month = today()->subMonths($offset);
+
+                return [
+                    'label' => $month->format('M'),
+                    'total' => Payment::where('payment_status', 'paid')
+                        ->whereYear('payment_date', $month->year)
+                        ->whereMonth('payment_date', $month->month)
+                        ->sum('payment_amount'),
+                ];
+            }),
+            'doctorWorkload' => Doctor::withCount(['appointments' => fn ($query) => $query->whereDate('appointment_date', today())])
+                ->orderBy('doctor_name')
+                ->take(6)
+                ->get(),
         ];
     }
 

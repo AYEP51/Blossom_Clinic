@@ -42,7 +42,7 @@
                 <h2>Consultation History</h2>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.records.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient, diagnosis, treatment, medicine, notes, payment, date, or queue">
+                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, diagnosis, treatment, medicine, notes, payment, date, or queue">
                 <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('doctor.records.index') }}">Clear</a>
@@ -53,26 +53,33 @@
                     <thead>
                         <tr>
                             <th>Date</th>
+                            <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Diagnosis</th>
                             <th>Medicine</th>
                             <th>Follow-Up</th>
                             <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($records as $record)
                             <tr>
                                 <td>{{ $record->record_date->format('M d, Y') }}</td>
+                                <td><strong>#{{ $record->patient->id }}</strong></td>
                                 <td>{{ $record->patient->patient_name }}</td>
                                 <td>{{ $record->diagnosis }}</td>
                                 <td>{{ $record->medicine ?: '-' }}</td>
                                 <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill success">report generated</span></td>
+                                <td class="action-bar">
+                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}" target="_blank"><i data-lucide="printer"></i> Print</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="download"></i> Download</a>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6">No reports generated yet.</td>
+                                <td colspan="8">No reports generated yet.</td>
                             </tr>
                         @endforelse
                     </tbody>
