@@ -280,6 +280,15 @@ textarea {
         url("/images/clinic-reception-bg.png") center / cover fixed no-repeat;
 }
 
+.app-shell.settings-only {
+    grid-template-columns: 1fr;
+}
+
+.settings-only .content-shell {
+    width: min(100%, 980px);
+    margin: 0 auto;
+}
+
 .app-shell::before {
     position: fixed;
     inset: 0;
@@ -977,6 +986,18 @@ textarea {
     display: block;
     color: var(--ink);
     font-size: 1rem;
+}
+
+.full-detail {
+    grid-column: 1 / -1;
+}
+
+.clinic-map {
+    width: 100%;
+    min-height: 300px;
+    border: 0;
+    border-radius: 8px;
+    background: #eef6f7;
 }
 
 .timeline {

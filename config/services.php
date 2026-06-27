@@ -37,4 +37,11 @@ return [
         'base_url' => env('BILLPLZ_BASE_URL', 'https://www.billplz-sandbox.com'),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'maps_embed_key' => env('GOOGLE_MAPS_EMBED_KEY'),
+    ],
+
 ];

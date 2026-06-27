@@ -11,6 +11,8 @@ Route::middleware('guest')->group(function () {
     Route::get('/', [AuthController::class, 'showLogin'])->name('home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+    Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('google.redirect');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('google.callback');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
     Route::get('/forgot-password/verify', [AuthController::class, 'showPasswordVerification'])->name('password.verify');
@@ -56,6 +58,7 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::get('/appointments', [DoctorController::class, 'appointments'])->name('appointments.index');
     Route::get('/queue', [DoctorController::class, 'queue'])->name('queue.index');
     Route::post('/queue/call-next', [DoctorController::class, 'callNext'])->name('queue.call-next');
+    Route::get('/queue/{clinicQueue}', [DoctorController::class, 'queueDetail'])->name('queue.show');
     Route::post('/appointments/{appointment}/complete', [DoctorController::class, 'complete'])->name('appointments.complete');
     Route::get('/records', [DoctorController::class, 'records'])->name('records.index');
     Route::get('/profile', [DoctorController::class, 'profile'])->name('profile');
@@ -89,6 +92,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::put('/payments/{payment}', [AdminController::class, 'updatePayment'])->name('payments.update');
     Route::delete('/payments/{payment}', [AdminController::class, 'destroyPayment'])->name('payments.destroy');
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports.index');
+    Route::get('/reports/print', [AdminController::class, 'printReports'])->name('reports.print');
+    Route::get('/reports/{appointment}/print', [AdminController::class, 'printReport'])->name('reports.print-one');
+    Route::get('/reports/{appointment}/download', [AdminController::class, 'downloadReport'])->name('reports.download-one');
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
 });

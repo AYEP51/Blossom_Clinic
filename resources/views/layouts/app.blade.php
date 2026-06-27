@@ -9,6 +9,7 @@
         ?? $user->doctor?->avatar
         ?? $user->adminProfile?->avatar
         ?? null;
+    $isProfileRoute = request()->routeIs('patient.profile') || request()->routeIs('doctor.profile') || request()->routeIs('admin.profile');
     $profileRoute = match ($user->role) {
         'doctor' => route('doctor.profile'),
         'admin' => route('admin.profile'),
@@ -68,24 +69,26 @@
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
-    <div class="app-shell">
-        <aside class="sidebar">
-            <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
-            </a>
+    <div class="app-shell @if($isProfileRoute) settings-only @endif">
+        @unless ($isProfileRoute)
+            <aside class="sidebar">
+                <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
+                    <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+                </a>
 
-            <nav class="nav-list" aria-label="Primary">
-                @foreach ($navs[$user->role] as $item)
-                    @php
-                        $isActive = collect(explode('|', $item['match']))->contains(fn ($pattern) => request()->routeIs($pattern));
-                    @endphp
-                    <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}">
-                        <span class="nav-icon"><i data-lucide="{{ $item['icon'] }}"></i></span>
-                        <span>{{ $item['label'] }}</span>
-                    </a>
-                @endforeach
-            </nav>
-        </aside>
+                <nav class="nav-list" aria-label="Primary">
+                    @foreach ($navs[$user->role] as $item)
+                        @php
+                            $isActive = collect(explode('|', $item['match']))->contains(fn ($pattern) => request()->routeIs($pattern));
+                        @endphp
+                        <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}">
+                            <span class="nav-icon"><i data-lucide="{{ $item['icon'] }}"></i></span>
+                            <span>{{ $item['label'] }}</span>
+                        </a>
+                    @endforeach
+                </nav>
+            </aside>
+        @endunless
 
         <div class="content-shell">
             <header class="topbar">

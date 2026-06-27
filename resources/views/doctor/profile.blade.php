@@ -8,7 +8,7 @@
     <section class="panel">
         <div class="panel-title">
             <h2>Doctor Profile</h2>
-            <span class="status-pill success">{{ $doctor->room }}</span>
+            <a class="btn btn-secondary btn-small" href="{{ route('doctor.dashboard') }}"><i data-lucide="arrow-left"></i> Back</a>
         </div>
         <form class="form-stack" method="POST" action="{{ route('doctor.profile.update') }}" enctype="multipart/form-data">
             @csrf
@@ -34,15 +34,22 @@
                 <div class="field"><label>Email Address</label><input name="email" type="email" value="{{ old('email', $doctor->email) }}" required></div>
                 <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
             </div>
-            <div class="section-divider"></div>
-            <div class="panel-title">
-                <h2>Security Settings</h2>
-            </div>
-            <div class="form-grid">
-                <div class="field"><label>Current Password</label><input name="current_password" type="password" autocomplete="current-password"></div>
-                <div class="field"><label>New Password</label><input name="password" type="password" autocomplete="new-password"></div>
-                <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
-            </div>
+            @if ($doctor->user?->google_id)
+                <div class="alert-toast info">
+                    <i data-lucide="badge-check"></i>
+                    <p>This account uses Google sign-in. Password changes are managed from the doctor's Google Account.</p>
+                </div>
+            @else
+                <div class="section-divider"></div>
+                <div class="panel-title">
+                    <h2>Security Settings</h2>
+                </div>
+                <div class="form-grid">
+                    <div class="field"><label>Current Password</label><input name="current_password" type="password" autocomplete="current-password"></div>
+                    <div class="field"><label>New Password</label><input name="password" type="password" autocomplete="new-password"></div>
+                    <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
+                </div>
+            @endif
             <button class="btn btn-primary" type="submit">Save Profile</button>
         </form>
     </section>

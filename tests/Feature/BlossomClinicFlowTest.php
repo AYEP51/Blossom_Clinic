@@ -38,8 +38,8 @@ class BlossomClinicFlowTest extends TestCase
         $user = User::where('email', 'doctor@blossom.test')->firstOrFail();
 
         $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Doctor Workspace');
-        $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Assigned Appointments');
-        $this->actingAs($user)->get(route('doctor.queue.index'))->assertOk()->assertSee('Live Patient Queue');
+        $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Patient Pre-Check Appointments');
+        $this->actingAs($user)->get(route('doctor.queue.index'))->assertOk()->assertSeeText('Called & Waiting Patients', false);
         $this->actingAs($user)->get(route('doctor.records.index'))->assertOk()->assertSee('Consultation History');
     }
 
@@ -71,11 +71,11 @@ class BlossomClinicFlowTest extends TestCase
             ->assertRedirect(route('password.new'));
 
         $this->post(route('password.update'), [
-            'password' => 'new-password',
-            'password_confirmation' => 'new-password',
+            'password' => 'New-password1!',
+            'password_confirmation' => 'New-password1!',
         ])->assertRedirect(route('login'));
 
-        $this->assertTrue(Hash::check('new-password', User::where('email', 'patient@blossom.test')->first()->password));
+        $this->assertTrue(Hash::check('New-password1!', User::where('email', 'patient@blossom.test')->first()->password));
     }
 
     public function test_patient_cannot_book_an_already_taken_slot(): void

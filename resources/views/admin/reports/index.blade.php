@@ -69,7 +69,7 @@
         <section class="panel">
             <div class="panel-title">
                 <h2>Generated Consultation Reports</h2>
-                <button class="btn btn-muted" type="button" onclick="window.print()">Print Report</button>
+                <a class="btn btn-primary" href="{{ route('admin.reports.print') }}"><i data-lucide="printer"></i> Print All Reports</a>
             </div>
             <div class="table-wrap">
                 <table class="data-table">
@@ -80,6 +80,7 @@
                             <th>Doctor</th>
                             <th>Payment</th>
                             <th>Status</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -90,9 +91,13 @@
                                 <td>{{ $appointment->doctor->doctor_name }}</td>
                                 <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td><span class="status-pill success">report generated</span></td>
+                                <td class="action-bar">
+                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.reports.print-one', $appointment) }}"><i data-lucide="printer"></i> Print</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('admin.reports.download-one', $appointment) }}"><i data-lucide="download"></i> Download</a>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5">No reports generated yet.</td></tr>
+                            <tr><td colspan="6">No reports generated yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -8,7 +8,7 @@
     <section class="panel">
         <div class="panel-title">
             <h2>Patient Profile</h2>
-            <span class="status-pill success">Active</span>
+            <a class="btn btn-secondary btn-small" href="{{ route('patient.dashboard') }}"><i data-lucide="arrow-left"></i> Back</a>
         </div>
         <form class="form-stack" method="POST" action="{{ route('patient.profile.update') }}" enctype="multipart/form-data">
             @csrf
@@ -37,21 +37,29 @@
                     <select name="gender" required>
                         <option value="Male" @selected(old('gender', $patient->gender) === 'Male')>Male</option>
                         <option value="Female" @selected(old('gender', $patient->gender) === 'Female')>Female</option>
+                        <option value="Other" @selected(old('gender', $patient->gender) === 'Other')>Other</option>
                     </select>
                 </div>
                 <div class="field"><label>Date of Birth</label><input name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></div>
                 <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
             </div>
 
-            <div class="section-divider"></div>
-            <div class="panel-title">
-                <h2>Security Settings</h2>
-            </div>
-            <div class="form-grid">
-                <div class="field"><label>Current Password</label><input name="current_password" type="password" autocomplete="current-password"></div>
-                <div class="field"><label>New Password</label><input name="password" type="password" autocomplete="new-password"></div>
-                <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
-            </div>
+            @if ($patient->user?->google_id)
+                <div class="alert-toast info">
+                    <i data-lucide="badge-check"></i>
+                    <p>This account uses Google sign-in. Password changes are managed from the patient's Google Account.</p>
+                </div>
+            @else
+                <div class="section-divider"></div>
+                <div class="panel-title">
+                    <h2>Security Settings</h2>
+                </div>
+                <div class="form-grid">
+                    <div class="field"><label>Current Password</label><input name="current_password" type="password" autocomplete="current-password"></div>
+                    <div class="field"><label>New Password</label><input name="password" type="password" autocomplete="new-password"></div>
+                    <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
+                </div>
+            @endif
             <button class="btn btn-primary" type="submit">Save Profile</button>
         </form>
     </section>

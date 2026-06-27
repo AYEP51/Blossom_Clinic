@@ -22,7 +22,7 @@
             @csrf
             <div class="field">
                 <label for="email">Email Address</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="Enter your email" required autofocus>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="haziq@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please insert email using correct format, for example haziq@gmail.com" required autofocus>
                 @error('email') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="mail-check"></i> Send Verification Code</button>

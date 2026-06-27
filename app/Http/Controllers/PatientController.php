@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class PatientController extends Controller
 {
@@ -355,16 +356,24 @@ class PatientController extends Controller
             'patient' => $this->patient(),
             'doctors' => $doctors,
             'services' => [
-                ['name' => 'General Consultation', 'room' => 'Room 2', 'fee' => 80.00, 'duration' => '20 min'],
-                ['name' => 'Symptom Pre-Check', 'room' => 'Online', 'fee' => 0.00, 'duration' => '5 min'],
-                ['name' => 'Follow-Up Review', 'room' => 'Room 5', 'fee' => 60.00, 'duration' => '15 min'],
-                ['name' => 'Pharmacy Collection', 'room' => 'Room 12', 'fee' => 0.00, 'duration' => '10 min'],
+                ['name' => 'General Consultation', 'room' => 'Room 2', 'duration' => '20 min', 'description' => 'General health review, diagnosis, and treatment advice.'],
+                ['name' => 'Symptom Pre-Check', 'room' => 'Online', 'duration' => '5 min', 'description' => 'Patient symptom selection before appointment confirmation.'],
+                ['name' => 'Follow-Up Review', 'room' => 'Room 5', 'duration' => '15 min', 'description' => 'Follow-up consultation for existing records and recovery progress.'],
+                ['name' => 'Pharmacy Collection', 'room' => 'Room 12', 'duration' => '10 min', 'description' => 'Medicine collection after consultation completion.'],
             ],
             'announcements' => [
                 'Scan the physical clinic QR code after payment to activate your queue number.',
                 'Please arrive 15 minutes before your appointment time.',
                 'Medication collection is handled at Room 12 after consultation.',
             ],
+            'clinicInfo' => [
+                'name' => 'Blossom Clinic',
+                'phone' => '03-7788 1200',
+                'email' => 'hello@blossomclinic.test',
+                'address' => 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor',
+                'hours' => 'Monday - Saturday, 9:00 AM - 9:00 PM',
+            ],
+            'mapEmbedUrl' => $this->clinicMapUrl(),
             'search' => $search,
         ]);
     }
@@ -384,12 +393,12 @@ class PatientController extends Controller
             'ic_number' => ['required', 'string', 'max:30', Rule::unique('patients', 'ic_number')->ignore($patient->id)],
             'phone_number' => ['required', 'string', 'max:30'],
             'email' => ['required', 'email', 'max:255', Rule::unique('patients', 'email')->ignore($patient->id), Rule::unique('users', 'email')->ignore($patient->user_id)],
-            'gender' => ['required', Rule::in(['Male', 'Female'])],
+            'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date'],
             'address' => ['nullable', 'string', 'max:255'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
-            'password' => ['nullable', 'confirmed', 'min:8'],
+            'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ]);
 
         if ($request->hasFile('avatar')) {
@@ -504,5 +513,19 @@ class PatientController extends Controller
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . $filename;
+    }
+
+    private function clinicMapUrl(): string
+    {
+        $address = 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor';
+
+        if (filled(config('services.google.maps_embed_key'))) {
+            return 'https://www.google.com/maps/embed/v1/place?' . http_build_query([
+                'key' => config('services.google.maps_embed_key'),
+                'q' => $address,
+            ]);
+        }
+
+        return 'https://www.openstreetmap.org/export/embed.html?bbox=101.5100%2C3.0350%2C101.5600%2C3.0950&layer=mapnik&marker=3.0650%2C101.5350';
     }
 }

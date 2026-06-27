@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class AdminController extends Controller
 {
@@ -417,6 +418,43 @@ class AdminController extends Controller
         ]);
     }
 
+    public function printReports()
+    {
+        return view('admin.reports.print', [
+            'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
+                ->whereHas('medicalRecord')
+                ->orderBy('appointment_date')
+                ->orderBy('appointment_time')
+                ->get(),
+            'single' => false,
+        ]);
+    }
+
+    public function printReport(Appointment $appointment)
+    {
+        return view('admin.reports.print', [
+            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord'])]),
+            'single' => true,
+        ]);
+    }
+
+    public function downloadReport(Appointment $appointment)
+    {
+        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord']);
+        abort_if(! $appointment->medicalRecord, 404);
+
+        $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.html';
+        $html = view('admin.reports.print', [
+            'appointments' => collect([$appointment]),
+            'single' => true,
+            'download' => true,
+        ])->render();
+
+        return response($html)
+            ->header('Content-Type', 'text/html')
+            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    }
+
     public function profile()
     {
         return view('admin.profile', [
@@ -433,7 +471,7 @@ class AdminController extends Controller
             'phone_number' => ['nullable', 'string', 'max:30'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
-            'password' => ['nullable', 'confirmed', 'min:8'],
+            'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ]);
 
         if ($request->hasFile('avatar')) {

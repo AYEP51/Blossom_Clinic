@@ -75,7 +75,7 @@
                                     @if ($appointment->payment?->payment_status !== 'paid')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
                                     @elseif ($appointment->queue?->queue_status === 'awaiting_scan')
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.activation', $appointment) }}">Scan QR</a>
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.activation', $appointment) }}"><i data-lucide="qr-code"></i> View QR Code</a>
                                     @elseif ($appointment->queue)
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.index') }}">Queue</a>
                                     @endif

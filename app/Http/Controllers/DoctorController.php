@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class DoctorController extends Controller
 {
@@ -65,11 +66,33 @@ class DoctorController extends Controller
                 ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
                 ->orderBy('check_in_time')
                 ->get(),
+            'completedQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+                ->where('queue_status', 'completed')
+                ->whereDate('completed_at', today())
+                ->with('appointment.patient', 'appointment.payment', 'appointment.medicalRecord')
+                ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
+                ->orderBy('completed_at')
+                ->get(),
             'completedToday' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
                 ->where('queue_status', 'completed')
                 ->whereDate('completed_at', today())
                 ->count(),
             'search' => $search,
+        ]);
+    }
+
+    public function queueDetail(ClinicQueue $clinicQueue)
+    {
+        $doctor = $this->doctor();
+        $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord']);
+
+        abort_if($clinicQueue->appointment->doctor_id !== $doctor->id, 403);
+
+        return view('doctor.queue.show', [
+            'doctor' => $doctor,
+            'queue' => $clinicQueue,
+            'appointment' => $clinicQueue->appointment,
+            'record' => $clinicQueue->appointment->medicalRecord,
         ]);
     }
 
@@ -152,7 +175,7 @@ class DoctorController extends Controller
             'completed_at' => now(),
         ]);
 
-        return redirect()->route('doctor.records.index');
+        return redirect()->route('doctor.queue.index')->with('status', 'Patient consultation completed and medical record saved.');
     }
 
     public function profile()
@@ -173,7 +196,7 @@ class DoctorController extends Controller
             'room' => ['required', 'string', 'max:80'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
-            'password' => ['nullable', 'confirmed', 'min:8'],
+            'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ]);
 
         if ($request->hasFile('avatar')) {

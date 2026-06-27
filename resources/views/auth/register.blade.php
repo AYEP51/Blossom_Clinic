@@ -18,31 +18,31 @@
             <div class="form-grid">
                 <div class="field">
                     <label for="name">Full Name</label>
-                    <input id="name" name="name" value="{{ old('name') }}" placeholder="Full Name" required>
+                    <input id="name" name="name" value="{{ old('name') }}" placeholder="Nur Aisyah" pattern="^[A-Za-z][A-Za-z .'-]*$" title="Please insert full name using alphabet characters only" required>
                     @error('name') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="ic_number">IC Number</label>
-                    <input id="ic_number" name="ic_number" value="{{ old('ic_number') }}" placeholder="IC Number" required>
+                    <input id="ic_number" name="ic_number" value="{{ old('ic_number') }}" placeholder="010203-10-1234" pattern="^[A-Za-z0-9-]{6,30}$" title="Please insert IC/passport using letters, numbers, or dash only" required>
                     @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="phone_number">Phone Number</label>
-                    <input id="phone_number" name="phone_number" value="{{ old('phone_number') }}" placeholder="Phone Number" required>
+                    <input id="phone_number" name="phone_number" value="{{ old('phone_number') }}" placeholder="0123456789" pattern="^(?:\+?60|0)[0-9 -]{8,15}$" title="Please insert phone number using Malaysia format, for example 0123456789" required>
                     @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="email">Email Address</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="Email Address" required>
+                    <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="haziq@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please insert email using correct format, for example haziq@gmail.com" required>
                     @error('email') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="password">Create Password</label>
-                    <input id="password" name="password" type="password" placeholder="Create Password" required>
+                    <input id="password" name="password" type="password" placeholder="Example: Blossom@123" pattern="^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$" title="Password must be at least 8 characters and include alphabet letters, one number, and one symbol" required>
                     @error('password') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
@@ -73,10 +73,10 @@
                 </div>
             </div>
 
-            <button class="btn btn-primary btn-wide" type="submit">Sign Up</button>
+            <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="user-plus"></i> Sign Up</button>
 
             <div class="divider">or</div>
-            <a class="btn btn-secondary btn-wide" href="{{ route('login') }}">Scan Clinic QR-Code</a>
+            <a class="btn btn-secondary btn-wide" href="{{ route('google.redirect') }}"><i data-lucide="badge-check"></i> Continue with Google</a>
             <p class="auth-switch">Already have an account? <a href="{{ route('login') }}">Log In</a></p>
         </form>
     </main>
