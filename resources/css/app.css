@@ -6,6 +6,32 @@
     min-height: 220px;
 }
 
+.graph-summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.graph-summary div {
+    padding: 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.graph-summary span {
+    display: block;
+    color: #64748b;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+}
+
+.analytics-chart .bar-item {
+    position: relative;
+    cursor: pointer;
+}
+
 .bar-item {
     display: grid;
     gap: 8px;
@@ -33,8 +59,38 @@
     transition: height 240ms ease;
 }
 
+.bar-tooltip {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    z-index: 10;
+    width: max-content;
+    max-width: 240px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 8px);
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.bar-item:hover .bar-tooltip,
+.bar-item:focus .bar-tooltip,
+.bar-item:focus-within .bar-tooltip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
 @media (max-width: 760px) {
     .bar-chart {
         grid-template-columns: repeat(3, minmax(72px, 1fr));
+    }
+
+    .graph-summary {
+        grid-template-columns: 1fr;
     }
 }

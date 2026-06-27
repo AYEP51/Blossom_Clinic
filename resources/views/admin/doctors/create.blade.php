@@ -11,6 +11,7 @@
             <a class="btn btn-secondary btn-small" href="{{ route('admin.doctors.index') }}"><i data-lucide="arrow-left"></i> Back</a>
         </div>
 
+        <!-- Admin create-doctor form: creates the doctor login and room assignment in one submission. -->
         <form class="form-grid" method="POST" action="{{ route('admin.doctors.store') }}">
             @csrf
             <div class="field">
@@ -35,7 +36,7 @@
             </div>
             <div class="field">
                 <label>Email</label>
-                <input name="email" type="email" value="{{ old('email') }}" placeholder="doctor@gmail.com" required>
+                <input name="email" type="email" value="{{ old('email') }}" placeholder="doctor@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example doctor@gmail.com" required>
                 @error('email') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="field">

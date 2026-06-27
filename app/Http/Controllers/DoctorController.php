@@ -135,6 +135,7 @@ class DoctorController extends Controller
         return view('admin.reports.print', [
             'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord'])]),
             'single' => true,
+            'backRoute' => route('doctor.records.index'),
         ]);
     }
 

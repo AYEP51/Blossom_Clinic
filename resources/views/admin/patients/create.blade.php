@@ -11,6 +11,7 @@
             <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.index') }}"><i data-lucide="arrow-left"></i> Back</a>
         </div>
 
+        <!-- Admin create-patient form: saves both users table login data and patients table profile data. -->
         <form class="form-grid" method="POST" action="{{ route('admin.patients.store') }}">
             @csrf
             <div class="field">
@@ -30,7 +31,7 @@
             </div>
             <div class="field">
                 <label>Email</label>
-                <input name="email" type="email" value="{{ old('email') }}" placeholder="patient@gmail.com" required>
+                <input name="email" type="email" value="{{ old('email') }}" placeholder="patient@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example patient@gmail.com" required>
                 @error('email') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="field">

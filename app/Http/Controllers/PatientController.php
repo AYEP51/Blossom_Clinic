@@ -512,9 +512,9 @@ class PatientController extends Controller
     {
         $address = 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor';
 
-        if (filled(config('services.google.maps_embed_key'))) {
+        if (filled(config('services.maps.embed_key'))) {
             return 'https://www.google.com/maps/embed/v1/place?' . http_build_query([
-                'key' => config('services.google.maps_embed_key'),
+                'key' => config('services.maps.embed_key'),
                 'q' => $address,
             ]);
         }

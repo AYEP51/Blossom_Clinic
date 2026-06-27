@@ -17,8 +17,11 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo login emails use Gmail format because login/register validation requires @gmail.com.
+        $this->upgradeDemoEmails();
+
         $adminUser = User::updateOrCreate(
-            ['email' => 'admin@blossom.test'],
+            ['email' => 'admin.blossom@gmail.com'],
             ['name' => 'Clinic Admin', 'role' => 'admin', 'password' => 'password']
         );
 
@@ -26,13 +29,13 @@ class DatabaseSeeder extends Seeder
             ['user_id' => $adminUser->id],
             [
                 'admin_name' => 'Clinic Admin',
-                'email' => 'admin@blossom.test',
+                'email' => 'admin.blossom@gmail.com',
                 'phone_number' => '03-7788 1200',
             ]
         );
 
         $doctorUser = User::updateOrCreate(
-            ['email' => 'doctor@blossom.test'],
+            ['email' => 'doctor.blossom@gmail.com'],
             ['name' => 'Dr. Aiman Hakimi', 'role' => 'doctor', 'password' => 'password']
         );
 
@@ -42,14 +45,14 @@ class DatabaseSeeder extends Seeder
                 'doctor_name' => 'Dr. Aiman Hakimi',
                 'specialization' => 'General Practitioner',
                 'phone_number' => '012-410 7788',
-                'email' => 'doctor@blossom.test',
+                'email' => 'doctor.blossom@gmail.com',
                 'room' => 'Room 2',
                 'avatar' => null,
             ]
         );
 
         $doctorTwoUser = User::updateOrCreate(
-            ['email' => 'doctor.liyana@blossom.test'],
+            ['email' => 'doctor.liyana.blossom@gmail.com'],
             ['name' => 'Dr. Liyana Farah', 'role' => 'doctor', 'password' => 'password']
         );
 
@@ -59,14 +62,14 @@ class DatabaseSeeder extends Seeder
                 'doctor_name' => 'Dr. Liyana Farah',
                 'specialization' => 'Family Medicine',
                 'phone_number' => '012-410 7799',
-                'email' => 'doctor.liyana@blossom.test',
+                'email' => 'doctor.liyana.blossom@gmail.com',
                 'room' => 'Room 5',
                 'avatar' => null,
             ]
         );
 
         $patientUser = User::updateOrCreate(
-            ['email' => 'patient@blossom.test'],
+            ['email' => 'patient.blossom@gmail.com'],
             ['name' => 'Nur Aisyah', 'role' => 'patient', 'password' => 'password']
         );
 
@@ -76,7 +79,7 @@ class DatabaseSeeder extends Seeder
                 'patient_name' => 'Nur Aisyah',
                 'ic_number' => 'BC-NA-20240501',
                 'phone_number' => '011-2345 6701',
-                'email' => 'patient@blossom.test',
+                'email' => 'patient.blossom@gmail.com',
                 'gender' => 'Female',
                 'date_of_birth' => '2000-05-14',
                 'address' => 'No. 18, Jalan Blossom, Shah Alam',
@@ -84,7 +87,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $queuePatientUser = User::updateOrCreate(
-            ['email' => 'amir@blossom.test'],
+            ['email' => 'amir.blossom@gmail.com'],
             ['name' => 'Amir Haziq', 'role' => 'patient', 'password' => 'password']
         );
 
@@ -94,7 +97,7 @@ class DatabaseSeeder extends Seeder
                 'patient_name' => 'Amir Haziq',
                 'ic_number' => 'BC-AH-20240502',
                 'phone_number' => '011-2345 6702',
-                'email' => 'amir@blossom.test',
+                'email' => 'amir.blossom@gmail.com',
                 'gender' => 'Male',
                 'date_of_birth' => '1999-11-20',
                 'address' => 'No. 22, Jalan Klinik, Klang',
@@ -229,5 +232,23 @@ class DatabaseSeeder extends Seeder
                 'record_date' => today()->subDays(7),
             ]
         );
+    }
+
+    private function upgradeDemoEmails(): void
+    {
+        $emailMap = [
+            'admin@blossom.test' => 'admin.blossom@gmail.com',
+            'doctor@blossom.test' => 'doctor.blossom@gmail.com',
+            'doctor.liyana@blossom.test' => 'doctor.liyana.blossom@gmail.com',
+            'patient@blossom.test' => 'patient.blossom@gmail.com',
+            'amir@blossom.test' => 'amir.blossom@gmail.com',
+        ];
+
+        foreach ($emailMap as $oldEmail => $newEmail) {
+            User::where('email', $oldEmail)->update(['email' => $newEmail]);
+            Patient::where('email', $oldEmail)->update(['email' => $newEmail]);
+            Doctor::where('email', $oldEmail)->update(['email' => $newEmail]);
+            AdminProfile::where('email', $oldEmail)->update(['email' => $newEmail]);
+        }
     }
 }

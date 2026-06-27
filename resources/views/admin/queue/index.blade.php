@@ -28,27 +28,35 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Queue</th>
                             <th>Patient ID</th>
                             <th>Patient</th>
+                            <th>Latest Queue</th>
                             <th>Doctor</th>
                             <th>Room</th>
                             <th>Check-In</th>
                             <th>Status</th>
+                            <th>Total</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($queues as $queue)
+                        <!-- Admin queue summary: one row per patient, full queue history stays in the Details page. -->
+                        @foreach ($queueRows as $row)
+                            @php
+                                $queue = $row['latestQueue'];
+                                $patient = $row['patient'];
+                            @endphp
                             <tr>
+                                <td><strong>#{{ $patient->id }}</strong></td>
+                                <td>{{ $patient->patient_name }}<br><span class="muted">{{ $patient->ic_number }}</span></td>
                                 <td><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></td>
-                                <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
-                                <td>{{ $queue->appointment->patient->patient_name }}</td>
                                 <td>{{ $queue->appointment->doctor->doctor_name }}</td>
                                 <td>{{ $queue->room }}</td>
                                 <td>{{ $queue->check_in_time?->format('M d, h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
+                                <td>{{ $row['totalQueues'] }} records<br><span class="muted">{{ $row['completedQueues'] }} completed</span></td>
                                 <td class="action-bar">
+                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}">Details</a>
                                     <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}">Update</a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}" onsubmit="return confirm('Are you sure you want to permanently delete this queue detail?')">
                                         @csrf

@@ -36,7 +36,7 @@
 
                 <div class="field">
                     <label for="email">Email Address</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="haziq@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please insert email using correct format, for example haziq@gmail.com" required>
+                    <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="haziq@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example haziq@gmail.com" required>
                     @error('email') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
@@ -75,8 +75,6 @@
 
             <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="user-plus"></i> Sign Up</button>
 
-            <div class="divider">or</div>
-            <a class="btn btn-secondary btn-wide" href="{{ route('google.redirect') }}"><i data-lucide="badge-check"></i> Continue with Google</a>
             <p class="auth-switch">Already have an account? <a href="{{ route('login') }}">Log In</a></p>
         </form>
     </main>

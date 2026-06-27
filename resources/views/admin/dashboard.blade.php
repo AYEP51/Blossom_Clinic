@@ -53,18 +53,32 @@
 
         <section class="panel">
             <div class="panel-title">
-                <h2>Profit Trend</h2>
-                <span class="status-pill success">Last 6 months</span>
+                <h2>Profit Analytics</h2>
+                <span class="status-pill success">{{ $graphMonth }} {{ $graphYear }}</span>
             </div>
-            @php $maxIncome = max(1, $incomeSeries->max('total')); @endphp
-            <div class="bar-chart">
-                @foreach ($incomeSeries as $item)
-                    <div class="bar-item">
+            <div class="graph-summary">
+                <div><span>Year</span><strong>{{ $graphYear }}</strong></div>
+                <div><span>Month</span><strong>{{ $graphMonth }}</strong></div>
+                <div><span>Sales</span><strong>{{ $graphSales }}</strong></div>
+                <div><span>Patients</span><strong>{{ $graphPatients }}</strong></div>
+                <div><span>Profit</span><strong>RM {{ number_format($graphProfit, 2) }}</strong></div>
+            </div>
+            @php $maxIncome = max(1, $dailyGraph->max('profit')); @endphp
+            <!-- Admin dashboard graph: hover or touch a bar to view exact sales, patient, and profit details. -->
+            <div class="bar-chart analytics-chart" data-chart-tooltip>
+                @foreach ($dailyGraph as $item)
+                    <div class="bar-item"
+                        tabindex="0"
+                        data-date="{{ $item['date'] }}"
+                        data-sales="{{ $item['sales'] }}"
+                        data-patients="{{ $item['patients'] }}"
+                        data-profit="RM {{ number_format($item['profit'], 2) }}">
                         <div class="bar-track">
-                            <span class="bar-fill" style="height: {{ max(8, ($item['total'] / $maxIncome) * 100) }}%"></span>
+                            <span class="bar-fill" style="height: {{ max(8, ($item['profit'] / $maxIncome) * 100) }}%"></span>
                         </div>
-                        <strong>RM {{ number_format($item['total'], 0) }}</strong>
+                        <strong>RM {{ number_format($item['profit'], 0) }}</strong>
                         <span class="muted">{{ $item['label'] }}</span>
+                        <span class="bar-tooltip">{{ $item['date'] }} | Sales: {{ $item['sales'] }} | Patients: {{ $item['patients'] }} | Profit: RM {{ number_format($item['profit'], 2) }}</span>
                     </div>
                 @endforeach
             </div>

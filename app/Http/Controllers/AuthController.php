@@ -2,18 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\PasswordResetCodeMail;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -45,84 +41,6 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function redirectToGoogle()
-    {
-        if (! filled(config('services.google.client_id')) || ! filled(config('services.google.redirect'))) {
-            return redirect()->route('login')->withErrors([
-                'email' => 'Google login is not configured yet. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI in .env.',
-            ]);
-        }
-
-        session(['google_oauth_state' => $state = Str::random(40)]);
-
-        return redirect()->away('https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
-            'client_id' => config('services.google.client_id'),
-            'redirect_uri' => config('services.google.redirect'),
-            'response_type' => 'code',
-            'scope' => 'openid email profile',
-            'state' => $state,
-            'prompt' => 'select_account',
-        ]));
-    }
-
-    public function handleGoogleCallback(Request $request)
-    {
-        if ($request->query('state') !== session('google_oauth_state')) {
-            return redirect()->route('login')->withErrors(['email' => 'Google sign-in session expired. Please try again.']);
-        }
-
-        $tokenResponse = Http::asForm()->post('https://oauth2.googleapis.com/token', [
-            'client_id' => config('services.google.client_id'),
-            'client_secret' => config('services.google.client_secret'),
-            'redirect_uri' => config('services.google.redirect'),
-            'grant_type' => 'authorization_code',
-            'code' => $request->query('code'),
-        ]);
-
-        if (! $tokenResponse->successful()) {
-            return redirect()->route('login')->withErrors(['email' => 'Google sign-in failed. Please try again.']);
-        }
-
-        $googleUser = Http::withToken($tokenResponse->json('access_token'))
-            ->get('https://openidconnect.googleapis.com/v1/userinfo')
-            ->json();
-
-        if (empty($googleUser['email']) || empty($googleUser['sub'])) {
-            return redirect()->route('login')->withErrors(['email' => 'Google did not return a verified account email.']);
-        }
-
-        $user = User::where('google_id', $googleUser['sub'])
-            ->orWhere('email', $googleUser['email'])
-            ->first();
-
-        if (! $user) {
-            $user = User::create([
-                'name' => $googleUser['name'] ?? Str::before($googleUser['email'], '@'),
-                'email' => $googleUser['email'],
-                'google_id' => $googleUser['sub'],
-                'role' => 'patient',
-                'password' => Hash::make(Str::random(32)),
-            ]);
-
-            Patient::create([
-                'user_id' => $user->id,
-                'patient_name' => $user->name,
-                'ic_number' => 'GOOGLE-' . Str::upper(Str::random(8)),
-                'phone_number' => 'Pending update',
-                'email' => $user->email,
-                'gender' => 'Other',
-                'address' => 'Pending update',
-                'avatar' => $googleUser['picture'] ?? null,
-            ]);
-        }
-
-        $user->update(['google_id' => $googleUser['sub']]);
-        Auth::login($user, true);
-        $request->session()->regenerate();
-
-        return redirect()->intended($this->homeRouteFor($user));
-    }
-
     public function showForgotPassword()
     {
         return view('auth.forgot-password');
@@ -144,22 +62,13 @@ class AuthController extends Controller
             ]
         );
 
-        try {
-            Mail::to($validated['email'])->send(new PasswordResetCodeMail($code));
-        } catch (\Throwable $exception) {
-            report($exception);
-            DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
-
-            return back()
-                ->withErrors(['email' => 'Unable to send the verification code. Please configure real SMTP email in .env, then try again.'])
-                ->onlyInput('email');
-        }
-
+        // Local project reset flow: code is stored hashed in SQL and displayed only for this browser session.
         $request->session()->put('password_reset_email', $validated['email']);
+        $request->session()->put('local_verification_code', $code);
         $request->session()->forget('password_reset_verified');
 
         return redirect()->route('password.verify')->with([
-            'status' => 'Verification code sent to your registered email. Enter the 6-digit code to continue.',
+            'status' => 'Local verification code generated. Enter the 6-digit code to continue.',
         ]);
     }
 
@@ -171,6 +80,7 @@ class AuthController extends Controller
 
         return view('auth.verify-password-code', [
             'email' => $request->session()->get('password_reset_email'),
+            'localCode' => $request->session()->get('local_verification_code'),
         ]);
     }
 
@@ -230,7 +140,7 @@ class AuthController extends Controller
         ]);
 
         DB::table('password_reset_tokens')->where('email', $email)->delete();
-        $request->session()->forget(['password_reset_email', 'password_reset_verified']);
+        $request->session()->forget(['password_reset_email', 'password_reset_verified', 'local_verification_code']);
 
         return redirect()->route('login')->with('status', 'Password updated. Please sign in with your new password.');
     }
@@ -292,7 +202,7 @@ class AuthController extends Controller
 
     private function emailFormatRule(): string
     {
-        return 'regex:/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/';
+        return 'regex:/^[A-Za-z0-9._%+\-]+@gmail\.com$/i';
     }
 
     private function strongPasswordRule(): Password
@@ -303,7 +213,7 @@ class AuthController extends Controller
     private function validationMessages(): array
     {
         return [
-            'email.regex' => 'Please insert email using correct format, for example haziq@gmail.com.',
+            'email.regex' => 'Please insert a valid Gmail address, for example haziq@gmail.com.',
             'email.exists' => 'This email is not registered in Blossom Clinic.',
             'name.regex' => 'Please insert full name using alphabet characters only, for example Nur Aisyah.',
             'ic_number.regex' => 'Please insert IC/passport using letters, numbers, or dash only.',

@@ -19,12 +19,13 @@
             @endif
         </form>
 
+        <!-- Doctor appointment list: Patient ID is first so doctors can monitor records like SQLyog IDs. -->
         <div class="table-wrap">
             <table class="data-table compact-table">
                 <thead>
                     <tr>
-                        <th>Time</th>
                         <th>Patient ID</th>
+                        <th>Time</th>
                         <th>Patient</th>
                         <th>Symptoms</th>
                         <th>Queue</th>
@@ -35,11 +36,11 @@
                 <tbody>
                     @forelse ($appointments as $appointment)
                         <tr>
+                            <td><strong>#{{ $appointment->patient->id }}</strong></td>
                             <td>
                                 <strong>{{ $appointment->appointment_date->format('M d, Y') }}</strong><br>
                                 <span class="muted">{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
                             </td>
-                            <td><strong>#{{ $appointment->patient->id }}</strong></td>
                             <td>
                                 <strong>{{ $appointment->patient->patient_name }}</strong><br>
                                 <span class="muted">{{ $appointment->patient->ic_number }} · {{ $appointment->patient->phone_number }}</span>

@@ -10,7 +10,7 @@
             <div class="panel-title">
                 <div>
                     <h2>Secure FPX Checkout</h2>
-                    <p class="muted">Blossom Clinic hosted checkout for local development. Add Billplz keys in `.env` to redirect to the live/sandbox payment website.</p>
+                    <p class="muted">Choose your online banking provider to complete the appointment payment securely.</p>
                 </div>
                 <span class="status-pill warning">Expires {{ $payment->expires_at?->format('h:i A') }}</span>
             </div>

@@ -24,7 +24,7 @@
                 <h2>Manage Payment Record</h2>
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.payments.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient, doctor, method, or status">
+                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, method, amount, queue, or status">
                 <button class="btn btn-secondary" type="submit">Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
@@ -34,26 +34,34 @@
                 <table class="data-table">
                     <thead>
                         <tr>
+                            <th>ID</th>
+                            <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Doctor</th>
                             <th>Method</th>
                             <th>Amount</th>
                             <th>Status</th>
-                            <th>Date</th>
+                            <th>Appointment</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($payments as $payment)
                             <tr>
-                                <td>{{ $payment->appointment->patient->patient_name }}</td>
+                                <td><strong>#{{ $payment->id }}</strong></td>
+                                <td><strong>#{{ $payment->appointment->patient->id }}</strong></td>
+                                <td>{{ $payment->appointment->patient->patient_name }}<br><span class="muted">{{ $payment->appointment->patient->ic_number }}</span></td>
                                 <td>{{ $payment->appointment->doctor->doctor_name }}</td>
                                 <td>{{ $payment->payment_method }}</td>
                                 <td>RM {{ number_format($payment->payment_amount, 2) }}</td>
                                 <td><span class="status-pill {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $payment->payment_status }}</span></td>
-                                <td>{{ $payment->payment_date?->format('M d, Y h:i A') ?? '-' }}</td>
+                                <td>
+                                    {{ $payment->appointment->appointment_date->format('M d, Y') }}<br>
+                                    <span class="muted">{{ $payment->appointment->queue?->queue_number ?? 'No queue' }}</span>
+                                </td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.show', $payment) }}">View</a>
+                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.show', $payment) }}">Details</a>
+                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $payment->appointment->patient) }}">Patient</a>
                                     <a class="btn btn-primary btn-small" href="{{ route('admin.payments.edit', $payment) }}">Update</a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.payments.destroy', $payment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this payment record?')">
                                         @csrf

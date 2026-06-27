@@ -35,13 +35,14 @@ class AdminController extends Controller
 
     public function patients(Request $request)
     {
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $idSearch = $this->idSearch($search);
 
         return view('admin.patients.index', [
             'patients' => Patient::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
-                ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
-                    $query->where('id', 'like', "%{$search}%")
+                ->when($search, fn ($query) => $query->where(function ($query) use ($search, $idSearch) {
+                    $query->when($idSearch, fn ($query) => $query->where('id', $idSearch))
                         ->orWhere('patient_name', 'like', "%{$search}%")
                         ->orWhere('ic_number', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
@@ -52,7 +53,7 @@ class AdminController extends Controller
                             ->where('appointment_status', 'like', "%{$search}%")
                             ->orWhere('appointment_date', 'like', "%{$search}%"));
                 }))
-                ->orderBy('patient_name')
+                ->orderBy('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -65,16 +66,17 @@ class AdminController extends Controller
 
     public function storePatient(Request $request)
     {
+        // Admin account creation uses the same Gmail/password rules as public registration.
         $validated = $request->validate([
             'patient_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
             'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
             'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email', 'unique:patients,email'],
+            'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:patients,email'],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date'],
             'address' => ['nullable', 'string', 'max:255'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-        ]);
+        ], $this->accountValidationMessages());
 
         $patient = DB::transaction(function () use ($validated) {
             $user = User::create([
@@ -141,20 +143,21 @@ class AdminController extends Controller
 
     public function doctors(Request $request)
     {
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $idSearch = $this->idSearch($search);
 
         return view('admin.doctors.index', [
             'doctors' => Doctor::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
-                ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
-                    $query->where('id', 'like', "%{$search}%")
+                ->when($search, fn ($query) => $query->where(function ($query) use ($search, $idSearch) {
+                    $query->when($idSearch, fn ($query) => $query->where('id', $idSearch))
                         ->orWhere('doctor_name', 'like', "%{$search}%")
                         ->orWhere('specialization', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 }))
-                ->orderBy('doctor_name')
+                ->orderBy('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -167,14 +170,15 @@ class AdminController extends Controller
 
     public function storeDoctor(Request $request)
     {
+        // Admin account creation uses the same Gmail/password rules as public registration.
         $validated = $request->validate([
             'doctor_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email', 'unique:doctors,email'],
+            'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:doctors,email'],
             'room' => ['required', 'string', 'max:80'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-        ]);
+        ], $this->accountValidationMessages());
 
         $doctor = DB::transaction(function () use ($validated) {
             $user = User::create([
@@ -240,19 +244,28 @@ class AdminController extends Controller
 
     public function appointments(Request $request)
     {
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $idSearch = $this->idSearch($search);
 
         return view('admin.appointments.index', [
             'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'queue', 'medicalRecord'])
-                ->when($search, function ($query) use ($search) {
-                    $query->where(function ($query) use ($search) {
+                ->when($search, function ($query) use ($search, $idSearch) {
+                    $query->where(function ($query) use ($search, $idSearch) {
                         $query->where('appointment_status', 'like', "%{$search}%")
                             ->orWhere('reason', 'like', "%{$search}%")
                             ->orWhere('symptom_details', 'like', "%{$search}%")
                             ->orWhere('appointment_date', 'like', "%{$search}%")
                             ->orWhere('appointment_time', 'like', "%{$search}%")
-                            ->orWhereHas('patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%")->orWhere('phone_number', 'like', "%{$search}%"))
-                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                            ->orWhereHas('patient', fn ($patient) => $patient
+                                ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
+                                ->orWhere('patient_name', 'like', "%{$search}%")
+                                ->orWhere('ic_number', 'like', "%{$search}%")
+                                ->orWhere('phone_number', 'like', "%{$search}%"))
+                            ->orWhereHas('doctor', fn ($doctor) => $doctor
+                                ->when($idSearch, fn ($doctor) => $doctor->where('id', $idSearch))
+                                ->orWhere('doctor_name', 'like', "%{$search}%")
+                                ->orWhere('specialization', 'like', "%{$search}%")
+                                ->orWhere('room', 'like', "%{$search}%"))
                             ->orWhereHas('payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
                             ->orWhereHas('queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%")->orWhere('qr_code', 'like', "%{$search}%"));
                     });
@@ -334,25 +347,47 @@ class AdminController extends Controller
 
     public function queue(Request $request)
     {
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $idSearch = $this->idSearch($search);
         $queues = ClinicQueue::with(['appointment.patient', 'appointment.doctor', 'appointment.payment'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
+            ->when($search, function ($query) use ($search, $idSearch) {
+                $query->where(function ($query) use ($search, $idSearch) {
                     $query->where('queue_number', 'like', "%{$search}%")
                         ->orWhere('queue_status', 'like', "%{$search}%")
                         ->orWhere('room', 'like', "%{$search}%")
                         ->orWhere('check_in_time', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient
+                            ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
+                            ->orWhere('patient_name', 'like', "%{$search}%")
+                            ->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
+                            ->when($idSearch, fn ($doctor) => $doctor->where('id', $idSearch))
+                            ->orWhere('doctor_name', 'like', "%{$search}%")
+                            ->orWhere('specialization', 'like', "%{$search}%"))
                         ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"));
                 });
             })
-            ->orderBy('check_in_time')
+            ->orderBy('appointment_id')
             ->orderBy('id')
             ->get();
+        $queueRows = $queues
+            ->groupBy(fn ($queue) => $queue->appointment->patient_id)
+            ->map(function ($items) {
+                $latestQueue = $items->sortByDesc(fn ($queue) => $queue->check_in_time ?? $queue->created_at)->first();
+
+                return [
+                    'patient' => $latestQueue->appointment->patient,
+                    'latestQueue' => $latestQueue,
+                    'totalQueues' => $items->count(),
+                    'completedQueues' => $items->where('queue_status', 'completed')->count(),
+                ];
+            })
+            ->sortBy(fn ($row) => $row['patient']->id)
+            ->values();
 
         return view('admin.queue.index', [
             'queues' => $queues,
+            'queueRows' => $queueRows,
             'waitingCount' => $queues->where('queue_status', 'waiting')->count(),
             'calledCount' => $queues->where('queue_status', 'called')->count(),
             'completedCount' => $queues->where('queue_status', 'completed')->count(),
@@ -390,23 +425,30 @@ class AdminController extends Controller
 
     public function payments(Request $request)
     {
-        $search = $request->query('search');
-        $payments = Payment::with(['appointment.patient', 'appointment.doctor'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
+        $search = trim((string) $request->query('search'));
+        $idSearch = $this->idSearch($search);
+        $payments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
+            ->when($search, function ($query) use ($search, $idSearch) {
+                $query->where(function ($query) use ($search, $idSearch) {
                     $query->where('payment_method', 'like', "%{$search}%")
                         ->orWhere('payment_status', 'like', "%{$search}%")
                         ->orWhere('payment_amount', 'like', "%{$search}%")
                         ->orWhere('payment_date', 'like', "%{$search}%")
                         ->orWhere('gateway_provider', 'like', "%{$search}%")
                         ->orWhere('gateway_reference', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient->where('id', 'like', "%{$search}%")->orWhere('patient_name', 'like', "%{$search}%")->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor->where('id', 'like', "%{$search}%")->orWhere('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%")->orWhere('room', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.patient', fn ($patient) => $patient
+                            ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
+                            ->orWhere('patient_name', 'like', "%{$search}%")
+                            ->orWhere('ic_number', 'like', "%{$search}%"))
+                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
+                            ->when($idSearch, fn ($doctor) => $doctor->where('id', $idSearch))
+                            ->orWhere('doctor_name', 'like', "%{$search}%")
+                            ->orWhere('specialization', 'like', "%{$search}%")
+                            ->orWhere('room', 'like', "%{$search}%"))
                         ->orWhereHas('appointment', fn ($appointment) => $appointment->where('appointment_date', 'like', "%{$search}%")->orWhere('appointment_time', 'like', "%{$search}%")->orWhere('appointment_status', 'like', "%{$search}%"))
                         ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
                 });
             })
-            ->orderBy('payment_date')
             ->orderBy('id')
             ->get();
 
@@ -585,13 +627,28 @@ class AdminController extends Controller
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue'])->orderBy('appointment_date')->orderBy('appointment_time')->get();
         $payments = Payment::with('appointment.patient', 'appointment.doctor')->orderBy('payment_date')->orderBy('id')->get();
         $queues = ClinicQueue::with('appointment.patient', 'appointment.doctor')->orderBy('check_in_time')->orderBy('id')->get();
+        $dailyGraph = collect(range(6, 0))->map(function ($offset) {
+            $day = today()->subDays($offset);
+            $paidPayments = Payment::where('payment_status', 'paid')
+                ->whereDate('payment_date', $day)
+                ->with('appointment')
+                ->get();
+
+            return [
+                'label' => $day->format('D'),
+                'date' => $day->format('M d, Y'),
+                'sales' => $paidPayments->count(),
+                'profit' => $paidPayments->sum('payment_amount'),
+                'patients' => $paidPayments->pluck('appointment.patient_id')->filter()->unique()->count(),
+            ];
+        });
 
         return [
             'appointments' => $appointments->take(8),
             'payments' => $payments->take(8),
             'queues' => $queues->take(8),
-            'patients' => Patient::orderBy('patient_name')->take(8)->get(),
-            'doctors' => Doctor::orderBy('doctor_name')->take(8)->get(),
+            'patients' => Patient::orderBy('id')->take(8)->get(),
+            'doctors' => Doctor::orderBy('id')->take(8)->get(),
             'paidTotal' => $payments->where('payment_status', 'paid')->sum('payment_amount'),
             'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
             'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
@@ -600,22 +657,43 @@ class AdminController extends Controller
             'completedCount' => $appointments->where('appointment_status', 'completed')->count(),
             'patientCount' => Patient::count(),
             'doctorCount' => Doctor::count(),
-            'incomeSeries' => collect(range(5, 0))->map(function ($offset) {
-                $month = today()->subMonths($offset);
-
-                return [
-                    'label' => $month->format('M'),
-                    'total' => Payment::where('payment_status', 'paid')
-                        ->whereYear('payment_date', $month->year)
-                        ->whereMonth('payment_date', $month->month)
-                        ->sum('payment_amount'),
-                ];
-            }),
+            // Dashboard graph data: edit this block to change what the admin chart displays.
+            'dailyGraph' => $dailyGraph,
+            'graphYear' => today()->year,
+            'graphMonth' => today()->format('F'),
+            'graphSales' => $dailyGraph->sum('sales'),
+            'graphPatients' => $dailyGraph->sum('patients'),
+            'graphProfit' => $dailyGraph->sum('profit'),
             'doctorWorkload' => Doctor::withCount(['appointments' => fn ($query) => $query->whereDate('appointment_date', today())])
-                ->orderBy('doctor_name')
+                ->orderBy('id')
                 ->take(6)
                 ->get(),
         ];
+    }
+
+    private function gmailRule(): string
+    {
+        return 'regex:/^[A-Za-z0-9._%+\-]+@gmail\.com$/i';
+    }
+
+    private function accountValidationMessages(): array
+    {
+        return [
+            'email.regex' => 'Please insert a Gmail address, for example example@gmail.com.',
+            'patient_name.regex' => 'Please insert patient name using alphabet characters only.',
+            'doctor_name.regex' => 'Please insert doctor name using alphabet characters only.',
+            'phone_number.regex' => 'Please insert phone number using Malaysia format, for example 0123456789.',
+            'password.letters' => 'Password must include alphabet letters.',
+            'password.numbers' => 'Password must include at least one number.',
+            'password.symbols' => 'Password must include at least one symbol, for example @, #, or !.',
+        ];
+    }
+
+    private function idSearch(?string $search): ?string
+    {
+        $id = ltrim(trim((string) $search), '#');
+
+        return ctype_digit($id) ? $id : null;
     }
 
     private function storeAvatar(Request $request, ?string $currentAvatar): string

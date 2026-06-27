@@ -73,7 +73,7 @@
                                 <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill success">report generated</span></td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}" target="_blank"><i data-lucide="printer"></i> Print</a>
+                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="printer"></i> Print</a>
                                     <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="download"></i> Download</a>
                                 </td>
                             </tr>

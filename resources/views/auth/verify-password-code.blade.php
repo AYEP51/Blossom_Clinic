@@ -15,9 +15,13 @@
         @if (session('status'))
             <div class="alert-toast info" style="margin-bottom:16px;">
                 <strong>{{ session('status') }}</strong>
+                @if ($localCode)
+                    <p class="muted">Local code for this reset: <strong>{{ $localCode }}</strong></p>
+                @endif
             </div>
         @endif
 
+        <!-- Local reset form: code is generated from SQL reset tokens and shown only in this session. -->
         <form class="form-stack" method="POST" action="{{ route('password.verify.store') }}">
             @csrf
             <div class="field">

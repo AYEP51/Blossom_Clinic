@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Mail\PasswordResetCodeMail;
 use App\Models\User;
 use App\Models\Appointment;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class BlossomClinicFlowTest extends TestCase
@@ -21,7 +19,7 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_patient_pages_render_as_separate_interfaces(): void
     {
-        $user = User::where('email', 'patient@blossom.test')->firstOrFail();
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $appointment = $user->patient->appointments()->where('appointment_status', 'waiting')->firstOrFail();
 
         $this->actingAs($user)->get(route('patient.dashboard'))->assertOk()->assertSee('Current Queue Status');
@@ -36,7 +34,7 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_doctor_pages_render_as_separate_interfaces(): void
     {
-        $user = User::where('email', 'doctor@blossom.test')->firstOrFail();
+        $user = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
 
         $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Doctor Workspace');
         $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Patient Pre-Check Appointments');
@@ -46,7 +44,7 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_admin_pages_render_as_separate_interfaces(): void
     {
-        $user = User::where('email', 'admin@blossom.test')->firstOrFail();
+        $user = User::where('email', 'admin.blossom@gmail.com')->firstOrFail();
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()->assertSee('Operations Dashboard');
         $this->actingAs($user)->get(route('admin.patients.index'))->assertOk()->assertSee('Manage Patient Account');
@@ -59,21 +57,14 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_forgot_password_uses_same_site_verification_flow(): void
     {
-        Mail::fake();
-
         $this->get(route('password.request'))->assertOk()->assertSee('Reset Password');
 
-        $this->post(route('password.email'), ['email' => 'patient@blossom.test'])
+        $this->post(route('password.email'), ['email' => 'patient.blossom@gmail.com'])
             ->assertRedirect(route('password.verify'))
-            ->assertSessionMissing('dev_code')
+            ->assertSessionHas('local_verification_code')
             ->assertSessionHas('status');
 
-        $code = null;
-        Mail::assertSent(PasswordResetCodeMail::class, function (PasswordResetCodeMail $mail) use (&$code) {
-            $code = $mail->code;
-
-            return true;
-        });
+        $code = session('local_verification_code');
 
         $this->post(route('password.verify.store'), ['code' => $code])
             ->assertRedirect(route('password.new'));
@@ -83,12 +74,12 @@ class BlossomClinicFlowTest extends TestCase
             'password_confirmation' => 'New-password1!',
         ])->assertRedirect(route('login'));
 
-        $this->assertTrue(Hash::check('New-password1!', User::where('email', 'patient@blossom.test')->first()->password));
+        $this->assertTrue(Hash::check('New-password1!', User::where('email', 'patient.blossom@gmail.com')->first()->password));
     }
 
     public function test_patient_cannot_book_an_already_taken_slot(): void
     {
-        $user = User::where('email', 'patient@blossom.test')->firstOrFail();
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
 
         $this->actingAs($user)
             ->post(route('patient.appointments.store'), [
@@ -101,7 +92,7 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_cancelled_payment_releases_appointment_slot(): void
     {
-        $user = User::where('email', 'patient@blossom.test')->firstOrFail();
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $date = today()->toDateString();
 
         Appointment::whereDate('appointment_date', $date)
