@@ -5,6 +5,7 @@
 @section('page_title', $patient->patient_name)
 
 @section('content')
+    {{-- Patient detail page: admin reviews selected patient profile and appointment history. --}}
     <div class="grid">
         <section class="panel">
             <div class="panel-title">
@@ -43,7 +44,7 @@
                         @foreach ($patient->appointments as $appointment)
                             <tr>
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}</td>
-                                <td>{{ $appointment->doctor->doctor_name }}</td>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
                                 <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>

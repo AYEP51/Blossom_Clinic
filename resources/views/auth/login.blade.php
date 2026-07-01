@@ -3,6 +3,7 @@
 @section('title', 'Sign In - Blossom Clinic')
 
 @section('content')
+    {{-- Login page: user enters Gmail and password to access the correct dashboard. --}}
     <main class="auth-card">
         <div class="brand-lockup">
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">

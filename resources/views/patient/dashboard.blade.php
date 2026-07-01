@@ -5,6 +5,7 @@
 @section('page_title', $patient->patient_name)
 
 @section('content')
+    {{-- Patient dashboard: quick overview for appointment, payment, queue, and records. --}}
     <div class="grid">
         <section class="dashboard-grid">
             <div class="panel">
@@ -21,9 +22,9 @@
                             <span>{{ $activeAppointment->appointment_date->format('D') }}</span>
                         </div>
                         <div>
-                            <h2>{{ $activeAppointment->doctor->doctor_name }}</h2>
-                            <p class="muted">{{ $activeAppointment->doctor->specialization }}</p>
-                            <p>{{ \Carbon\Carbon::parse($activeAppointment->appointment_time)->format('h:i A') }} · {{ $activeAppointment->doctor->room }}</p>
+                            <h2>{{ $activeAppointment->doctor?->doctor_name ?? 'Next available doctor' }}</h2>
+                            <p class="muted">{{ $activeAppointment->doctor?->specialization ?? 'Assigned by queue' }}</p>
+                            <p>{{ \Carbon\Carbon::parse($activeAppointment->appointment_time)->format('h:i A') }} &middot; {{ $activeAppointment->doctor?->room ?? $activeQueue?->room ?? 'Pending doctor' }}</p>
                             <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}"><i data-lucide="eye"></i> View Details</a>
                         </div>
                     </div>

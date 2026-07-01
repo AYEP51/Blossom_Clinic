@@ -5,6 +5,7 @@
 @section('page_title', 'Edit Profile')
 
 @section('content')
+    {{-- Patient profile page: patient updates personal details, password, and photo. --}}
     <section class="panel">
         <div class="panel-title">
             <h2>Patient Profile</h2>

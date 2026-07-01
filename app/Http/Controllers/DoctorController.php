@@ -15,6 +15,7 @@ class DoctorController extends Controller
 {
     public function dashboard()
     {
+        // Doctor dashboard: shows appointments, active queue, and today's workload.
         $doctor = $this->doctor();
         $appointments = $doctor->appointments()
             ->with(['patient', 'payment', 'queue', 'medicalRecord'])
@@ -42,26 +43,42 @@ class DoctorController extends Controller
 
     public function appointments(Request $request)
     {
+        // Appointment list: groups appointment records by patient ID.
         $doctor = $this->doctor();
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $appointments = Appointment::query()
+            ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+            ->where(function ($query) use ($doctor) {
+                $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+            })
+            ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
+            ->get();
+        $appointmentRows = $appointments
+            ->groupBy('patient_id')
+            ->map(function ($items) {
+                return [
+                    'patient' => $items->first()->patient,
+                    'appointments' => $items,
+                    'latest' => $items->last(),
+                    'dateRange' => $items->first()->appointment_date->format('M d, Y') . ' - ' . $items->last()->appointment_date->format('M d, Y'),
+                ];
+            })
+            ->sortBy(fn ($row) => $row['patient']->id)
+            ->values();
 
         return view('doctor.appointments.index', [
             'doctor' => $doctor,
-            'appointments' => Appointment::query()
-                ->with(['patient', 'payment', 'queue', 'medicalRecord'])
-                ->where(function ($query) use ($doctor) {
-                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                })
-                ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
-                ->orderBy('appointment_date')
-                ->orderBy('appointment_time')
-                ->get(),
+            'appointments' => $appointments,
+            'appointmentRows' => $appointmentRows,
             'search' => $search,
         ]);
     }
 
     public function queue(Request $request)
     {
+        // Patient queue page: separates waiting/called patients and completed patients.
         $doctor = $this->doctor();
         $search = $request->query('search');
 
@@ -94,6 +111,7 @@ class DoctorController extends Controller
 
     public function queueDetail(ClinicQueue $clinicQueue)
     {
+        // Queue detail page: opens the medicine and consultation form for one patient.
         $doctor = $this->doctor();
         $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord']);
 
@@ -109,8 +127,9 @@ class DoctorController extends Controller
 
     public function records(Request $request)
     {
+        // History report page: lists completed consultation records for this doctor.
         $doctor = $this->doctor();
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
 
         return view('doctor.records.index', [
             'doctor' => $doctor,
@@ -130,6 +149,7 @@ class DoctorController extends Controller
 
     public function printRecord(Appointment $appointment)
     {
+        // Print report function: shows one patient report in printable layout.
         $this->authorizeDoctorReport($appointment);
 
         return view('admin.reports.print', [
@@ -141,6 +161,7 @@ class DoctorController extends Controller
 
     public function downloadRecord(Appointment $appointment)
     {
+        // Download report function: downloads one patient report as an HTML file.
         $this->authorizeDoctorReport($appointment);
         $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord']);
 
@@ -158,6 +179,7 @@ class DoctorController extends Controller
 
     public function callNext()
     {
+        // Call next patient: assigns the next waiting queue to this doctor and room.
         $doctor = $this->doctor();
 
         $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
@@ -188,6 +210,7 @@ class DoctorController extends Controller
 
     public function complete(Request $request, Appointment $appointment)
     {
+        // Complete consultation: saves diagnosis, treatment, medicine, and report.
         $doctor = $this->doctor();
 
         abort_if($appointment->doctor_id !== $doctor->id, 403);
@@ -227,6 +250,7 @@ class DoctorController extends Controller
 
     public function profile()
     {
+        // Doctor profile page: shows doctor account and profile settings.
         return view('doctor.profile', [
             'doctor' => $this->doctor(),
         ]);
@@ -234,6 +258,7 @@ class DoctorController extends Controller
 
     public function updateProfile(Request $request)
     {
+        // Doctor profile update: saves doctor details, password, and avatar.
         $doctor = $this->doctor();
         $validated = $request->validate([
             'doctor_name' => ['required', 'string', 'max:255'],
@@ -281,6 +306,7 @@ class DoctorController extends Controller
 
     private function authorizeDoctorReport(Appointment $appointment): void
     {
+        // Report security check: doctor can only open their own completed reports.
         $doctor = $this->doctor();
         $appointment->loadMissing('medicalRecord');
 
@@ -289,19 +315,21 @@ class DoctorController extends Controller
 
     private function applyAppointmentSearch($query, ?string $search): void
     {
+        // Appointment search: supports patient ID like #1 plus patient/payment/queue data.
         if (! filled($search)) {
             return;
         }
 
         $like = '%' . trim($search) . '%';
-        $query->where(function ($query) use ($like) {
+        $idSearch = $this->idSearch($search);
+        $query->where(function ($query) use ($like, $idSearch) {
             $query->where('appointment_status', 'like', $like)
                 ->orWhere('reason', 'like', $like)
                 ->orWhere('symptom_details', 'like', $like)
                 ->orWhere('appointment_date', 'like', $like)
                 ->orWhere('appointment_time', 'like', $like)
                 ->orWhereHas('patient', fn ($patient) => $patient
-                    ->where('id', 'like', $like)
+                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
                     ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like)
@@ -323,12 +351,14 @@ class DoctorController extends Controller
 
     private function applyQueueSearch($query, ?string $search): void
     {
+        // Queue search: supports patient ID, queue number, room, status, and payment.
         if (! filled($search)) {
             return;
         }
 
         $like = '%' . trim($search) . '%';
-        $query->where(function ($query) use ($like) {
+        $idSearch = $this->idSearch($search);
+        $query->where(function ($query) use ($like, $idSearch) {
             $query->where('queue_number', 'like', $like)
                 ->orWhere('queue_status', 'like', $like)
                 ->orWhere('room', 'like', $like)
@@ -339,7 +369,7 @@ class DoctorController extends Controller
                     ->orWhere('appointment_time', 'like', $like)
                     ->orWhere('reason', 'like', $like))
                 ->orWhereHas('appointment.patient', fn ($patient) => $patient
-                    ->where('id', 'like', $like)
+                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
                     ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like)
@@ -353,12 +383,14 @@ class DoctorController extends Controller
 
     private function applyRecordSearch($query, ?string $search): void
     {
+        // Report search: supports patient ID and diagnosis, treatment, medicine, or payment.
         if (! filled($search)) {
             return;
         }
 
         $like = '%' . trim($search) . '%';
-        $query->where(function ($query) use ($like) {
+        $idSearch = $this->idSearch($search);
+        $query->where(function ($query) use ($like, $idSearch) {
             $query->where('diagnosis', 'like', $like)
                 ->orWhere('treatment', 'like', $like)
                 ->orWhere('medicine', 'like', $like)
@@ -366,7 +398,7 @@ class DoctorController extends Controller
                 ->orWhere('prescription_record', 'like', $like)
                 ->orWhere('record_date', 'like', $like)
                 ->orWhereHas('patient', fn ($patient) => $patient
-                    ->where('id', 'like', $like)
+                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
                     ->orWhere('patient_name', 'like', $like)
                     ->orWhere('ic_number', 'like', $like)
                     ->orWhere('phone_number', 'like', $like))
@@ -379,6 +411,7 @@ class DoctorController extends Controller
 
     private function storeAvatar(Request $request, ?string $currentAvatar): string
     {
+        // Profile picture upload: saves doctor avatar in public uploads folder.
         $directory = public_path('uploads/profiles');
         File::ensureDirectoryExists($directory);
 
@@ -391,5 +424,13 @@ class DoctorController extends Controller
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . $filename;
+    }
+
+    private function idSearch(?string $search): ?string
+    {
+        // ID search helper: converts search text like #1 into patient ID 1.
+        $id = ltrim(trim((string) $search), '#');
+
+        return ctype_digit($id) ? $id : null;
     }
 }

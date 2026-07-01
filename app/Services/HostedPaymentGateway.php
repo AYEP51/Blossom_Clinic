@@ -10,6 +10,7 @@ class HostedPaymentGateway
 {
     public function createCheckout(Payment $payment): Payment
     {
+        // Create checkout function: prepares real Billplz FPX or local hosted checkout.
         $payment->loadMissing('appointment.patient', 'appointment.doctor');
 
         $reference = $payment->gateway_reference ?: 'BCPAY-' . Str::upper(Str::random(12));
@@ -25,7 +26,7 @@ class HostedPaymentGateway
                     'amount' => (int) round($payment->payment_amount * 100),
                     'callback_url' => route('payment.billplz.callback'),
                     'redirect_url' => route('patient.payment.return', $payment),
-                    'description' => 'Blossom Clinic appointment with ' . $payment->appointment->doctor->doctor_name,
+                    'description' => 'Blossom Clinic same-day consultation queue',
                     'reference_1_label' => 'Payment Reference',
                     'reference_1' => $reference,
                 ]);
@@ -59,11 +60,13 @@ class HostedPaymentGateway
 
     public function usingLocalCheckout(Payment $payment): bool
     {
+        // Local checkout check: true when real Billplz keys are not configured.
         return $payment->gateway_provider === 'Blossom Hosted FPX' || ! $this->billplzConfigured();
     }
 
     private function billplzConfigured(): bool
     {
+        // Billplz setup check: confirms real payment API credentials exist.
         return filled(config('services.billplz.api_key')) && filled(config('services.billplz.collection_id'));
     }
 }

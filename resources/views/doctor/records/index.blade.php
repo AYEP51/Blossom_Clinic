@@ -5,6 +5,7 @@
 @section('page_title', 'History Report')
 
 @section('content')
+    {{-- Doctor history report page: search, print, or download completed reports. --}}
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">

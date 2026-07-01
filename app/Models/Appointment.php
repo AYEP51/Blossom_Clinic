@@ -9,6 +9,7 @@ class Appointment extends Model
 {
     use HasFactory;
 
+    // Appointment table: stores booking slot, symptoms, status, patient, and doctor.
     protected $fillable = [
         'patient_id',
         'doctor_id',
@@ -28,11 +29,13 @@ class Appointment extends Model
 
     public function patient()
     {
+        // Appointment patient: each appointment belongs to one patient.
         return $this->belongsTo(Patient::class);
     }
 
     public function doctor()
     {
+        // Appointment doctor: doctor can be assigned later when queue is called.
         return $this->belongsTo(Doctor::class)->withDefault([
             'doctor_name' => 'Assigned by queue',
             'specialization' => 'Available clinic doctor',
@@ -42,16 +45,19 @@ class Appointment extends Model
 
     public function payment()
     {
+        // Appointment payment: each appointment has one payment record.
         return $this->hasOne(Payment::class);
     }
 
     public function queue()
     {
+        // Appointment queue: each paid appointment receives one queue record.
         return $this->hasOne(ClinicQueue::class);
     }
 
     public function medicalRecord()
     {
+        // Appointment report: completed appointment can have one medical report.
         return $this->hasOne(MedicalRecord::class);
     }
 }

@@ -9,6 +9,7 @@ class MedicalRecord extends Model
 {
     use HasFactory;
 
+    // Medical record table: stores diagnosis, treatment, medicine, and follow-up details.
     protected $fillable = [
         'appointment_id',
         'patient_id',
@@ -29,16 +30,19 @@ class MedicalRecord extends Model
 
     public function appointment()
     {
+        // Medical record appointment: report belongs to one completed appointment.
         return $this->belongsTo(Appointment::class);
     }
 
     public function patient()
     {
+        // Medical record patient: report belongs to one patient.
         return $this->belongsTo(Patient::class);
     }
 
     public function doctor()
     {
+        // Medical record doctor: report is written by one doctor.
         return $this->belongsTo(Doctor::class);
     }
 }

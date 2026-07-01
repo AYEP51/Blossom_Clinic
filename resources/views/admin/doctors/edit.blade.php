@@ -5,6 +5,7 @@
 @section('page_title', 'Update Doctor Detail')
 
 @section('content')
+    {{-- Edit doctor page: admin updates existing doctor account information. --}}
     <section class="panel">
         <form class="form-stack" method="POST" action="{{ route('admin.doctors.update', $doctor) }}" onsubmit="return confirm('Do you want to update this doctor information?')">
             @csrf

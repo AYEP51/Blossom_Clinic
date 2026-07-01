@@ -5,6 +5,7 @@
 @section('page_title', 'Clinic Report')
 
 @section('content')
+    {{-- Admin report page: print/download consultation reports and review income. --}}
     <div class="grid">
         <section class="admin-grid">
             <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Income Today</span></div></div>
@@ -88,7 +89,7 @@
                             <tr>
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}</td>
                                 <td>{{ $appointment->patient->patient_name }}</td>
-                                <td>{{ $appointment->doctor->doctor_name }}</td>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td><span class="status-pill success">report generated</span></td>
                                 <td class="action-bar">

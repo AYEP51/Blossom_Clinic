@@ -15,7 +15,7 @@
         </div>
         <div class="detail-grid">
             <div class="detail-item"><span>Patient</span><strong>{{ $payment->appointment->patient->patient_name }}</strong></div>
-            <div class="detail-item"><span>Doctor</span><strong>{{ $payment->appointment->doctor->doctor_name }}</strong></div>
+            <div class="detail-item"><span>Doctor</span><strong>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong></div>
             <div class="detail-item"><span>Amount</span><strong>RM {{ number_format($payment->payment_amount, 2) }}</strong></div>
             <div class="detail-item"><span>Method</span><strong>{{ $payment->payment_method }}</strong></div>
             <div class="detail-item"><span>Status</span><strong>{{ $payment->payment_status }}</strong></div>

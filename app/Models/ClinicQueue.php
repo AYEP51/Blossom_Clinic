@@ -9,6 +9,7 @@ class ClinicQueue extends Model
 {
     use HasFactory;
 
+    // Clinic queue table: stores queue number, room, and waiting/called/completed status.
     protected $fillable = [
         'appointment_id',
         'queue_number',
@@ -28,6 +29,7 @@ class ClinicQueue extends Model
 
     public function appointment()
     {
+        // Queue appointment: queue belongs to one patient appointment.
         return $this->belongsTo(Appointment::class);
     }
 }

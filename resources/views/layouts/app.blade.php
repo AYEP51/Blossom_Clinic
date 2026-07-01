@@ -25,7 +25,7 @@
             'Confirm before updating or deleting clinic records.',
         ],
         default => [
-            'Scan the clinic QR after payment to activate your queue.',
+            'Your queue activates automatically after successful payment.',
             'Arrive 15 minutes before appointment time.',
         ],
     };

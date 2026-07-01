@@ -21,6 +21,7 @@ class PatientController extends Controller
 {
     public function dashboard()
     {
+        // Patient dashboard: shows active appointment, queue number, and payment summary.
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $patient = $this->patient();
@@ -43,7 +44,7 @@ class PatientController extends Controller
             'upcomingCount' => $appointments->whereNotIn('appointment_status', ['completed', 'cancelled'])->count(),
             'outstandingPayment' => $appointments
                 ->pluck('payment')
-                ->filter(fn ($payment) => $payment && $payment->payment_status !== 'paid')
+                ->filter(fn ($payment) => $payment && $payment->payment_status === 'pending')
                 ->sum('payment_amount'),
             'nowServing' => $this->nowServingQueueNumber(),
         ]);
@@ -51,6 +52,7 @@ class PatientController extends Controller
 
     public function createAppointment()
     {
+        // Booking page: shows today's available time slots and symptoms list.
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $today = today()->toDateString();
@@ -72,6 +74,7 @@ class PatientController extends Controller
 
     public function appointments(Request $request)
     {
+        // My appointment page: lists booking records with Pay or Queue action.
         $patient = $this->patient();
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'medicalRecord']);
@@ -89,6 +92,7 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
+        // Appointment booking function: saves today's slot and creates pending payment.
         $today = today()->toDateString();
 
         $validated = $request->validate([
@@ -139,13 +143,10 @@ class PatientController extends Controller
 
     public function payment(Appointment $appointment)
     {
+        // Patient payment page: shows FPX payment status for this appointment.
         $this->authorizePatientAppointment($appointment);
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
         $appointment->refresh();
-
-        if ($appointment->payment?->payment_status === 'paid') {
-            return redirect()->route('patient.queue.index');
-        }
 
         return view('patient.payment', [
             'patient' => $this->patient(),
@@ -156,6 +157,7 @@ class PatientController extends Controller
 
     public function payments(Request $request)
     {
+        // Payment record page: lists patient payment history and receipt links.
         $patient = $this->patient();
         $search = $request->query('search');
         $appointments = $patient->appointments()
@@ -168,52 +170,66 @@ class PatientController extends Controller
             'patient' => $patient,
             'appointments' => $appointments,
             'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))
-                ->with('appointment.doctor')
+                ->with(['appointment.doctor', 'appointment.queue', 'appointment.patient'])
                 ->tap(fn ($query) => $this->applyPaymentSearch($query, $search))
                 ->orderBy('payment_date')
                 ->orderBy('id')
                 ->get(),
             'paidTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment?->payment_status === 'paid')->sum('payment_amount'),
-            'pendingTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment && $payment->payment_status !== 'paid')->sum('payment_amount'),
+            'pendingTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment && $payment->payment_status === 'pending')->sum('payment_amount'),
             'search' => $search,
         ]);
     }
 
     public function pay(Request $request, Appointment $appointment, HostedPaymentGateway $gateway)
     {
+        // Payment confirm function: starts the FPX checkout for pending payment.
         $this->authorizePatientAppointment($appointment);
-        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
-        $appointment->refresh()->load(['payment', 'patient', 'doctor']);
+    app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+    $appointment->refresh()->load(['payment', 'patient', 'doctor']);
 
-        $request->validate([
-            'payment_method' => ['required', Rule::in(['FPX Online Banking'])],
+    $request->validate([
+        'payment_method' => ['required', Rule::in(['FPX Online Banking'])],
+    ]);
+
+    if ($appointment->payment?->payment_status !== 'pending') {
+        return redirect()->route('patient.appointments.index')
+            ->with('status', 'This payment session is no longer active. Please book a new appointment slot.');
+    }
+
+    return redirect()->route('patient.payment.checkout', $appointment->payment);
+}
+
+    public function receipt(Payment $payment)
+    {
+        // Receipt function: prints official receipt after payment is paid.
+        $payment->load(['appointment.patient', 'appointment.doctor', 'appointment.queue']);
+        abort_if($payment->appointment->patient_id !== $this->patient()->id, 403);
+
+        if ($payment->payment_status !== 'paid') {
+            return redirect()->route('patient.payments.index')
+                ->with('status', 'Receipt is available only after payment is completed.');
+        }
+
+        return view('patient.payments.receipt', [
+            'patient' => $this->patient(),
+            'payment' => $payment,
+            'appointment' => $payment->appointment,
         ]);
-
-        if ($appointment->payment?->payment_status !== 'pending') {
-            return redirect()->route('patient.appointments.index')->with('status', 'This payment session is no longer active. Please book a new appointment slot.');
-        }
-
-        try {
-            $payment = $gateway->createCheckout($appointment->payment);
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            return back()->withErrors(['payment_method' => 'Unable to open the FPX payment gateway. Please try again in a moment.']);
-        }
-
-        return redirect($payment->checkout_url);
     }
 
     public function queueActivation(Appointment $appointment)
     {
+        // Queue activation redirect: QR scan was removed, queue starts after payment.
         $this->authorizePatientAppointment($appointment);
 
         return redirect()->route('patient.queue.index')
-            ->with('status', 'QR scanning has been removed. Your queue number is assigned automatically after successful payment.');
+            ->with('status', 'Your queue number is assigned automatically after successful payment.');
     }
 
     public function scanQr(Appointment $appointment)
     {
+        // Old QR scan route: keeps compatibility and redirects to queue page.
         $this->authorizePatientAppointment($appointment);
 
         if ($appointment->payment?->payment_status !== 'paid') {
@@ -226,21 +242,27 @@ class PatientController extends Controller
 
     public function queueStatus(Appointment $appointment)
     {
+        // Queue status page: shows patient queue number and patients ahead.
         $this->authorizePatientAppointment($appointment);
+        $appointment->load(['doctor', 'payment', 'queue']);
+        $queueCheckInTime = $appointment->queue?->check_in_time;
 
         return view('patient.queue.status', [
             'patient' => $this->patient(),
-            'appointment' => $appointment->load(['doctor', 'payment', 'queue']),
-            'patientsAhead' => ClinicQueue::where('queue_status', 'waiting')
-                ->whereNotNull('check_in_time')
-                ->where('check_in_time', '<', $appointment->queue?->check_in_time)
-                ->count(),
+            'appointment' => $appointment,
+            'patientsAhead' => $queueCheckInTime
+                ? ClinicQueue::where('queue_status', 'waiting')
+                    ->whereNotNull('check_in_time')
+                    ->where('check_in_time', '<', $queueCheckInTime)
+                    ->count()
+                : 0,
             'nowServing' => $this->nowServingQueueNumber(),
         ]);
     }
 
     public function queue(Request $request)
     {
+        // My queue page: shows live queue progress for the patient.
         $patient = $this->patient();
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue']);
@@ -269,6 +291,7 @@ class PatientController extends Controller
 
     public function history()
     {
+        // Patient history page: shows past booking, payment, queue, and report status.
         return view('patient.history', [
             'patient' => $this->patient(),
             'appointments' => $this->patient()->appointments()
@@ -281,6 +304,7 @@ class PatientController extends Controller
 
     public function report(?MedicalRecord $medicalRecord = null)
     {
+        // Patient report page: shows latest or selected medical report.
         $patient = $this->patient();
         $record = $medicalRecord?->exists
             ? $medicalRecord
@@ -296,6 +320,7 @@ class PatientController extends Controller
 
     public function records(Request $request)
     {
+        // Consultation records page: searchable patient medical records.
         $patient = $this->patient();
         $search = $request->query('search');
 
@@ -324,6 +349,7 @@ class PatientController extends Controller
 
     public function menu(Request $request)
     {
+        // Clinic menu page: shows clinic services, map, contact, and announcements.
         $search = $request->query('search');
         $doctors = Doctor::when($search, fn ($query) => $query
                 ->where('doctor_name', 'like', "%{$search}%")
@@ -360,6 +386,7 @@ class PatientController extends Controller
 
     public function profile()
     {
+        // Patient profile page: shows personal details and profile photo form.
         return view('patient.profile', [
             'patient' => $this->patient(),
         ]);
@@ -367,6 +394,7 @@ class PatientController extends Controller
 
     public function updateProfile(Request $request)
     {
+        // Patient profile update: saves personal details, password, and avatar.
         $patient = $this->patient();
         $validated = $request->validate([
             'patient_name' => ['required', 'string', 'max:255'],
@@ -416,11 +444,13 @@ class PatientController extends Controller
 
     private function authorizePatientAppointment(Appointment $appointment): void
     {
+        // Security check: patient can only open their own appointment.
         abort_if($appointment->patient_id !== $this->patient()->id, 403);
     }
 
     private function applyAppointmentSearch($query, ?string $search): void
     {
+        // Appointment search: finds date, symptom, payment, queue, doctor, or status.
         if (! filled($search)) {
             return;
         }
@@ -455,6 +485,7 @@ class PatientController extends Controller
 
     private function applyPaymentSearch($query, ?string $search): void
     {
+        // Payment search: finds method, amount, status, date, reference, or queue.
         if (! filled($search)) {
             return;
         }
@@ -481,11 +512,13 @@ class PatientController extends Controller
 
     private function todayTimeSlots(): array
     {
+        // Time slot setting: edit here to change same-day booking times.
         return ['09:00', '09:30', '10:00', '10:30', '11:30', '12:00', '12:30', '15:30', '20:30'];
     }
 
     private function nowServingQueueNumber(): string
     {
+        // Now serving helper: gets the latest called queue number for today.
         return ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
             ->whereDate('called_at', today())
             ->latest('called_at')
@@ -494,6 +527,7 @@ class PatientController extends Controller
 
     private function storeAvatar(Request $request, ?string $currentAvatar): string
     {
+        // Profile picture upload: saves patient avatar in public uploads folder.
         $directory = public_path('uploads/profiles');
         File::ensureDirectoryExists($directory);
 
@@ -510,6 +544,7 @@ class PatientController extends Controller
 
     private function clinicMapUrl(): string
     {
+        // Clinic map helper: uses Google Maps key if available, otherwise OpenStreetMap.
         $address = 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor';
 
         if (filled(config('services.maps.embed_key'))) {

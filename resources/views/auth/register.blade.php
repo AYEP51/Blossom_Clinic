@@ -3,6 +3,7 @@
 @section('title', 'Register - Blossom Clinic')
 
 @section('content')
+    {{-- Register page: patient creates account with valid Gmail and strong password. --}}
     <main class="auth-card compact">
         <div class="brand-lockup">
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">

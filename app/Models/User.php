@@ -12,6 +12,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    // User login table: stores email, password, and role for patient/doctor/admin.
     /**
      * The attributes that are mass assignable.
      *
@@ -47,16 +48,19 @@ class User extends Authenticatable
 
     public function patient()
     {
+        // Patient relationship: connects user login to patient information.
         return $this->hasOne(Patient::class);
     }
 
     public function doctor()
     {
+        // Doctor relationship: connects user login to doctor information.
         return $this->hasOne(Doctor::class);
     }
 
     public function adminProfile()
     {
+        // Admin relationship: connects user login to admin profile information.
         return $this->hasOne(AdminProfile::class);
     }
 }

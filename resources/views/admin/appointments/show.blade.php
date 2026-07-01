@@ -15,7 +15,7 @@
         </div>
         <div class="detail-grid">
             <div class="detail-item"><span>Patient</span><strong>{{ $appointment->patient->patient_name }}</strong></div>
-            <div class="detail-item"><span>Doctor</span><strong>{{ $appointment->doctor->doctor_name }}</strong></div>
+            <div class="detail-item"><span>Doctor</span><strong>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong></div>
             <div class="detail-item"><span>Date</span><strong>{{ $appointment->appointment_date->format('M d, Y') }}</strong></div>
             <div class="detail-item"><span>Time</span><strong>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</strong></div>
             <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }}</strong></div>

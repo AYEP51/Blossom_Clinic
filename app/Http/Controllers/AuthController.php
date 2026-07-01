@@ -10,16 +10,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
     public function showLogin()
     {
+        // Login page: shows the email and password form.
         return view('auth.login');
     }
 
     public function login(Request $request)
     {
+        // Login function: validates Gmail format and checks user password.
         $credentials = $request->validate([
             'email' => ['required', 'string', 'max:255', $this->emailFormatRule()],
             'password' => ['required'],
@@ -38,42 +41,49 @@ class AuthController extends Controller
 
     public function showRegister()
     {
+        // Register page: shows the patient registration form.
         return view('auth.register');
     }
 
     public function showForgotPassword()
     {
+        // Forgot password page: asks user email before sending verification code.
         return view('auth.forgot-password');
     }
 
     public function sendResetLink(Request $request)
-    {
-        $validated = $request->validate([
-            'email' => ['required', 'string', $this->emailFormatRule(), 'exists:users,email'],
-        ], $this->validationMessages());
+{
+    // Forgot password code: creates a 6-digit reset code for the registered email.
+    $validated = $request->validate([
+        'email' => ['required', 'string', $this->emailFormatRule(), 'exists:users,email'],
+    ], $this->validationMessages());
 
-        $code = (string) random_int(100000, 999999);
+    $code = (string) random_int(100000, 999999);
 
-        DB::table('password_reset_tokens')->updateOrInsert(
-            ['email' => $validated['email']],
-            [
-                'token' => Hash::make($code),
-                'created_at' => now(),
-            ]
-        );
+    DB::table('password_reset_tokens')->updateOrInsert(
+        ['email' => $validated['email']],
+        [
+            'token' => Hash::make($code),
+            'created_at' => now(),
+        ]
+    );
 
-        // Local project reset flow: code is stored hashed in SQL and displayed only for this browser session.
-        $request->session()->put('password_reset_email', $validated['email']);
-        $request->session()->put('local_verification_code', $code);
-        $request->session()->forget('password_reset_verified');
+    Mail::raw("Your Blossom Clinic password reset code is: {$code}", function ($message) use ($validated) {
+        $message->to($validated['email'])
+            ->subject('Blossom Clinic Password Reset Code');
+    });
 
-        return redirect()->route('password.verify')->with([
-            'status' => 'Local verification code generated. Enter the 6-digit code to continue.',
-        ]);
-    }
+    $request->session()->put('password_reset_email', $validated['email']);
+    $request->session()->forget('password_reset_verified');
+
+    return redirect()->route('password.verify')->with([
+        'status' => 'Verification code has been sent to your email.',
+    ]);
+}
 
     public function showPasswordVerification(Request $request)
     {
+        // Reset verification page: user enters the 6-digit code here.
         if (! $request->session()->has('password_reset_email')) {
             return redirect()->route('password.request');
         }
@@ -86,6 +96,7 @@ class AuthController extends Controller
 
     public function verifyPasswordCode(Request $request)
     {
+        // Reset verification function: checks code validity before new password page.
         $email = $request->session()->get('password_reset_email');
 
         if (! $email) {
@@ -109,6 +120,7 @@ class AuthController extends Controller
 
     public function showNewPassword(Request $request)
     {
+        // New password page: only opens after successful code verification.
         if (! $request->session()->get('password_reset_verified')) {
             return redirect()->route('password.request');
         }
@@ -125,6 +137,7 @@ class AuthController extends Controller
 
     public function resetPassword(Request $request)
     {
+        // Reset password function: saves the new password for the verified email.
         if (! $request->session()->get('password_reset_verified')) {
             return redirect()->route('password.request');
         }
@@ -147,6 +160,7 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        // Patient registration function: creates user login and patient profile records.
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
             'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
@@ -183,6 +197,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        // Logout function: removes current session and returns user to login page.
         Auth::logout();
 
         $request->session()->invalidate();
@@ -193,6 +208,7 @@ class AuthController extends Controller
 
     private function homeRouteFor(User $user): string
     {
+        // Role redirect: sends patient, doctor, or admin to their own dashboard.
         return match ($user->role) {
             'doctor' => route('doctor.dashboard'),
             'admin' => route('admin.dashboard'),
@@ -202,11 +218,13 @@ class AuthController extends Controller
 
     private function emailFormatRule(): string
     {
+        // Email rule: this system only accepts Gmail addresses.
         return 'regex:/^[A-Za-z0-9._%+\-]+@gmail\.com$/i';
     }
 
     private function strongPasswordRule(): Password
     {
+        // Password rule: at least 8 characters with letters, numbers, and symbols.
         return Password::min(8)->letters()->numbers()->symbols();
     }
 

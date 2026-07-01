@@ -5,6 +5,7 @@
 @section('page_title', 'Patient Queue Detail')
 
 @section('content')
+    {{-- Doctor consultation form: records diagnosis, treatment, medicine, and notes. --}}
     <div class="grid">
         <section class="panel">
             <div class="panel-title">

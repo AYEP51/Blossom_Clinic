@@ -27,7 +27,7 @@
                     @forelse ($appointments as $appointment)
                         <tr>
                             <td>{{ $appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</td>
-                            <td>{{ $appointment->doctor->doctor_name }}<br><span class="muted">{{ $appointment->doctor->specialization }}</span></td>
+                            <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->specialization ?? 'Assigned by queue' }}</span></td>
                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                             <td>RM {{ number_format($appointment->payment?->payment_amount ?? 0, 2) }}<br><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>

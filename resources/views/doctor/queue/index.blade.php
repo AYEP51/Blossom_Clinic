@@ -5,6 +5,7 @@
 @section('page_title', 'Patient Queue')
 
 @section('content')
+    {{-- Doctor queue page: doctor calls next patient and opens consultation form. --}}
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card"><span class="metric-icon"><i data-lucide="hourglass"></i></span><div><div class="metric-value">{{ $waitingQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting</span></div></div>

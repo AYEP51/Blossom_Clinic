@@ -3,6 +3,7 @@
 @section('title', 'Verify Password Code - Blossom Clinic')
 
 @section('content')
+    {{-- Password verification page: user enters 6-digit code before new password. --}}
     <main class="auth-card">
         <div class="brand-lockup">
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">

@@ -5,6 +5,7 @@
 @section('page_title', 'Payments')
 
 @section('content')
+    {{-- Payment record page: patient can search payments and print paid receipts. --}}
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">
@@ -65,16 +66,18 @@
                         @forelse ($payments as $payment)
                             <tr>
                                 <td>{{ $payment->appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($payment->appointment->appointment_time)->format('h:i A') }}</td>
-                                <td>{{ $payment->appointment->doctor->doctor_name }}</td>
+                                <td>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $payment->payment_method }}</td>
                                 <td>RM {{ number_format($payment->payment_amount, 2) }}</td>
                                 <td><span class="status-pill {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $payment->payment_status }}</span></td>
                                 <td>{{ $payment->payment_date?->format('M d, Y h:i A') ?? '-' }}</td>
                                 <td>
-                                    @if ($payment->payment_status !== 'paid')
+                                    @if ($payment->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $payment->appointment) }}"><i data-lucide="external-link"></i> Pay Now</a>
+                                    @elseif ($payment->payment_status === 'paid')
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.payments.receipt', $payment) }}"><i data-lucide="printer"></i> Print Receipt</a>
                                     @else
-                                        <span class="muted">Receipt ready</span>
+                                        <span class="status-pill warning">{{ $payment->payment_status }}</span>
                                     @endif
                                 </td>
                             </tr>

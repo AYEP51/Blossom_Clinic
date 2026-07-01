@@ -9,6 +9,7 @@ class AppointmentPaymentService
 {
     public function markPaid(Payment $payment, string $method = 'FPX Online Banking'): void
     {
+        // Mark paid function: confirms payment and activates appointment queue.
         $payment->loadMissing('appointment.queue');
 
         $payment->update([
@@ -30,12 +31,13 @@ class AppointmentPaymentService
             'queue_number' => $payment->appointment->queue->queue_number ?? ClinicCodes::nextQueueNumber(),
             'queue_status' => 'waiting',
             'check_in_time' => now(),
-            'room' => $payment->appointment->doctor_id ? $payment->appointment->doctor->room : 'Pending doctor',
+            'room' => $payment->appointment->doctor?->room ?? 'Pending doctor',
         ]);
     }
 
     public function cancel(Payment $payment, string $status = 'cancelled'): void
     {
+        // Cancel payment function: releases slot and resets queue when payment fails/cancels.
         $payment->loadMissing('appointment.queue');
 
         $payment->update([
@@ -60,6 +62,7 @@ class AppointmentPaymentService
 
     public function cancelExpiredPendingPayments(): void
     {
+        // Expired payment cleanup: cancels unpaid appointments after payment time limit.
         Payment::where('payment_status', 'pending')
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', now())

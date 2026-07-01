@@ -3,6 +3,7 @@
 @section('title', 'Reset Password - Blossom Clinic')
 
 @section('content')
+    {{-- New password page: user saves a new strong password after verification. --}}
     <main class="auth-card">
         <div class="brand-lockup">
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">

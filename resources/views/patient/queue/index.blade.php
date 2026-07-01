@@ -5,6 +5,7 @@
 @section('page_title', 'My Queue')
 
 @section('content')
+    {{-- My queue page: patient tracks current serving number and their own queue status. --}}
     <div class="grid">
         <section class="dashboard-grid">
             <div class="panel">
@@ -51,8 +52,8 @@
                     <div class="timeline-item">
                         <span class="timeline-dot">{{ $appointment->queue?->queue_number ? substr($appointment->queue->queue_number, -3) : '-' }}</span>
                         <div>
-                            <strong>{{ $appointment->doctor->doctor_name }}</strong>
-                            <p class="muted">{{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</p>
+                            <strong>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong>
+                            <p class="muted">{{ $appointment->appointment_date->format('M d, Y') }} &middot; {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</p>
                         </div>
                         <span class="status-pill">{{ $appointment->queue?->queue_status ? str_replace('_', ' ', $appointment->queue->queue_status) : 'not assigned' }}</span>
                     </div>

@@ -5,6 +5,7 @@
 @section('page_title', 'Book Appointment')
 
 @section('content')
+    {{-- Booking page: patient chooses today's time slot and selects symptoms. --}}
     <form class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 

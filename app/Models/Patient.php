@@ -9,6 +9,7 @@ class Patient extends Model
 {
     use HasFactory;
 
+    // Patient information table: stores personal details used for booking and reports.
     protected $fillable = [
         'user_id',
         'patient_name',
@@ -32,11 +33,13 @@ class Patient extends Model
 
     public function appointments()
     {
+        // Patient appointments: one patient can have many booking records.
         return $this->hasMany(Appointment::class);
     }
 
     public function medicalRecords()
     {
+        // Patient medical records: one patient can have many consultation reports.
         return $this->hasMany(MedicalRecord::class);
     }
 }

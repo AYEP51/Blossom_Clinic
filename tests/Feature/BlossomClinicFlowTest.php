@@ -30,26 +30,32 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.menu'))->assertOk()->assertSee('Clinic Services');
         $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertRedirect(route('patient.queue.index'));
         $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully');
+        $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Official Payment Receipt');
     }
 
     public function test_doctor_pages_render_as_separate_interfaces(): void
     {
         $user = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
+        $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
 
         $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Doctor Workspace');
         $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Patient Pre-Check Appointments');
+        $this->actingAs($user)->get(route('doctor.appointments.index', ['search' => '#' . $patient->id]))->assertOk()->assertSee('Patient Pre-Check Appointments');
         $this->actingAs($user)->get(route('doctor.queue.index'))->assertOk()->assertSeeText('Called & Waiting Patients', false);
         $this->actingAs($user)->get(route('doctor.records.index'))->assertOk()->assertSee('Consultation History');
+        $this->actingAs($user)->get(route('doctor.records.index', ['search' => '#' . $patient->id]))->assertOk()->assertSee('Consultation History');
     }
 
     public function test_admin_pages_render_as_separate_interfaces(): void
     {
         $user = User::where('email', 'admin.blossom@gmail.com')->firstOrFail();
+        $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()->assertSee('Operations Dashboard');
         $this->actingAs($user)->get(route('admin.patients.index'))->assertOk()->assertSee('Manage Patient Account');
         $this->actingAs($user)->get(route('admin.doctors.index'))->assertOk()->assertSee('Manage Doctor Account');
         $this->actingAs($user)->get(route('admin.appointments.index'))->assertOk()->assertSee('Manage Appointment Details');
+        $this->actingAs($user)->get(route('admin.appointments.index', ['search' => '#' . $patient->id]))->assertOk()->assertSee('Manage Appointment Details');
         $this->actingAs($user)->get(route('admin.queue.index'))->assertOk()->assertSee('Manage Patient Queue');
         $this->actingAs($user)->get(route('admin.payments.index'))->assertOk()->assertSee('Manage Payment Record');
         $this->actingAs($user)->get(route('admin.reports.index'))->assertOk()->assertSee('Payment For Each Doctor');

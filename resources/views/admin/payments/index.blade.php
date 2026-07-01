@@ -5,6 +5,7 @@
 @section('page_title', 'Payment Record')
 
 @section('content')
+    {{-- Admin payment page: tracks profit totals and manages payment status. --}}
     <div class="grid">
         <section class="admin-grid">
             <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Profit Today</span></div></div>
@@ -51,7 +52,7 @@
                                 <td><strong>#{{ $payment->id }}</strong></td>
                                 <td><strong>#{{ $payment->appointment->patient->id }}</strong></td>
                                 <td>{{ $payment->appointment->patient->patient_name }}<br><span class="muted">{{ $payment->appointment->patient->ic_number }}</span></td>
-                                <td>{{ $payment->appointment->doctor->doctor_name }}</td>
+                                <td>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $payment->payment_method }}</td>
                                 <td>RM {{ number_format($payment->payment_amount, 2) }}</td>
                                 <td><span class="status-pill {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $payment->payment_status }}</span></td>

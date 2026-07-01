@@ -9,6 +9,7 @@ class Doctor extends Model
 {
     use HasFactory;
 
+    // Doctor information table: stores doctor profile, specialization, and room.
     protected $fillable = [
         'user_id',
         'doctor_name',
@@ -26,11 +27,13 @@ class Doctor extends Model
 
     public function appointments()
     {
+        // Doctor appointments: shows patients assigned to this doctor.
         return $this->hasMany(Appointment::class);
     }
 
     public function medicalRecords()
     {
+        // Doctor medical records: reports completed by this doctor.
         return $this->hasMany(MedicalRecord::class);
     }
 }

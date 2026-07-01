@@ -5,6 +5,7 @@
 @section('page_title', 'My Appointments')
 
 @section('content')
+    {{-- My appointments page: patient can pay pending booking or open queue after payment. --}}
     <div class="grid">
         <section class="metric-grid">
             <div class="metric-card">
@@ -66,19 +67,18 @@
                         @forelse ($appointments as $appointment)
                             <tr>
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</td>
-                                <td>{{ $appointment->doctor->doctor_name }}<br><span class="muted">{{ $appointment->doctor->room }}</span></td>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
                                 <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                 <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
                                 <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
                                 <td class="action-bar">
-                                    @if ($appointment->payment?->payment_status !== 'paid')
+                                    @if ($appointment->payment?->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
-                                    @elseif ($appointment->queue)
+                                    @elseif ($appointment->payment?->payment_status === 'paid' && $appointment->queue)
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.index') }}">Queue</a>
-                                    @endif
-                                    @if ($appointment->medicalRecord)
-                                        <a class="text-link" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">Report</a>
+                                    @else
+                                        <span class="status-pill warning">{{ $appointment->payment?->payment_status ?? 'cancelled' }}</span>
                                     @endif
                                 </td>
                             </tr>

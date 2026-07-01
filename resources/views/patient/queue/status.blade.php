@@ -20,16 +20,16 @@
                     <div class="scanner-frame">
                         <h2>Queue Active</h2>
                         <p>Queue number activated successfully.</p>
-                        <span class="queue-number rose">{{ $appointment->queue->queue_number }}</span>
-                        <span class="status-pill success">{{ str_replace('_', ' ', $appointment->queue->queue_status) }}</span>
+                        <span class="queue-number rose">{{ $appointment->queue?->queue_number ?? 'Pending' }}</span>
+                        <span class="status-pill success">{{ $appointment->queue?->queue_status ? str_replace('_', ' ', $appointment->queue->queue_status) : 'pending' }}</span>
                     </div>
                 </div>
 
                 <aside class="grid">
                     <div class="panel">
                         <h3>Your Appointment Info</h3>
-                        <h2>{{ $appointment->doctor->doctor_name }}</h2>
-                        <p>{{ $appointment->doctor->room }}</p>
+                        <h2>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</h2>
+                        <p>{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</p>
                         <p class="muted">{{ $appointment->appointment_date->format('M d') }}, {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</p>
                     </div>
                     <div class="panel">

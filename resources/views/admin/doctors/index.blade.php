@@ -5,6 +5,7 @@
 @section('page_title', 'Doctor Account')
 
 @section('content')
+    {{-- Admin doctor page: search, view, update, delete, or create doctor records. --}}
     <section class="panel">
         <div class="panel-title">
             <h2>Manage Doctor Account</h2>

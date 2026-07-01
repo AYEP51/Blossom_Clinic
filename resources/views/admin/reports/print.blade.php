@@ -46,9 +46,9 @@
                     </div>
                     <div class="report-section">
                         <h3>Doctor</h3>
-                        <p><strong>Name:</strong> {{ $appointment->doctor->doctor_name }}</p>
-                        <p><strong>Specialization:</strong> {{ $appointment->doctor->specialization }}</p>
-                        <p><strong>Room:</strong> {{ $appointment->doctor->room }}</p>
+                        <p><strong>Name:</strong> {{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</p>
+                        <p><strong>Specialization:</strong> {{ $appointment->doctor?->specialization ?? 'Assigned by queue' }}</p>
+                        <p><strong>Room:</strong> {{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</p>
                     </div>
                     <div class="report-section">
                         <h3>Diagnosis</h3>

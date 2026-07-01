@@ -5,6 +5,7 @@
 @section('page_title', 'Patient Account')
 
 @section('content')
+    {{-- Admin patient page: search, view, update, delete, or create patient records. --}}
     <section class="panel">
         <div class="panel-title">
             <h2>Manage Patient Account</h2>

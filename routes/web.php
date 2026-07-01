@@ -7,6 +7,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Route;
 
+// Guest routes: login, register, and forgot password pages before user signs in.
 Route::middleware('guest')->group(function () {
     Route::get('/', [AuthController::class, 'showLogin'])->name('home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -22,8 +23,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->name('register.store');
 });
 
+// Logout route: clears the logged-in user session.
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+// Patient routes: appointment booking, payment, queue, records, clinic menu, and profile.
 Route::middleware('auth')->prefix('patient')->name('patient.')->group(function () {
     Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
     Route::get('/appointments', [PatientController::class, 'appointments'])->name('appointments.index');
@@ -33,9 +36,12 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/appointments/{appointment}/payment', [PatientController::class, 'payment'])->name('payment');
     Route::post('/appointments/{appointment}/payment', [PatientController::class, 'pay'])->name('payment.pay');
     Route::get('/payments/{payment}/checkout', [PaymentController::class, 'checkout'])->name('payment.checkout');
+    Route::match(['get', 'post'], '/payments/{payment}/checkout/confirm', [PaymentController::class, 'confirmLocalCheckout'])->name('payment.checkout.confirm');
+    Route::post('/payments/{payment}/checkout/send-otp', [PaymentController::class, 'sendPaymentOtp'])->name('payment.checkout.sendOtp');
     Route::post('/payments/{payment}/checkout/complete', [PaymentController::class, 'completeLocalCheckout'])->name('payment.checkout.complete');
     Route::post('/payments/{payment}/checkout/cancel', [PaymentController::class, 'cancelLocalCheckout'])->name('payment.checkout.cancel');
     Route::get('/payments/{payment}/return', [PaymentController::class, 'gatewayReturn'])->name('payment.return');
+    Route::get('/payments/{payment}/receipt', [PatientController::class, 'receipt'])->name('payments.receipt');
     Route::get('/queue', [PatientController::class, 'queue'])->name('queue.index');
     Route::get('/appointments/{appointment}/queue/activation', [PatientController::class, 'queueActivation'])->name('queue.activation');
     Route::post('/appointments/{appointment}/queue/scan', [PatientController::class, 'scanQr'])->name('queue.scan');
@@ -49,8 +55,10 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
 });
 
+// Payment gateway callback: receives FPX/Billplz payment status update.
 Route::post('/payment-gateway/billplz/callback', [PaymentController::class, 'billplzCallback'])->name('payment.billplz.callback');
 
+// Doctor routes: appointment list, queue calling, medicine form, records, and profile.
 Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () {
     Route::get('/dashboard', [DoctorController::class, 'dashboard'])->name('dashboard');
     Route::get('/appointments', [DoctorController::class, 'appointments'])->name('appointments.index');
@@ -65,6 +73,7 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::put('/profile', [DoctorController::class, 'updateProfile'])->name('profile.update');
 });
 
+// Admin routes: dashboard, account management, appointments, queue, payments, and reports.
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/patients', [AdminController::class, 'patients'])->name('patients.index');

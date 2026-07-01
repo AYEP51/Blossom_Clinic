@@ -1,6 +1,6 @@
 # Blossom Clinic
 
-Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, QR check-in, payment, and consultation record web application based on the ITT626 project proposal.
+Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, FPX-style payment, automatic queue activation, and consultation record web application based on the ITT626 project proposal.
 
 ## Main Flow
 
@@ -8,8 +8,8 @@ Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, 
 2. Patient views the clinic dashboard and books an appointment.
 3. Patient completes symptom pre-check and selects a doctor/date/time.
 4. Patient pays the consultation fee.
-5. Patient scans the physical clinic QR code at the counter.
-6. The system assigns a digital queue number.
+5. The system automatically assigns a digital queue number after successful payment.
+6. Patient monitors the live queue status.
 7. Doctor calls the next patient and updates the consultation record.
 8. Patient views booking history and detailed consultation report.
 9. Admin monitors accounts, appointments, queue, payments, and reports.

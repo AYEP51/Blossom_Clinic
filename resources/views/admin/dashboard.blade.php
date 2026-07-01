@@ -5,6 +5,7 @@
 @section('page_title', 'Operations Dashboard')
 
 @section('content')
+    {{-- Admin dashboard: income, graph analytics, queue, patient, and doctor summary. --}}
     <div class="grid">
         <section class="admin-grid">
             <div class="metric-card">
@@ -63,23 +64,43 @@
                 <div><span>Patients</span><strong>{{ $graphPatients }}</strong></div>
                 <div><span>Profit</span><strong>RM {{ number_format($graphProfit, 2) }}</strong></div>
             </div>
-            @php $maxIncome = max(1, $dailyGraph->max('profit')); @endphp
-            <!-- Admin dashboard graph: hover or touch a bar to view exact sales, patient, and profit details. -->
-            <div class="bar-chart analytics-chart" data-chart-tooltip>
+            @php
+                $chartWidth = 720;
+                $chartHeight = 220;
+                $padding = 28;
+                $maxIncome = max(1, $dailyGraph->max('profit'));
+                $graphItems = $dailyGraph->values();
+                $pointCount = max(1, $graphItems->count() - 1);
+                $points = $graphItems->map(function ($item, $index) use ($chartWidth, $chartHeight, $padding, $maxIncome, $pointCount) {
+                    $x = $padding + (($chartWidth - ($padding * 2)) * ($index / $pointCount));
+                    $y = ($chartHeight - $padding) - (($chartHeight - ($padding * 2)) * ($item['profit'] / $maxIncome));
+
+                    return ['x' => $x, 'y' => $y, 'item' => $item];
+                });
+                $linePoints = $points->map(fn ($point) => round($point['x'], 2) . ',' . round($point['y'], 2))->implode(' ');
+            @endphp
+            <!-- Admin dashboard line chart: hover or touch each point to view date, sales, patient, and profit details. -->
+            <div class="line-chart-card">
+                <svg class="line-chart" viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" role="img" aria-label="Profit analytics line chart">
+                    <line x1="{{ $padding }}" y1="{{ $chartHeight - $padding }}" x2="{{ $chartWidth - $padding }}" y2="{{ $chartHeight - $padding }}" />
+                    <line x1="{{ $padding }}" y1="{{ $padding }}" x2="{{ $padding }}" y2="{{ $chartHeight - $padding }}" />
+                    <polyline points="{{ $linePoints }}" />
+                    @foreach ($points as $point)
+                        <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="5">
+                            <title>{{ $point['item']['date'] }} | Sales: {{ $point['item']['sales'] }} | Patients: {{ $point['item']['patients'] }} | Profit: RM {{ number_format($point['item']['profit'], 2) }}</title>
+                        </circle>
+                    @endforeach
+                </svg>
+
+                @foreach ($points as $point)
+                    <button class="line-hotspot" type="button" style="left: {{ ($point['x'] / $chartWidth) * 100 }}%; top: {{ ($point['y'] / $chartHeight) * 100 }}%;">
+                        <span class="line-tooltip">{{ $point['item']['date'] }}<br>Sales: {{ $point['item']['sales'] }}<br>Patients: {{ $point['item']['patients'] }}<br>Profit: RM {{ number_format($point['item']['profit'], 2) }}</span>
+                    </button>
+                @endforeach
+            </div>
+            <div class="line-chart-labels">
                 @foreach ($dailyGraph as $item)
-                    <div class="bar-item"
-                        tabindex="0"
-                        data-date="{{ $item['date'] }}"
-                        data-sales="{{ $item['sales'] }}"
-                        data-patients="{{ $item['patients'] }}"
-                        data-profit="RM {{ number_format($item['profit'], 2) }}">
-                        <div class="bar-track">
-                            <span class="bar-fill" style="height: {{ max(8, ($item['profit'] / $maxIncome) * 100) }}%"></span>
-                        </div>
-                        <strong>RM {{ number_format($item['profit'], 0) }}</strong>
-                        <span class="muted">{{ $item['label'] }}</span>
-                        <span class="bar-tooltip">{{ $item['date'] }} | Sales: {{ $item['sales'] }} | Patients: {{ $item['patients'] }} | Profit: RM {{ number_format($item['profit'], 2) }}</span>
-                    </div>
+                    <span>{{ $item['label'] }}</span>
                 @endforeach
             </div>
         </section>
@@ -184,7 +205,7 @@
                         @foreach ($appointments as $appointment)
                             <tr>
                                 <td>{{ $appointment->patient->patient_name }}</td>
-                                <td>{{ $appointment->doctor->doctor_name }}</td>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}</td>
                                 <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>

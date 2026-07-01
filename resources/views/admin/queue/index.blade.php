@@ -50,7 +50,7 @@
                                 <td><strong>#{{ $patient->id }}</strong></td>
                                 <td>{{ $patient->patient_name }}<br><span class="muted">{{ $patient->ic_number }}</span></td>
                                 <td><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></td>
-                                <td>{{ $queue->appointment->doctor->doctor_name }}</td>
+                                <td>{{ $queue->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                                 <td>{{ $queue->room }}</td>
                                 <td>{{ $queue->check_in_time?->format('M d, h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>

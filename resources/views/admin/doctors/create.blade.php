@@ -5,6 +5,7 @@
 @section('page_title', 'Create Doctor')
 
 @section('content')
+    {{-- Create doctor page: admin registers a new doctor account into database. --}}
     <section class="panel">
         <div class="panel-title">
             <h2>New Doctor Account</h2>

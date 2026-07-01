@@ -5,6 +5,7 @@
 @section('page_title', $doctor->doctor_name)
 
 @section('content')
+    {{-- Doctor detail page: admin reviews selected doctor profile, workload, and income. --}}
     <div class="grid">
         <section class="panel">
             <div class="panel-title">

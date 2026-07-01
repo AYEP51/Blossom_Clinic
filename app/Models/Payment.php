@@ -9,6 +9,7 @@ class Payment extends Model
 {
     use HasFactory;
 
+    // Payment table: stores amount, method, gateway reference, and payment status.
     protected $fillable = [
         'appointment_id',
         'payment_amount',
@@ -31,6 +32,7 @@ class Payment extends Model
 
     public function appointment()
     {
+        // Payment appointment: each payment belongs to one appointment.
         return $this->belongsTo(Appointment::class);
     }
 }
