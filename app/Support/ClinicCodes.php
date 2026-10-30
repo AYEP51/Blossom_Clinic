@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ClinicQueue;
+use App\Models\PatientQrCode;
 use Illuminate\Support\Str;
 
 class ClinicCodes
@@ -16,7 +17,7 @@ class ClinicCodes
     {
         do {
             $code = $prefix . '-' . Str::upper(Str::random(10));
-        } while (ClinicQueue::where('qr_code', $code)->exists());
+        } while (PatientQrCode::where('qr_code', $code)->exists());
 
         return $code;
     }

@@ -55,6 +55,11 @@ class Appointment extends Model
         return $this->hasOne(ClinicQueue::class);
     }
 
+    public function qrCode()
+    {
+        return $this->hasOne(PatientQrCode::class);
+    }
+
     public function medicalRecord()
     {
         // Appointment report: completed appointment can have one medical report.

@@ -17,3 +17,4 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+/iot/platformio/clinic-station/include/secrets.h

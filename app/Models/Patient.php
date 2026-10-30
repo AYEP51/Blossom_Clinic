@@ -37,6 +37,11 @@ class Patient extends Model
         return $this->hasMany(Appointment::class);
     }
 
+    public function qrCodes()
+    {
+        return $this->hasMany(PatientQrCode::class);
+    }
+
     public function medicalRecords()
     {
         // Patient medical records: one patient can have many consultation reports.

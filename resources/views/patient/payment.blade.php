@@ -56,7 +56,7 @@
                         <p class="muted">This payment is complete. You can print the receipt or continue to your queue status.</p>
                         <div class="action-bar">
                             <a class="btn btn-secondary" href="{{ route('patient.payments.receipt', $appointment->payment) }}"><i data-lucide="printer"></i> Print Receipt</a>
-                            <a class="btn btn-primary" href="{{ route('patient.queue.index') }}"><i data-lucide="list-ordered"></i> View Queue</a>
+                            <a class="btn btn-primary" href="{{ route('patient.queue.status', $appointment) }}"><i data-lucide="qr-code"></i> View Booking QR</a>
                         </div>
                     @elseif ($appointment->payment->payment_status === 'cancelled')
                         <p class="muted">This payment was cancelled. The booking slot has been released and cannot be paid again.</p>
@@ -74,7 +74,7 @@
                 <div>
                     <span class="muted">Queue in progress</span>
                     <span class="queue-number rose">{{ $appointment->queue->queue_number ?? 'Pending' }}</span>
-                    <span class="muted">Your queue number is assigned automatically after successful payment.</span>
+                    <span class="muted">Your queue number is assigned when the clinic camera scans your QR.</span>
                 </div>
                 <span class="queue-divider"></span>
                 <div>
@@ -84,5 +84,6 @@
                 </div>
             </div>
         </section>
+        @include('patient.partials.booking-pass', ['appointment' => $appointment])
     </div>
 @endsection

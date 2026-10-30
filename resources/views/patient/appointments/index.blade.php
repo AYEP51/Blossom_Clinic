@@ -44,7 +44,7 @@
                 <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
             </div>
             <form class="search-form" method="GET" action="{{ route('patient.appointments.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, reason, date, payment, queue, amount, or room">
+                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, reason, date, payment, queue, QR, amount, or room">
                 <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
@@ -75,8 +75,10 @@
                                 <td class="action-bar">
                                     @if ($appointment->payment?->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
-                                    @elseif ($appointment->payment?->payment_status === 'paid' && $appointment->queue)
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.index') }}">Queue</a>
+                                    @elseif ($appointment->payment?->payment_status === 'paid' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Booking QR &amp; status</a>
+                                    @elseif ($appointment->qrCode?->status === 'revoked')
+                                        <span class="status-pill warning">QR revoked</span>
                                     @else
                                         <span class="status-pill warning">{{ $appointment->payment?->payment_status ?? 'cancelled' }}</span>
                                     @endif

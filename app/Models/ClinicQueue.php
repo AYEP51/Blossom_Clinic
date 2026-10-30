@@ -14,7 +14,6 @@ class ClinicQueue extends Model
         'appointment_id',
         'queue_number',
         'queue_status',
-        'qr_code',
         'check_in_time',
         'called_at',
         'completed_at',

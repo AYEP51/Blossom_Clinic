@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
+use App\Models\Doctor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -15,29 +17,46 @@ class DoctorController extends Controller
 {
     public function dashboard()
     {
-        // Doctor dashboard: shows appointments, active queue, and today's workload.
+        // Doctor dashboard: focuses the doctor's active consultation and next checked-in patient.
         $doctor = $this->doctor();
         $appointments = $doctor->appointments()
             ->with(['patient', 'payment', 'queue', 'medicalRecord'])
             ->orderBy('appointment_date')
             ->orderBy('appointment_time')
             ->get();
+        $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status !== 'cancelled');
+        $waitingQueues = ClinicQueue::whereHas('appointment', fn ($query) => $query
+                ->whereDate('appointment_date', today())
+                ->where(function ($query) use ($doctor) {
+                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                }))
+            ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+            ->with('appointment.patient', 'appointment.payment')
+            ->orderBy('check_in_time')
+            ->orderBy('id')
+            ->get();
+        $activeConsultation = $waitingQueues->first(fn ($queue) => $queue->queue_status === 'in_consultation')
+            ?? $waitingQueues->first(fn ($queue) => $queue->queue_status === 'called');
+        $nextPatient = $waitingQueues->first(fn ($queue) => $queue->queue_status === 'waiting');
+        $completedToday = $todayAppointments->filter(fn ($appointment) => $appointment->appointment_status === 'completed');
+        $consultationDurations = $completedToday
+            ->map(fn ($appointment) => $appointment->queue?->called_at && $appointment->queue?->completed_at
+                ? $appointment->queue->called_at->diffInMinutes($appointment->queue->completed_at)
+                : null)
+            ->filter(fn ($minutes) => $minutes !== null && $minutes >= 0);
 
         return view('doctor.dashboard', [
             'doctor' => $doctor,
             'appointments' => $appointments,
-            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
-                    ->where(function ($query) use ($doctor) {
-                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                    }))
-                ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
-                ->with('appointment.patient')
-                ->orderBy('check_in_time')
-                ->get(),
-            'todayCompleted' => $appointments->where('appointment_status', 'completed')->count(),
-            'todayAppointments' => $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday())->count(),
-            'pendingRecords' => $appointments->filter(fn ($appointment) => in_array($appointment->appointment_status, ['called', 'in_consultation']) || $appointment->queue?->queue_status === 'called')->count(),
+            'waitingQueues' => $waitingQueues,
+            'activeConsultation' => $activeConsultation,
+            'nextPatient' => $nextPatient,
+            'todayCompleted' => $completedToday->count(),
+            'todayAppointments' => $todayAppointments->count(),
+            'activeConsultationCount' => $waitingQueues->whereIn('queue_status', ['called', 'in_consultation'])->count(),
+            'averageConsultationMinutes' => $consultationDurations->isEmpty() ? null : round($consultationDurations->avg(), 1),
+            'pendingRecords' => $todayAppointments->filter(fn ($appointment) => in_array($appointment->appointment_status, ['called', 'in_consultation']) || $appointment->queue?->queue_status === 'called')->count(),
         ]);
     }
 
@@ -181,21 +200,42 @@ class DoctorController extends Controller
     {
         // Call next patient: assigns the next waiting queue to this doctor and room.
         $doctor = $this->doctor();
+        $outcome = DB::transaction(function () use ($doctor) {
+            // Serialize this doctor's Next action so two clicks cannot open two consultations.
+            Doctor::whereKey($doctor->id)->lockForUpdate()->first();
 
-        $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
-                ->whereDate('appointment_date', today())
-                ->where(function ($query) use ($doctor) {
-                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                }))
-            ->where('queue_status', 'waiting')
-            ->with('appointment')
-            ->orderBy('check_in_time')
-            ->first();
+            $hasActiveConsultation = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
+                ->whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where('doctor_id', $doctor->id))
+                ->exists();
 
-        if ($queue) {
+            if ($hasActiveConsultation) {
+                return 'active';
+            }
+
+            $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where('appointment_status', '!=', 'cancelled')
+                    ->whereHas('payment', fn ($payment) => $payment->where('payment_status', 'paid'))
+                    ->where(function ($query) use ($doctor) {
+                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                    }))
+                ->where('queue_status', 'waiting')
+                ->with('appointment')
+                ->orderBy('check_in_time')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $queue) {
+                return 'empty';
+            }
+
+            $calledAt = now();
             $queue->update([
                 'queue_status' => 'called',
-                'called_at' => now(),
+                'called_at' => $calledAt,
                 'room' => $doctor->room,
             ]);
 
@@ -203,9 +243,18 @@ class DoctorController extends Controller
                 'doctor_id' => $doctor->id,
                 'appointment_status' => 'in_consultation',
             ]);
+
+            return 'called';
+        });
+
+        $redirect = redirect()->route('doctor.queue.index');
+        if ($outcome === 'active') {
+            return $redirect->with('status', 'Complete your current consultation before calling the next patient.');
         }
 
-        return redirect()->route('doctor.queue.index');
+        return $outcome === 'empty'
+            ? $redirect->with('status', 'There are no checked-in patients waiting right now.')
+            : $redirect;
     }
 
     public function complete(Request $request, Appointment $appointment)
@@ -344,8 +393,8 @@ class DoctorController extends Controller
                 ->orWhereHas('queue', fn ($queue) => $queue
                     ->where('queue_number', 'like', $like)
                     ->orWhere('queue_status', 'like', $like)
-                    ->orWhere('room', 'like', $like)
-                    ->orWhere('qr_code', 'like', $like));
+                    ->orWhere('room', 'like', $like))
+                ->orWhereHas('qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
         });
     }
 
@@ -377,7 +426,8 @@ class DoctorController extends Controller
                 ->orWhereHas('appointment.payment', fn ($payment) => $payment
                     ->where('payment_method', 'like', $like)
                     ->orWhere('payment_status', 'like', $like)
-                    ->orWhere('payment_amount', 'like', $like));
+                    ->orWhere('payment_amount', 'like', $like))
+                ->orWhereHas('appointment.qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
         });
     }
 

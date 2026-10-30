@@ -89,7 +89,8 @@ session()->forget([
 
         $payments->markPaid($payment, 'FPX Online Banking');
 
-        return redirect()->route('patient.queue.index')->with('status', 'Payment successful. Your queue number is active.');
+        return redirect()->route('patient.queue.status', $payment->appointment)
+            ->with('status', 'Payment successful. Your booking QR code is ready to show at the clinic.');
     }
 
     public function cancelLocalCheckout(Payment $payment, AppointmentPaymentService $payments)
@@ -110,7 +111,8 @@ session()->forget([
         if ($paid || $payment->fresh()->payment_status === 'paid') {
             $payments->markPaid($payment, 'FPX Online Banking');
 
-            return redirect()->route('patient.queue.index')->with('status', 'Payment successful. Your queue number is active.');
+            return redirect()->route('patient.queue.status', $payment->appointment)
+                ->with('status', 'Payment successful. Your booking QR code is ready to show at the clinic.');
         }
 
         $payments->cancel($payment);

@@ -7,6 +7,22 @@
 @section('content')
     {{-- Patient dashboard: quick overview for appointment, payment, queue, and records. --}}
     <div class="grid">
+        <section class="patient-welcome">
+            <div class="welcome-icon"><i data-lucide="heart-pulse"></i></div>
+            <div class="welcome-copy">
+                <span class="eyebrow">Blossom Clinic · Patient portal</span>
+                <h2>Your care, clearly coordinated</h2>
+                <p>See each step of your visit, from symptom pre-check to consultation and medicine.</p>
+            </div>
+            <div class="welcome-action">
+                <span>Today's visit</span>
+                <strong>{{ $activeAppointment ? str_replace('_', ' ', $activeQueue?->queue_status ?? $activeAppointment->appointment_status) : ($journeyAppointment ? 'Visit complete' : 'No active appointment') }}</strong>
+                <a href="{{ $activeAppointment || $journeyAppointment ? route('patient.queue.index') : route('patient.appointments.create') }}">
+                    {{ $activeAppointment || $journeyAppointment ? 'Track my visit' : 'Book an appointment' }} <i data-lucide="arrow-up-right"></i>
+                </a>
+            </div>
+        </section>
+
         <section class="dashboard-grid">
             <div class="panel">
                 <div class="panel-title">
@@ -25,7 +41,11 @@
                             <h2>{{ $activeAppointment->doctor?->doctor_name ?? 'Next available doctor' }}</h2>
                             <p class="muted">{{ $activeAppointment->doctor?->specialization ?? 'Assigned by queue' }}</p>
                             <p>{{ \Carbon\Carbon::parse($activeAppointment->appointment_time)->format('h:i A') }} &middot; {{ $activeAppointment->doctor?->room ?? $activeQueue?->room ?? 'Pending doctor' }}</p>
-                            <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}"><i data-lucide="eye"></i> View Details</a>
+                            @if ($activeAppointment->payment?->payment_status === 'paid')
+                                <a class="btn btn-primary" href="{{ route('patient.queue.status', $activeAppointment) }}"><i data-lucide="qr-code"></i> Open Booking QR</a>
+                            @else
+                                <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}"><i data-lucide="eye"></i> View Details</a>
+                            @endif
                         </div>
                     </div>
                 @else
@@ -47,6 +67,10 @@
             </div>
         </section>
 
+        @if ($activeAppointment)
+            @include('patient.partials.booking-pass', ['appointment' => $activeAppointment])
+        @endif
+
         <section class="metric-grid">
             <div class="metric-card">
                 <span class="metric-icon"><i data-lucide="calendar-clock"></i></span>
@@ -58,7 +82,7 @@
             <div class="metric-card">
                 <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
                 <div>
-                    <div class="metric-value">{{ $activeQueue?->queue_number ?? '-' }}</div>
+                    <div class="metric-value">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : '-') }}</div>
                     <span class="muted">Queue Number</span>
                 </div>
             </div>
@@ -95,7 +119,7 @@
                     <span class="queue-divider"></span>
                     <div>
                         <span class="muted">Your Number</span>
-                        <span class="queue-number rose">{{ $activeQueue?->queue_number ?? 'Pending' }}</span>
+                        <span class="queue-number rose">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : 'Pending') }}</span>
                         <span class="status-pill">{{ $activeQueue?->queue_status ? str_replace('_', ' ', $activeQueue->queue_status) : 'Book first' }}</span>
                     </div>
                 </div>
@@ -106,8 +130,12 @@
                     <h2>Clinic Announcements</h2>
                 </div>
                 <strong>Reminder</strong>
-                <p>Please arrive before your selected time slot. Your queue number becomes active automatically after successful payment.</p>
+                <p>Please arrive before your selected time slot. After payment, show your saved QR code to the clinic camera to receive a queue number.</p>
             </div>
         </section>
+
+        @if ($journeyAppointment)
+            @include('patient.queue.tracker', ['appointment' => $journeyAppointment, 'progress' => $journeyProgress])
+        @endif
     </div>
 @endsection

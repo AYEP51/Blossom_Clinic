@@ -10,8 +10,11 @@
             <div>
                 <h1>Welcome Back</h1>
                 <p class="subtitle">Sign in to continue to Blossom Clinic</p>
+                <p class="auth-brand-tagline">Bloom with love, Heal with heart</p>
             </div>
         </div>
+
+        <a class="auth-home-link" href="{{ route('home') }}"><i data-lucide="arrow-left"></i> Back to Blossom Clinic</a>
 
         @if (session('status'))
             <div class="alert-toast success" style="margin-bottom:16px;">
@@ -20,7 +23,13 @@
             </div>
         @endif
 
-        <!-- Login form: Google login removed; users sign in with Gmail-format email and password. -->
+        @error('google')
+            <div class="alert-toast error" style="margin-bottom:16px;">
+                <i data-lucide="circle-alert"></i>
+                <strong>{{ $message }}</strong>
+            </div>
+        @enderror
+
         <form class="form-stack" method="POST" action="{{ route('login.store') }}">
             @csrf
 
@@ -48,5 +57,12 @@
 
             <p class="auth-switch">Don&apos;t have an account? <a href="{{ route('register') }}">Register</a></p>
         </form>
+
+        <div class="auth-divider"><span>or continue with</span></div>
+        <a class="google-signin-button" href="{{ route('auth.google.redirect') }}">
+            <span class="google-mark" aria-hidden="true">G</span>
+            <span>Continue with Google</span>
+            <i data-lucide="arrow-up-right"></i>
+        </a>
     </main>
 @endsection

@@ -10,8 +10,11 @@ use App\Models\Payment;
 use App\Services\AppointmentPaymentService;
 use App\Services\HostedPaymentGateway;
 use App\Support\ClinicCodes;
+use App\Support\ClinicProfile;
+use App\Support\QueueProgress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -26,7 +29,7 @@ class PatientController extends Controller
 
         $patient = $this->patient();
         $appointments = $patient->appointments()
-            ->with(['doctor', 'payment', 'queue', 'medicalRecord'])
+            ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
             ->orderBy('appointment_date')
             ->orderBy('appointment_time')
             ->get();
@@ -34,12 +37,17 @@ class PatientController extends Controller
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
+        $journeyAppointment = $activeAppointment ?? $appointments->last(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status === 'completed');
+        $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
 
         return view('patient.dashboard', [
             'patient' => $patient,
             'appointments' => $appointments,
             'activeAppointment' => $activeAppointment,
             'activeQueue' => $activeQueue,
+            'journeyAppointment' => $journeyAppointment,
+            'journeyProgress' => $journeyProgress,
             'completedCount' => $appointments->where('appointment_status', 'completed')->count(),
             'upcomingCount' => $appointments->whereNotIn('appointment_status', ['completed', 'cancelled'])->count(),
             'outstandingPayment' => $appointments
@@ -77,7 +85,7 @@ class PatientController extends Controller
         // My appointment page: lists booking records with Pay or Queue action.
         $patient = $this->patient();
         $search = $request->query('search');
-        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'medicalRecord']);
+        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
         $this->applyAppointmentSearch($query, $search);
         $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
 
@@ -105,38 +113,49 @@ class PatientController extends Controller
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $activeSlotKey = ClinicCodes::activeSlotKey($today, $validated['appointment_time']);
-        $slotTaken = Appointment::where('active_slot_key', $activeSlotKey)
-            ->exists();
+        $patientId = $this->patient()->id;
+        $appointment = DB::transaction(function () use ($today, $validated, $activeSlotKey, $patientId) {
+            if (Appointment::where('active_slot_key', $activeSlotKey)->lockForUpdate()->exists()) {
+                return null;
+            }
 
-        if ($slotTaken) {
+            $appointment = Appointment::create([
+                'patient_id' => $patientId,
+                'doctor_id' => null,
+                'appointment_date' => $today,
+                'appointment_time' => $validated['appointment_time'],
+                'active_slot_key' => $activeSlotKey,
+                'symptom_details' => $validated['symptom_details'],
+                'reason' => $validated['reason'] ?? 'Consultation for selected symptoms',
+                'appointment_status' => 'payment_required',
+            ]);
+
+            $appointment->payment()->create([
+                'payment_amount' => 80.00,
+                'payment_method' => 'FPX Online Banking',
+                'payment_status' => 'pending',
+                'expires_at' => now()->addMinutes(15),
+            ]);
+
+            $appointment->queue()->create([
+                'queue_status' => 'pending_payment',
+                'room' => 'Pending doctor',
+            ]);
+
+            $appointment->qrCode()->create([
+                'patient_id' => $patientId,
+                'qr_code' => ClinicCodes::uniqueQrCode('BC'),
+                'status' => 'pending_payment',
+            ]);
+
+            return $appointment;
+        });
+
+        if (! $appointment) {
             return back()
                 ->withErrors(['appointment_time' => 'This appointment date and time is already booked. Please choose another slot.'])
                 ->withInput();
         }
-
-        $appointment = Appointment::create([
-            'patient_id' => $this->patient()->id,
-            'doctor_id' => null,
-            'appointment_date' => $today,
-            'appointment_time' => $validated['appointment_time'],
-            'active_slot_key' => $activeSlotKey,
-            'symptom_details' => $validated['symptom_details'],
-            'reason' => $validated['reason'] ?? 'Consultation for selected symptoms',
-            'appointment_status' => 'payment_required',
-        ]);
-
-        $appointment->payment()->create([
-            'payment_amount' => 80.00,
-            'payment_method' => 'FPX Online Banking',
-            'payment_status' => 'pending',
-            'expires_at' => now()->addMinutes(15),
-        ]);
-
-        $appointment->queue()->create([
-            'queue_status' => 'pending_payment',
-            'qr_code' => ClinicCodes::uniqueQrCode('BC-PENDING'),
-            'room' => 'Pending doctor',
-        ]);
 
         return redirect()->route('patient.payment', $appointment);
     }
@@ -150,7 +169,7 @@ class PatientController extends Controller
 
         return view('patient.payment', [
             'patient' => $this->patient(),
-            'appointment' => $appointment->load(['doctor', 'payment', 'queue']),
+            'appointment' => $appointment->load(['doctor', 'payment', 'queue', 'qrCode']),
             'nowServing' => $this->nowServingQueueNumber(),
         ]);
     }
@@ -220,16 +239,6 @@ class PatientController extends Controller
 
     public function queueActivation(Appointment $appointment)
     {
-        // Queue activation redirect: QR scan was removed, queue starts after payment.
-        $this->authorizePatientAppointment($appointment);
-
-        return redirect()->route('patient.queue.index')
-            ->with('status', 'Your queue number is assigned automatically after successful payment.');
-    }
-
-    public function scanQr(Appointment $appointment)
-    {
-        // Old QR scan route: keeps compatibility and redirects to queue page.
         $this->authorizePatientAppointment($appointment);
 
         if ($appointment->payment?->payment_status !== 'paid') {
@@ -237,26 +246,44 @@ class PatientController extends Controller
         }
 
         return redirect()->route('patient.queue.index')
-            ->with('status', 'Your queue number is already active after payment.');
+            ->with('status', 'Show your saved booking QR at the clinic camera to receive your queue number.');
+    }
+
+    public function scanQr(Appointment $appointment)
+    {
+        // Browser compatibility route. Clinic hardware checks patients in through
+        // the token-protected API after its camera decodes the QR code.
+        $this->authorizePatientAppointment($appointment);
+
+        if ($appointment->payment?->payment_status !== 'paid') {
+            return redirect()->route('patient.payment', $appointment);
+        }
+
+        return redirect()->route('patient.queue.status', $appointment)
+            ->with('status', 'Show your booking QR code to the clinic scanner to receive a queue number.');
     }
 
     public function queueStatus(Appointment $appointment)
     {
         // Queue status page: shows patient queue number and patients ahead.
         $this->authorizePatientAppointment($appointment);
-        $appointment->load(['doctor', 'payment', 'queue']);
-        $queueCheckInTime = $appointment->queue?->check_in_time;
-
+        $appointment->load(['doctor', 'payment', 'queue', 'qrCode']);
         return view('patient.queue.status', [
             'patient' => $this->patient(),
             'appointment' => $appointment,
-            'patientsAhead' => $queueCheckInTime
-                ? ClinicQueue::where('queue_status', 'waiting')
-                    ->whereNotNull('check_in_time')
-                    ->where('check_in_time', '<', $queueCheckInTime)
-                    ->count()
-                : 0,
+            'progress' => QueueProgress::build($appointment),
             'nowServing' => $this->nowServingQueueNumber(),
+        ]);
+    }
+
+    public function queueProgress(Appointment $appointment)
+    {
+        $this->authorizePatientAppointment($appointment);
+        $appointment->load(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
+
+        return view('patient.queue.tracker', [
+            'appointment' => $appointment,
+            'progress' => QueueProgress::build($appointment),
         ]);
     }
 
@@ -265,25 +292,23 @@ class PatientController extends Controller
         // My queue page: shows live queue progress for the patient.
         $patient = $this->patient();
         $search = $request->query('search');
-        $query = $patient->appointments()->with(['doctor', 'payment', 'queue']);
+        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
         $this->applyAppointmentSearch($query, $search);
         $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeAppointment ??= $appointments->last(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status === 'completed');
         $activeQueue = $activeAppointment?->queue;
+        $progress = $activeAppointment ? QueueProgress::build($activeAppointment) : null;
 
         return view('patient.queue.index', [
             'patient' => $patient,
             'appointments' => $appointments,
             'activeAppointment' => $activeAppointment,
             'activeQueue' => $activeQueue,
-            'patientsAhead' => $activeQueue?->check_in_time
-                ? ClinicQueue::where('queue_status', 'waiting')
-                    ->whereNotNull('check_in_time')
-                    ->whereDate('check_in_time', today())
-                    ->where('check_in_time', '<', $activeQueue->check_in_time)
-                    ->count()
-                : 0,
+            'patientsAhead' => $progress['patientsAhead'] ?? 0,
+            'progress' => $progress,
             'nowServing' => $this->nowServingQueueNumber(),
             'search' => $search,
         ]);
@@ -372,14 +397,8 @@ class PatientController extends Controller
                 'Please arrive before your selected same-day time slot.',
                 'Medication collection is handled at Room 12 after consultation.',
             ],
-            'clinicInfo' => [
-                'name' => 'Blossom Clinic',
-                'phone' => '03-7788 1200',
-                'email' => 'hello@blossomclinic.test',
-                'address' => 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor',
-                'hours' => 'Monday - Saturday, 9:00 AM - 9:00 PM',
-            ],
-            'mapEmbedUrl' => $this->clinicMapUrl(),
+            'clinicInfo' => ClinicProfile::details(),
+            'mapEmbedUrl' => ClinicProfile::mapEmbedUrl(),
             'search' => $search,
         ]);
     }
@@ -478,8 +497,8 @@ class PatientController extends Controller
                 ->orWhereHas('queue', fn ($queue) => $queue
                     ->where('queue_number', 'like', $like)
                     ->orWhere('queue_status', 'like', $like)
-                    ->orWhere('qr_code', 'like', $like)
-                    ->orWhere('room', 'like', $like));
+                    ->orWhere('room', 'like', $like))
+                ->orWhereHas('qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
         });
     }
 
@@ -542,18 +561,4 @@ class PatientController extends Controller
         return 'uploads/profiles/' . $filename;
     }
 
-    private function clinicMapUrl(): string
-    {
-        // Clinic map helper: uses Google Maps key if available, otherwise OpenStreetMap.
-        $address = 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor';
-
-        if (filled(config('services.maps.embed_key'))) {
-            return 'https://www.google.com/maps/embed/v1/place?' . http_build_query([
-                'key' => config('services.maps.embed_key'),
-                'q' => $address,
-            ]);
-        }
-
-        return 'https://www.openstreetmap.org/export/embed.html?bbox=101.5100%2C3.0350%2C101.5600%2C3.0950&layer=mapnik&marker=3.0650%2C101.5350';
-    }
 }

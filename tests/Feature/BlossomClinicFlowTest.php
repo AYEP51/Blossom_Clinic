@@ -4,8 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Appointment;
+use App\Models\ClinicQueue;
+use App\Models\PatientQrCode;
+use App\Models\Payment;
+use App\Support\ClinicCodes;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as GoogleUser;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BlossomClinicFlowTest extends TestCase
@@ -33,12 +41,144 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Official Payment Receipt');
     }
 
+    public function test_public_home_and_google_signup_save_a_verified_patient_account(): void
+    {
+        $this->get(route('home'))->assertOk()->assertSee('Thoughtful care')->assertSee('Find us');
+        $this->get(route('login'))->assertOk()->assertSee('Continue with Google');
+
+        $email = Str::lower(Str::random(10)) . '@gmail.com';
+        $googleUser = GoogleUser::fake([
+            'id' => 'google-' . Str::random(12),
+            'name' => 'Aisha Noor',
+            'email' => $email,
+            'email_verified' => true,
+        ]);
+        $provider = \Mockery::mock();
+        $provider->shouldReceive('user')->twice()->andReturn($googleUser);
+        Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($provider);
+
+        $this->get(route('auth.google.callback'))
+            ->assertRedirect(route('register'))
+            ->assertSessionHas('google_signup.email', $email);
+
+        $this->post(route('register.store'), [
+            'name' => 'Aisha Noor',
+            'ic_number' => 'BC-G-' . strtoupper(Str::random(10)),
+            'phone_number' => '0123456789',
+            'email' => $email,
+            'gender' => 'Female',
+        ])->assertRedirect(route('patient.dashboard'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => $email,
+            'google_id' => $googleUser->getId(),
+            'role' => 'patient',
+        ]);
+        $user = \App\Models\User::where('email', $email)->firstOrFail();
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertDatabaseHas('patients', ['user_id' => $user->id, 'email' => $email]);
+        $this->get(route('home'))->assertOk()->assertSee('My dashboard');
+
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->get(route('auth.google.callback'))->assertRedirect(route('patient.dashboard'));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_admin_can_record_an_expense_used_in_the_finance_dashboard(): void
+    {
+        $admin = User::where('email', 'admin.blossom@gmail.com')->firstOrFail();
+
+        $this->actingAs($admin)->get(route('admin.expenses.index'))->assertOk()->assertSee('Clinic Expense Ledger');
+        $this->actingAs($admin)->post(route('admin.expenses.store'), [
+            'title' => 'Test clinic supplies',
+            'category' => 'Medical supplies',
+            'amount' => '125.50',
+            'expense_date' => today()->toDateString(),
+            'notes' => 'Feature test entry',
+        ])->assertRedirect(route('admin.expenses.index'));
+
+        $this->assertDatabaseHas('clinic_expenses', [
+            'title' => 'Test clinic supplies',
+            'category' => 'Medical supplies',
+            'amount' => '125.50',
+            'recorded_by' => $admin->id,
+        ]);
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Financial performance')
+            ->assertSee('Daily · 30 days')
+            ->assertSee('Monthly · 12 months');
+    }
+
+    public function test_clinic_scanner_checks_in_a_unique_booking_qr_once(): void
+    {
+        $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
+        $doctor = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail()->doctor;
+        $date = today()->toDateString();
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => $date,
+            'appointment_time' => '18:30:00',
+            'active_slot_key' => ClinicCodes::activeSlotKey($date, '18:30:00'),
+            'symptom_details' => ['Fever'],
+            'reason' => 'Scanner check-in feature test',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        Payment::create([
+            'appointment_id' => $appointment->id,
+            'payment_amount' => 80,
+            'payment_method' => 'Cash',
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+        ClinicQueue::create([
+            'appointment_id' => $appointment->id,
+            'queue_number' => null,
+            'queue_status' => 'awaiting_scan',
+            'check_in_time' => null,
+            'room' => $doctor->room,
+        ]);
+        $qrCode = PatientQrCode::create([
+            'patient_id' => $patient->id,
+            'appointment_id' => $appointment->id,
+            'qr_code' => ClinicCodes::uniqueQrCode('BC'),
+            'status' => 'active',
+        ]);
+        Config::set('services.clinic_scanner.token', 'test-camera-secret');
+
+        $this->postJson(route('api.clinic.check-in'), ['qr_code' => $qrCode->qr_code], [
+            'X-Clinic-Scanner-Key' => 'wrong-camera-secret',
+        ])->assertUnauthorized();
+
+        $firstScan = $this->postJson(route('api.clinic.check-in'), ['qr_code' => $qrCode->qr_code], [
+            'X-Clinic-Scanner-Key' => 'test-camera-secret',
+        ])->assertOk()->assertJsonPath('already_checked_in', false)->assertJsonPath('queue_status', 'waiting');
+
+        $queueNumber = $firstScan->json('queue_number');
+        $this->assertNotEmpty($queueNumber);
+        $this->assertDatabaseHas('clinic_queues', [
+            'appointment_id' => $appointment->id,
+            'queue_number' => $queueNumber,
+            'queue_status' => 'waiting',
+        ]);
+        $this->assertDatabaseHas('patient_qr_codes', [
+            'id' => $qrCode->id,
+            'patient_id' => $patient->id,
+            'status' => 'checked_in',
+        ]);
+
+        $this->postJson(route('api.clinic.check-in'), ['qr_code' => $qrCode->qr_code], [
+            'X-Clinic-Scanner-Key' => 'test-camera-secret',
+        ])->assertOk()->assertJsonPath('already_checked_in', true)->assertJsonPath('queue_number', $queueNumber);
+    }
+
     public function test_doctor_pages_render_as_separate_interfaces(): void
     {
         $user = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
         $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
 
-        $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Doctor Workspace');
+        $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Your clinical workroom');
         $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Patient Pre-Check Appointments');
         $this->actingAs($user)->get(route('doctor.appointments.index', ['search' => '#' . $patient->id]))->assertOk()->assertSee('Patient Pre-Check Appointments');
         $this->actingAs($user)->get(route('doctor.queue.index'))->assertOk()->assertSeeText('Called & Waiting Patients', false);
@@ -51,7 +191,7 @@ class BlossomClinicFlowTest extends TestCase
         $user = User::where('email', 'admin.blossom@gmail.com')->firstOrFail();
         $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
 
-        $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()->assertSee('Operations Dashboard');
+        $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()->assertSee('Clinic Command Centre');
         $this->actingAs($user)->get(route('admin.patients.index'))->assertOk()->assertSee('Manage Patient Account');
         $this->actingAs($user)->get(route('admin.doctors.index'))->assertOk()->assertSee('Manage Doctor Account');
         $this->actingAs($user)->get(route('admin.appointments.index'))->assertOk()->assertSee('Manage Appointment Details');
@@ -67,10 +207,14 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->post(route('password.email'), ['email' => 'patient.blossom@gmail.com'])
             ->assertRedirect(route('password.verify'))
-            ->assertSessionHas('local_verification_code')
+            ->assertSessionHas('password_reset_email', 'patient.blossom@gmail.com')
             ->assertSessionHas('status');
 
-        $code = session('local_verification_code');
+        $transport = app('mail.manager')->mailer()->getSymfonyTransport();
+        $messageBody = $transport->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('/code is: (\d{6})/', $messageBody, $matches);
+        $this->assertArrayHasKey(1, $matches, 'The reset email should include a six-digit code.');
+        $code = $matches[1];
 
         $this->post(route('password.verify.store'), ['code' => $code])
             ->assertRedirect(route('password.new'));

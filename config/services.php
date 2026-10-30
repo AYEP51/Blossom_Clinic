@@ -41,4 +41,14 @@ return [
         'embed_key' => env('GOOGLE_MAPS_EMBED_KEY'),
     ],
 
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://localhost') . '/auth/google/callback'),
+    ],
+
+    'clinic_scanner' => [
+        'token' => env('CLINIC_SCANNER_TOKEN'),
+    ],
+
 ];

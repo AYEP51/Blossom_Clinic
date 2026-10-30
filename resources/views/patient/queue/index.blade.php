@@ -24,7 +24,7 @@
                     <span class="queue-divider"></span>
                     <div>
                         <span class="muted">Your Number</span>
-                        <span class="queue-number rose">{{ $activeQueue?->queue_number ?? 'Pending' }}</span>
+                        <span class="queue-number rose">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : 'Pending') }}</span>
                         <span class="status-pill {{ $activeQueue?->queue_status === 'waiting' ? 'success' : 'warning' }}">{{ $activeQueue?->queue_status ? str_replace('_', ' ', $activeQueue->queue_status) : 'No active queue' }}</span>
                     </div>
                 </div>
@@ -32,16 +32,21 @@
 
             <div class="panel announcement">
                 <h2>Queue Reminder</h2>
-                <p>{{ $patientsAhead }} patient{{ $patientsAhead === 1 ? '' : 's' }} ahead of you. Keep this page open after payment for your latest queue state.</p>
+                <p>{{ $patientsAhead }} patient{{ $patientsAhead === 1 ? '' : 's' }} ahead of you. The timeline refreshes every 15 seconds and estimates five minutes per consultation.</p>
             </div>
         </section>
+
+        @if ($activeAppointment)
+            @include('patient.queue.tracker', ['appointment' => $activeAppointment, 'progress' => $progress])
+            @include('patient.partials.booking-pass', ['appointment' => $activeAppointment])
+        @endif
 
         <section class="panel">
             <div class="panel-title">
                 <h2>Queue Timeline</h2>
             </div>
             <form class="search-form" method="GET" action="{{ route('patient.queue.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search queue number, status, patient, doctor, payment, date, room, or amount">
+                <input name="search" value="{{ $search }}" placeholder="Search queue number, status, patient, doctor, payment, date, room, QR, or amount">
                 <button class="btn btn-secondary" type="submit">Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>

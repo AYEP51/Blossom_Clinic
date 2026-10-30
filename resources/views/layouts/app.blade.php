@@ -25,7 +25,7 @@
             'Confirm before updating or deleting clinic records.',
         ],
         default => [
-            'Your queue activates automatically after successful payment.',
+            'Show your saved booking QR at the clinic camera to check in.',
             'Arrive 15 minutes before appointment time.',
         ],
     };
@@ -54,6 +54,7 @@
             ['label' => 'Appointment Details', 'route' => route('admin.appointments.index'), 'match' => 'admin.appointments.*', 'icon' => 'calendar-days'],
             ['label' => 'Patient Queue', 'route' => route('admin.queue.index'), 'match' => 'admin.queue.*', 'icon' => 'list-ordered'],
             ['label' => 'Payment Record', 'route' => route('admin.payments.index'), 'match' => 'admin.payments.*', 'icon' => 'wallet-cards'],
+            ['label' => 'Expense Ledger', 'route' => route('admin.expenses.index'), 'match' => 'admin.expenses.*', 'icon' => 'receipt-text'],
             ['label' => 'Report', 'route' => route('admin.reports.index'), 'match' => 'admin.reports.*', 'icon' => 'chart-no-axes-combined'],
         ],
     ];
@@ -65,28 +66,39 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Blossom Clinic')</title>
+    <script>try { if (localStorage.getItem('blossom-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (_) {}</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
+    @vite('resources/js/blossom-experience.js')
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
 </head>
 <body>
-    <div class="app-shell @if($isProfileRoute) settings-only @endif">
+    <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell>
         @unless ($isProfileRoute)
             <aside class="sidebar">
-                <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
-                    <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
-                </a>
+                <div class="sidebar-heading">
+                    <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
+                        <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+                        <span class="sidebar-tagline">Bloom with love,<br><strong>Heal with heart</strong></span>
+                    </a>
+                    <button class="utility-button sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><i data-lucide="panel-left-close"></i><span>Collapse</span></button>
+                </div>
 
                 <nav class="nav-list" aria-label="Primary">
                     @foreach ($navs[$user->role] as $item)
                         @php
                             $isActive = collect(explode('|', $item['match']))->contains(fn ($pattern) => request()->routeIs($pattern));
                         @endphp
-                        <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}">
+                        <a class="nav-link @if($isActive) active @endif" href="{{ $item['route'] }}" data-nav-label="{{ $item['label'] }}">
                             <span class="nav-icon"><i data-lucide="{{ $item['icon'] }}"></i></span>
                             <span>{{ $item['label'] }}</span>
                         </a>
                     @endforeach
                 </nav>
+                <div class="sidebar-blossom-motif" aria-hidden="true">
+                    <span class="motif-flower">✿</span><span class="motif-heart">♡</span><span class="motif-sparkle">✧</span>
+                </div>
             </aside>
         @endunless
 
@@ -97,6 +109,7 @@
                     <h1 class="page-title">@yield('page_title', $displayName)</h1>
                 </div>
                 <div class="topbar-actions">
+                    <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
                     <details class="notification-menu">
                         <summary>
                             <span class="status-pill"><i data-lucide="bell"></i> {{ count($notifications) }} alerts</span>
@@ -150,6 +163,7 @@
 
                 @yield('content')
             </main>
+            <footer class="app-brand-footer"><span>Bloom with love, Heal with heart</span><span aria-hidden="true">✿ <i>♡</i></span></footer>
         </div>
     </div>
     <script>

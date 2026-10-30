@@ -7,11 +7,15 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Route;
 
+// Public clinic home page. Signed-in users can also return here from any dashboard.
+Route::get('/', [AuthController::class, 'showHome'])->name('home');
+
 // Guest routes: login, register, and forgot password pages before user signs in.
 Route::middleware('guest')->group(function () {
-    Route::get('/', [AuthController::class, 'showLogin'])->name('home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+    Route::get('/auth/google/redirect', [AuthController::class, 'redirectToGoogle'])->middleware('throttle:10,1')->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:10,1')->name('auth.google.callback');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
     Route::get('/forgot-password/verify', [AuthController::class, 'showPasswordVerification'])->name('password.verify');
@@ -46,6 +50,7 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/appointments/{appointment}/queue/activation', [PatientController::class, 'queueActivation'])->name('queue.activation');
     Route::post('/appointments/{appointment}/queue/scan', [PatientController::class, 'scanQr'])->name('queue.scan');
     Route::get('/appointments/{appointment}/queue/status', [PatientController::class, 'queueStatus'])->name('queue.status');
+    Route::get('/appointments/{appointment}/queue/progress', [PatientController::class, 'queueProgress'])->name('queue.progress');
     Route::get('/history', [PatientController::class, 'history'])->name('history');
     Route::get('/records', [PatientController::class, 'records'])->name('records.index');
     Route::get('/records/report', [PatientController::class, 'report'])->name('records.latest');
@@ -104,6 +109,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/payments/{payment}/edit', [AdminController::class, 'editPayment'])->name('payments.edit');
     Route::put('/payments/{payment}', [AdminController::class, 'updatePayment'])->name('payments.update');
     Route::delete('/payments/{payment}', [AdminController::class, 'destroyPayment'])->name('payments.destroy');
+    Route::get('/expenses', [AdminController::class, 'expenses'])->name('expenses.index');
+    Route::post('/expenses', [AdminController::class, 'storeExpense'])->name('expenses.store');
+    Route::put('/expenses/{clinicExpense}', [AdminController::class, 'updateExpense'])->name('expenses.update');
+    Route::delete('/expenses/{clinicExpense}', [AdminController::class, 'destroyExpense'])->name('expenses.destroy');
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports.index');
     Route::get('/reports/print', [AdminController::class, 'printReports'])->name('reports.print');
     Route::get('/reports/{appointment}/print', [AdminController::class, 'printReport'])->name('reports.print-one');

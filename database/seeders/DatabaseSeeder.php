@@ -8,6 +8,7 @@ use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Models\MedicalRecord;
 use App\Models\Patient;
+use App\Models\PatientQrCode;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\ClinicCodes;
@@ -129,10 +130,19 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        ClinicQueue::updateOrCreate(
-            ['qr_code' => 'BC-DEMO-A005'],
+        PatientQrCode::updateOrCreate(
+            ['appointment_id' => $activeAppointment->id],
             [
-                'appointment_id' => $activeAppointment->id,
+                'patient_id' => $activeAppointment->patient_id,
+                'qr_code' => 'BC-DEMO-A005',
+                'status' => 'checked_in',
+                'scanned_at' => now()->subMinutes(12),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['appointment_id' => $activeAppointment->id],
+            [
                 'queue_number' => 'A 005',
                 'queue_status' => 'waiting',
                 'check_in_time' => now()->subMinutes(12),
@@ -167,10 +177,19 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        ClinicQueue::updateOrCreate(
-            ['qr_code' => 'BC-DEMO-A003'],
+        PatientQrCode::updateOrCreate(
+            ['appointment_id' => $servingAppointment->id],
             [
-                'appointment_id' => $servingAppointment->id,
+                'patient_id' => $servingAppointment->patient_id,
+                'qr_code' => 'BC-DEMO-A003',
+                'status' => 'checked_in',
+                'scanned_at' => now()->subMinutes(30),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['appointment_id' => $servingAppointment->id],
+            [
                 'queue_number' => 'A 003',
                 'queue_status' => 'called',
                 'check_in_time' => now()->subMinutes(30),
@@ -205,10 +224,19 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        ClinicQueue::updateOrCreate(
-            ['qr_code' => 'BC-DEMO-A002'],
+        PatientQrCode::updateOrCreate(
+            ['appointment_id' => $completedAppointment->id],
             [
-                'appointment_id' => $completedAppointment->id,
+                'patient_id' => $completedAppointment->patient_id,
+                'qr_code' => 'BC-DEMO-A002',
+                'status' => 'checked_in',
+                'scanned_at' => today()->subDays(7)->setTime(8, 50),
+            ]
+        );
+
+        ClinicQueue::updateOrCreate(
+            ['appointment_id' => $completedAppointment->id],
+            [
                 'queue_number' => 'A 002',
                 'queue_status' => 'completed',
                 'check_in_time' => today()->subDays(7)->setTime(8, 50),

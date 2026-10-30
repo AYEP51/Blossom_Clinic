@@ -4,20 +4,120 @@ namespace App\Http\Controllers;
 
 use App\Models\Patient;
 use App\Models\User;
+use App\Support\ClinicProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
+    public function showHome()
+    {
+        return view('welcome', [
+            'clinicInfo' => ClinicProfile::details(),
+            'services' => config('clinic.services'),
+            'mapEmbedUrl' => ClinicProfile::mapEmbedUrl(),
+            'directionsUrl' => ClinicProfile::directionsUrl(),
+        ]);
+    }
+
     public function showLogin()
     {
         // Login page: shows the email and password form.
         return view('auth.login');
+    }
+
+    public function redirectToGoogle(Request $request)
+    {
+        if (! filled(config('services.google.client_id'))
+            || ! filled(config('services.google.client_secret'))
+            || ! filled(config('services.google.redirect'))) {
+            return redirect()->route('login')->withErrors([
+                'google' => 'Google sign-in is not configured yet. Add the Google OAuth credentials to the .env file.',
+            ]);
+        }
+
+        $request->session()->forget('google_signup');
+
+        return Socialite::driver('google')
+            ->scopes(['openid', 'email', 'profile'])
+            ->with(['prompt' => 'select_account'])
+            ->redirect();
+    }
+
+    public function handleGoogleCallback(Request $request)
+    {
+        try {
+            $googleUser = Socialite::driver('google')->user();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('login')->withErrors([
+                'google' => 'Google sign-in could not be completed. Please try again or use your email and password.',
+            ]);
+        }
+
+        $googleProfile = $googleUser->getRaw();
+        $email = Str::lower(trim((string) $googleUser->getEmail()));
+        $googleId = trim((string) $googleUser->getId());
+        $emailVerified = filter_var(
+            $googleProfile['email_verified'] ?? $googleProfile['verified_email'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        if (! $emailVerified || ! preg_match('/^[A-Za-z0-9._%+\-]+@gmail\.com$/i', $email) || $googleId === '') {
+            return redirect()->route('login')->withErrors([
+                'google' => 'Use a verified Google account with a Gmail address to continue.',
+            ]);
+        }
+
+        $user = User::query()
+            ->where('google_id', $googleId)
+            ->orWhere('email', $email)
+            ->first();
+
+        if ($user) {
+            if ($user->google_id && ! hash_equals($user->google_id, $googleId)) {
+                return redirect()->route('login')->withErrors([
+                    'google' => 'This Gmail address is already linked to another Google account. Sign in with your password or contact the clinic.',
+                ]);
+            }
+
+            if (! $user->google_id) {
+                $user->forceFill([
+                    'google_id' => $googleId,
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ])->save();
+            }
+
+            if (($user->role === 'patient' && ! $user->patient)
+                || ($user->role === 'doctor' && ! $user->doctor)
+                || ($user->role === 'admin' && ! $user->adminProfile)) {
+                return redirect()->route('login')->withErrors([
+                    'google' => 'This account needs a clinic profile before it can sign in. Please contact the clinic administrator.',
+                ]);
+            }
+
+            Auth::login($user);
+            $request->session()->regenerate();
+
+            return redirect()->intended($this->homeRouteFor($user));
+        }
+
+        $request->session()->put('google_signup', [
+            'google_id' => $googleId,
+            'email' => $email,
+            'name' => trim((string) $googleUser->getName()) ?: Str::before($email, '@'),
+            'expires_at' => now()->addMinutes(15)->timestamp,
+        ]);
+
+        return redirect()->route('register')->with('status', 'Your Google account is verified. Complete the patient details below to create your Blossom Clinic account.');
     }
 
     public function login(Request $request)
@@ -39,10 +139,17 @@ class AuthController extends Controller
         return redirect()->intended($this->homeRouteFor(Auth::user()));
     }
 
-    public function showRegister()
+    public function showRegister(Request $request)
     {
         // Register page: shows the patient registration form.
-        return view('auth.register');
+        $googleSignup = $request->session()->get('google_signup');
+
+        if ($googleSignup && ($googleSignup['expires_at'] ?? 0) < now()->timestamp) {
+            $request->session()->forget('google_signup');
+            $googleSignup = null;
+        }
+
+        return view('auth.register', compact('googleSignup'));
     }
 
     public function showForgotPassword()
@@ -161,36 +268,63 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         // Patient registration function: creates user login and patient profile records.
-        $validated = $request->validate([
+        $googleSignup = $request->session()->get('google_signup');
+        $isGoogleSignup = is_array($googleSignup)
+            && ($googleSignup['expires_at'] ?? 0) >= now()->timestamp
+            && filled($googleSignup['google_id'] ?? null)
+            && filled($googleSignup['email'] ?? null);
+
+        if (! $isGoogleSignup) {
+            $request->session()->forget('google_signup');
+            $googleSignup = null;
+        }
+
+        $rules = [
             'name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
             'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
             'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
             'email' => ['required', 'string', 'max:255', $this->emailFormatRule(), 'unique:users,email', 'unique:patients,email'],
-            'password' => ['required', 'confirmed', $this->strongPasswordRule()],
             'gender' => ['required', Rule::in(['Male', 'Female'])],
-            'date_of_birth' => ['nullable', 'date'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
-        ], $this->validationMessages());
+        ];
+        $rules['password'] = $isGoogleSignup
+            ? ['nullable', 'string']
+            : ['required', 'confirmed', $this->strongPasswordRule()];
+        $validated = $request->validate($rules, $this->validationMessages());
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'role' => 'patient',
-            'password' => $validated['password'],
-        ]);
+        if ($isGoogleSignup && ! hash_equals($googleSignup['email'], Str::lower(trim($validated['email'])))) {
+            return back()->withErrors(['email' => 'Use the Gmail address verified by Google to finish this registration.']);
+        }
 
-        Patient::create([
-            'user_id' => $user->id,
-            'patient_name' => $validated['name'],
-            'ic_number' => $validated['ic_number'],
-            'phone_number' => $validated['phone_number'],
-            'email' => $validated['email'],
-            'gender' => $validated['gender'],
-            'date_of_birth' => $validated['date_of_birth'] ?? null,
-            'address' => $validated['address'] ?? null,
-        ]);
+        $user = DB::transaction(function () use ($validated, $isGoogleSignup, $googleSignup) {
+            $email = Str::lower(trim($validated['email']));
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $email,
+                'google_id' => $isGoogleSignup ? $googleSignup['google_id'] : null,
+                'email_verified_at' => $isGoogleSignup ? now() : null,
+                'role' => 'patient',
+                'password' => $isGoogleSignup ? Str::random(64) : $validated['password'],
+            ]);
 
+            Patient::create([
+                'user_id' => $user->id,
+                'patient_name' => $validated['name'],
+                'ic_number' => $validated['ic_number'],
+                'phone_number' => $validated['phone_number'],
+                'email' => $email,
+                'gender' => $validated['gender'],
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'address' => $validated['address'] ?? null,
+            ]);
+
+            return $user;
+        });
+
+        $request->session()->forget('google_signup');
         Auth::login($user);
+        $request->session()->regenerate();
 
         return redirect()->route('patient.dashboard');
     }
