@@ -135,6 +135,45 @@ async function createFlower(canvasRoot) {
         }
     });
 
+    // A soft, jewel-like heart sits within the petals as Blossom's signature mark.
+    // Its rounded silhouette reads as a symbol of care rather than anatomy.
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.57);
+    heartShape.bezierCurveTo(-0.18, -0.4, -0.91, 0.12, -0.91, 0.53);
+    heartShape.bezierCurveTo(-0.91, 1.04, -0.22, 1.08, 0, 0.62);
+    heartShape.bezierCurveTo(0.22, 1.08, 0.91, 1.04, 0.91, 0.53);
+    heartShape.bezierCurveTo(0.91, 0.12, 0.18, -0.4, 0, -0.57);
+    const heartGeometry = new THREE.ExtrudeGeometry(heartShape, {
+        depth: 0.18,
+        bevelEnabled: true,
+        bevelSegments: 5,
+        bevelThickness: 0.1,
+        bevelSize: 0.075,
+        curveSegments: 16,
+    });
+    const heartMaterial = new THREE.MeshPhysicalMaterial({
+        color: '#e99db8',
+        emissive: '#7b294c',
+        emissiveIntensity: 0.22,
+        roughness: 0.24,
+        metalness: 0.035,
+        clearcoat: 1,
+        clearcoatRoughness: 0.1,
+    });
+    const heart = new THREE.Group();
+    heart.position.set(0, -0.02, 0.65);
+    heart.scale.set(0.72, 0.72, 0.48);
+    heart.rotation.z = -0.035;
+    const heartMesh = new THREE.Mesh(heartGeometry, heartMaterial);
+    heart.add(heartMesh);
+    const heartGlimmer = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 18, 14),
+        new THREE.MeshBasicMaterial({ color: '#fff3f7', transparent: true, opacity: 0.82 }),
+    );
+    heartGlimmer.position.set(-0.29, 0.6, 0.78);
+    heart.add(heartGlimmer);
+    flower.add(heart);
+
     const centerMaterial = new THREE.MeshPhysicalMaterial({
         color: '#d9aa6e',
         emissive: '#5e351f',
@@ -197,7 +236,7 @@ async function createFlower(canvasRoot) {
     scene.add(orbitTwo);
 
     const fit = () => {
-        const bounds = canvasRoot.getBoundingClientRect();
+        const bounds = canvas.getBoundingClientRect();
         const width = Math.max(1, Math.floor(bounds.width));
         const height = Math.max(1, Math.floor(bounds.height));
         camera.aspect = width / height;
@@ -216,7 +255,7 @@ async function createFlower(canvasRoot) {
         const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
         previousTime = time;
         if (!motionPreference.matches) {
-            flower.rotation.y += delta * 0.12;
+            orbitOne.rotation.y += delta * 0.012;
             sparkles.rotation.z += delta * 0.018;
             orbitOne.rotation.z += delta * 0.012;
             orbitTwo.rotation.x -= delta * 0.01;
@@ -230,10 +269,10 @@ async function createFlower(canvasRoot) {
         else renderer.setAnimationLoop(null);
         if (inView) renderer.render(scene, camera);
     }, { threshold: 0.01 });
-    observer.observe(canvasRoot);
+    observer.observe(canvas);
 
     const resizeObserver = new ResizeObserver(fit);
-    resizeObserver.observe(canvasRoot);
+    resizeObserver.observe(canvas);
     document.addEventListener('visibilitychange', () => {
         pageVisible = !document.hidden;
         if (!pageVisible || motionPreference.matches) renderer.setAnimationLoop(null);
@@ -248,8 +287,19 @@ async function createFlower(canvasRoot) {
         petalGroups.forEach(({ petal, index, ringIndex }) => {
             bloom.to(petal.scale, { x: 1, y: 1, z: 1, duration: 1.18, delay: ringIndex * 0.03 }, 0.12 + index * 0.035);
         });
-        gsap.to(flower.position, { y: 0.16, duration: 4.8, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+        gsap.to(flower.position, { z: 0.12, duration: 4.8, repeat: -1, yoyo: true, ease: 'sine.inOut' });
         gsap.to(orbitTwo.rotation, { z: 0.42, duration: 22, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+        gsap.to(heart.scale, {
+            keyframes: [
+                { x: 0.745, y: 0.75, z: 0.48, duration: 0.42 },
+                { x: 0.72, y: 0.72, z: 0.48, duration: 0.48 },
+                { x: 0.735, y: 0.74, z: 0.48, duration: 0.42 },
+                { x: 0.72, y: 0.72, z: 0.48, duration: 0.92 },
+            ],
+            repeat: -1,
+            repeatDelay: 0.42,
+            ease: 'sine.inOut',
+        });
 
         const quickX = gsap.quickTo(flower.rotation, 'x', { duration: 0.8, ease: 'power3.out' });
         const quickY = gsap.quickTo(flower.rotation, 'y', { duration: 0.9, ease: 'power3.out' });
@@ -263,11 +313,6 @@ async function createFlower(canvasRoot) {
         });
         canvasRoot.addEventListener('pointerleave', () => { quickX(baseX); quickY(0); });
 
-        gsap.to(flower.rotation, {
-            z: '+=0.72',
-            ease: 'none',
-            scrollTrigger: { trigger: '.public-hero', start: 'top top', end: 'bottom top', scrub: 1 },
-        });
     }
 
     window.addEventListener('pagehide', () => {
@@ -282,7 +327,7 @@ async function createFlower(canvasRoot) {
         renderer.dispose();
     }, { once: true });
 
-    return { flower };
+    return { flower, heart, canvas, canvasRoot };
 }
 
 async function startMotion() {
@@ -293,6 +338,8 @@ async function startMotion() {
         document.querySelectorAll('[data-reveal]').forEach((element) => element.classList.add('is-visible'));
         return;
     }
+
+    document.body.classList.add('experience-motion-ready');
 
     if (isMarketingPage) {
         gsap.from('[data-hero-copy] > *', {
@@ -305,7 +352,18 @@ async function startMotion() {
             clearProps: 'all',
         });
 
-        gsap.utils.toArray('[data-reveal]:not(.public-care-card)').forEach((element) => {
+        const signatureReveals = [
+            { selector: '.public-section-index', from: { x: -28, y: 8, rotation: -4 }, to: { x: 0, y: 0, rotation: 0 } },
+            { selector: '.welcome-intro-copy', from: { clipPath: 'inset(0 0 100% 0)' }, to: { clipPath: 'inset(0 0 0% 0)' } },
+            { selector: '.welcome-intro-aside', from: { x: 42, y: 16, rotation: 2 }, to: { x: 0, y: 0, rotation: 0 } },
+            { selector: '.public-section-heading', from: { x: -34, y: 14 }, to: { x: 0, y: 0 } },
+            { selector: '.public-film-copy, .visit-copy', from: { x: -36, autoAlpha: 0 }, to: { x: 0, autoAlpha: 1 } },
+            { selector: '.public-journey-rail', from: { y: 20, autoAlpha: 0, scale: 0.985 }, to: { y: 0, autoAlpha: 1, scale: 1 } },
+            { selector: '.visit-map-wrap', from: { x: 36, y: 18, autoAlpha: 0, rotation: 1.5, scale: 0.97 }, to: { x: 0, y: 0, autoAlpha: 1, rotation: 0, scale: 1 } },
+            { selector: '.finale-copy', from: { y: 26, autoAlpha: 0, scale: 0.975 }, to: { y: 0, autoAlpha: 1, scale: 1 } },
+        ];
+        const uniqueRevealElements = new Set(gsap.utils.toArray(signatureReveals.map(({ selector }) => selector).join(',')));
+        gsap.utils.toArray('[data-reveal]').filter((element) => !element.classList.contains('public-care-card') && !uniqueRevealElements.has(element)).forEach((element) => {
             gsap.fromTo(element, { y: 28, autoAlpha: 0 }, {
                 y: 0,
                 autoAlpha: 1,
@@ -316,6 +374,44 @@ async function startMotion() {
                 onStart: () => element.classList.add('is-visible'),
             });
         });
+
+        signatureReveals.forEach(({ selector, from, to }) => {
+            gsap.utils.toArray(selector).forEach((element) => {
+                gsap.fromTo(element, from, {
+                    ...to,
+                    duration: 0.92,
+                    ease: selector === '.welcome-intro-copy' ? 'power2.inOut' : 'power3.out',
+                    clearProps: 'transform,opacity,visibility,clipPath',
+                    scrollTrigger: { trigger: element, start: 'top 88%', once: true },
+                    onStart: () => element.classList.add('is-visible'),
+                });
+            });
+        });
+
+        gsap.utils.toArray('.public-journey-rail article').forEach((step, index) => {
+            gsap.fromTo(step, { y: 24, autoAlpha: 0, scale: 0.96 }, {
+                y: 0,
+                autoAlpha: 1,
+                scale: 1,
+                duration: 0.72,
+                delay: index * 0.1,
+                ease: 'back.out(1.25)',
+                clearProps: 'transform,opacity,visibility',
+                scrollTrigger: { trigger: '.public-journey-rail', start: 'top 78%', once: true },
+            });
+        });
+
+        const filmFrame = document.querySelector('.public-film-frame');
+        if (filmFrame) {
+            gsap.fromTo(filmFrame, { clipPath: 'inset(8% 12% 8% 12% round 30px)', scale: 0.98 }, {
+                clipPath: 'inset(0% 0% 0% 0% round 24px)',
+                scale: 1,
+                duration: 1.25,
+                ease: 'power3.inOut',
+                clearProps: 'clipPath,transform',
+                scrollTrigger: { trigger: filmFrame, start: 'top 82%', once: true },
+            });
+        }
 
         if (ScrollTrigger.batch) {
             ScrollTrigger.batch('.public-care-card', {
@@ -341,13 +437,88 @@ async function startMotion() {
             });
         }
 
-        if (flower?.flower) {
-            gsap.to(flower.flower.scale, {
-                x: 1.08,
-                y: 1.08,
-                z: 1.08,
-                ease: 'none',
-                scrollTrigger: { trigger: '.public-journey-section', start: 'top bottom', end: 'center center', scrub: 0.8 },
+        if (flower?.flower && flower.canvas) {
+            const stage = document.querySelector('[data-scene-stage]');
+            const canvas = flower.canvas;
+            const heroScene = flower.canvasRoot;
+            const returnSceneToHero = () => {
+                stage?.classList.remove('is-active');
+                if (heroScene && canvas.parentElement !== heroScene) {
+                    heroScene.insertBefore(canvas, heroScene.querySelector('.blossom-3d-fallback'));
+                }
+            };
+            const moveSceneIntoStory = () => {
+                if (stage && canvas.parentElement !== stage) stage.append(canvas);
+                stage?.classList.add('is-active');
+            };
+
+            ScrollTrigger.create({
+                trigger: '.public-hero',
+                start: 'bottom top+=24',
+                onEnter: moveSceneIntoStory,
+                onEnterBack: returnSceneToHero,
+                onLeaveBack: returnSceneToHero,
+                onRefresh: (self) => self.isActive || self.progress > 0 ? moveSceneIntoStory() : returnSceneToHero(),
+            });
+
+            // One lightweight scrubbed timeline lets the same heart and bloom travel
+            // through the full story and gather again for the closing invitation.
+            const story = gsap.timeline({
+                scrollTrigger: {
+                    trigger: 'main',
+                    start: 'top top',
+                    end: 'bottom bottom',
+                    scrub: 1,
+                },
+            });
+            story.to(flower.flower.position, { x: 0.3, y: 0.04, duration: 0.16 }, 0.12)
+                .to(flower.flower.scale, { x: 0.96, y: 0.96, z: 0.96, duration: 0.16 }, 0.12)
+                .to(flower.flower.rotation, { y: 0.22, z: 0.46, duration: 0.16 }, 0.12)
+                .to(flower.flower.position, { x: -0.3, y: 0.18, duration: 0.16 }, 0.34)
+                .to(flower.flower.scale, { x: 0.82, y: 0.82, z: 0.82, duration: 0.16 }, 0.34)
+                .to(flower.flower.rotation, { y: -0.18, z: 0.92, duration: 0.16 }, 0.34)
+                .to(flower.flower.position, { x: 0.28, y: -0.08, duration: 0.16 }, 0.58)
+                .to(flower.flower.scale, { x: 0.9, y: 0.9, z: 0.9, duration: 0.16 }, 0.58)
+                .to(flower.flower.rotation, { y: 0.12, z: 1.28, duration: 0.16 }, 0.58)
+                .to(flower.flower.position, { x: 0, y: 0, duration: 0.2 }, 0.8)
+                .to(flower.flower.scale, { x: 1.05, y: 1.05, z: 1.05, duration: 0.2 }, 0.8)
+                .to(flower.flower.rotation, { y: 0, z: 1.58, duration: 0.2 }, 0.8);
+        }
+
+        const entranceDoors = document.querySelector('[data-clinic-entrance]');
+        if (entranceDoors) {
+            const leftDoor = entranceDoors.querySelector('.entrance-door-left');
+            const rightDoor = entranceDoors.querySelector('.entrance-door-right');
+            const entrance = gsap.timeline({
+                scrollTrigger: { trigger: entranceDoors, start: 'top 78%', once: true },
+                defaults: { duration: 1.35, ease: 'power3.inOut' },
+            });
+            entrance.fromTo(leftDoor, { xPercent: 0 }, { xPercent: -102 })
+                .fromTo(rightDoor, { xPercent: 0 }, { xPercent: 102 }, '<')
+                .fromTo(entranceDoors.querySelector('.entrance-door-welcome'), { autoAlpha: 0, scale: 0.94 }, { autoAlpha: 1, scale: 1, duration: 0.8, ease: 'power2.out' }, 0.72);
+        }
+
+        const finale = document.querySelector('[data-finale]');
+        if (finale) {
+            gsap.fromTo(finale.querySelector('.finale-flower'), { scale: 0.55, rotation: -32, autoAlpha: 0.35 }, {
+                scale: 1,
+                rotation: 0,
+                autoAlpha: 1,
+                duration: 1.6,
+                ease: 'elastic.out(1, 0.72)',
+                scrollTrigger: { trigger: finale, start: 'top 72%', once: true },
+            });
+            gsap.utils.toArray('.finale-petal').forEach((petal, index) => {
+                gsap.fromTo(petal, { x: index % 2 ? 30 : -30, y: 24, scale: 0.45, autoAlpha: 0 }, {
+                    x: 0,
+                    y: 0,
+                    scale: 1,
+                    autoAlpha: 0.8,
+                    duration: 1.15,
+                    delay: index * 0.12,
+                    ease: 'power2.out',
+                    scrollTrigger: { trigger: finale, start: 'top 68%', once: true },
+                });
             });
         }
 

@@ -467,3 +467,329 @@ html[data-theme="dark"] .auth-card .auth-divider::after { background: #543b49; }
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     .blossom-3d-canvas, .hero-art-card, .app-brand-footer i { animation: none !important; }
 }
+
+/* The same heart-and-blossom canvas leaves the hero and becomes a quiet
+   companion scene as the homepage story continues. */
+.story-scene-stage {
+    position: fixed;
+    z-index: 2;
+    top: 21vh;
+    right: 2.5vw;
+    width: min(35vw, 450px);
+    aspect-ratio: 1;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .7s ease, visibility .7s ease;
+}
+.story-scene-stage.is-active { visibility: visible; opacity: .38; }
+.story-scene-stage > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+}
+.public-hero-content, .public-section > *, .public-journey-inner, .visit-inner,
+.public-finale-section > *, .public-footer > * { position: relative; z-index: 3; }
+.public-footer { position: relative; z-index: 3; }
+
+/* An illustrated glass-door arrival, revealed over the clinic's real reception image. */
+.public-film-frame { isolation: isolate; }
+.clinic-entrance-doors {
+    position: absolute;
+    z-index: 2;
+    inset: 7% 8% 13%;
+    overflow: hidden;
+    border: 1px solid rgba(255, 246, 236, .74);
+    border-bottom: 0;
+    border-radius: 46% 46% 2px 2px / 13% 13% 2px 2px;
+    perspective: 1200px;
+    pointer-events: none;
+}
+.clinic-entrance-doors::before {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    border: 1px solid rgba(228, 195, 148, .52);
+    border-bottom: 0;
+    border-radius: inherit;
+    content: "";
+}
+.entrance-door {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    border: 1px solid rgba(255, 249, 246, .76);
+    background: linear-gradient(145deg, rgba(255, 242, 247, .2), rgba(248, 224, 231, .08) 55%, rgba(255, 250, 239, .23));
+    box-shadow: inset 0 0 36px rgba(255, 255, 255, .17);
+    backdrop-filter: blur(1.5px);
+    transform-style: preserve-3d;
+}
+.entrance-door-left { left: 0; border-right-color: rgba(231, 206, 168, .8); }
+.entrance-door-right { right: 0; border-left-color: rgba(231, 206, 168, .8); }
+.entrance-door > i {
+    position: absolute;
+    top: 8%;
+    bottom: 8%;
+    left: 11%;
+    width: 1px;
+    background: linear-gradient(transparent, rgba(255, 255, 255, .7), rgba(227, 194, 149, .65), transparent);
+}
+.entrance-door > b {
+    position: absolute;
+    top: 47%;
+    right: 9%;
+    width: 4px;
+    height: 43px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #9e7446, #fff0c9 48%, #a67d50);
+    box-shadow: 0 2px 6px rgba(47, 32, 30, .2);
+}
+.entrance-door-right > b { right: auto; left: 9%; }
+.entrance-door-frame {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    background: linear-gradient(90deg, rgba(160, 118, 69, .85), rgba(255, 243, 216, .94), rgba(157, 116, 68, .82));
+    box-shadow: 0 0 12px rgba(255, 247, 229, .62);
+    transform: translateX(-50%);
+}
+.entrance-door-welcome {
+    position: absolute;
+    z-index: 6;
+    top: 31%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    color: #fff;
+    text-shadow: 0 2px 14px rgba(57, 31, 39, .6);
+    transform: translateX(-50%);
+}
+.entrance-door-welcome svg { width: 33px; height: 33px; color: #f7dcae; filter: drop-shadow(0 0 12px rgba(255, 241, 211, .8)); }
+.entrance-door-welcome b { font-size: .62rem; letter-spacing: .24em; }
+.entrance-door-welcome small { font-family: Georgia, serif; font-size: 1.05rem; }
+.entrance-door-threshold {
+    position: absolute;
+    right: -4%;
+    bottom: 0;
+    left: -4%;
+    height: 10%;
+    background: linear-gradient(0deg, rgba(255, 249, 238, .72), transparent);
+}
+.experience-motion-ready .entrance-door-left { transform: translateX(-102%); }
+.experience-motion-ready .entrance-door-right { transform: translateX(102%); }
+
+/* The final invitation gathers the page's soft floral details into one calm ending. */
+.public-finale-section {
+    position: relative;
+    z-index: auto;
+    display: grid;
+    min-height: 560px;
+    overflow: hidden;
+    place-items: center;
+    padding: 100px 24px 110px;
+    background:
+        radial-gradient(ellipse at 50% 20%, rgba(255,255,255,.93), transparent 43%),
+        radial-gradient(ellipse at 8% 90%, rgba(239,192,208,.38), transparent 43%),
+        linear-gradient(123deg, #fff8fb, #f8e8ef 58%, #fff7f9);
+    text-align: center;
+}
+.public-finale-section::before, .public-finale-section::after {
+    position: absolute;
+    border: 1px solid rgba(173, 91, 125, .16);
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+}
+.public-finale-section::before { top: -170px; left: -120px; width: 470px; height: 470px; }
+.public-finale-section::after { right: -140px; bottom: -230px; width: 560px; height: 560px; }
+.finale-copy { width: min(100%, 700px); }
+.finale-copy .public-eyebrow { margin-bottom: 17px; }
+.finale-copy h2 { margin: 0; color: #55283f; font-size: clamp(2.75rem, 6vw, 5.25rem); font-weight: 600; letter-spacing: -.07em; line-height: 1.02; }
+.finale-copy h2 em { color: #b45279; font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.055em; }
+.finale-copy > p:not(.public-eyebrow) { max-width: 490px; margin: 23px auto 27px; color: #725e69; line-height: 1.8; }
+.finale-copy .public-button { margin: 0 auto; }
+.finale-flower {
+    position: absolute;
+    top: 44px;
+    right: max(9%, calc((100vw - 1100px) / 2));
+    display: grid;
+    width: 104px;
+    height: 104px;
+    place-items: center;
+    border: 1px solid rgba(177, 100, 131, .2);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .48);
+    color: #bc668b;
+    box-shadow: 0 14px 45px rgba(129, 59, 87, .09);
+}
+.finale-flower svg { width: 48px; height: 48px; stroke-width: 1.2; }
+.finale-petal { position: absolute; z-index: 2; width: 17px; height: 32px; border: 1px solid rgba(255,255,255,.65); border-radius: 80% 12% 80% 12%; background: linear-gradient(145deg, #fff6fa, #df9db5); box-shadow: 0 8px 20px rgba(143, 57, 89, .12); }
+.finale-petal-one { top: 28%; left: 17%; transform: rotate(-33deg); }
+.finale-petal-two { right: 16%; bottom: 28%; transform: rotate(68deg); }
+.finale-petal-three { bottom: 20%; left: 29%; transform: rotate(142deg); }
+
+html[data-theme="dark"] .story-scene-stage.is-active { opacity: .24; }
+html[data-theme="dark"] .public-finale-section {
+    background: radial-gradient(ellipse at 50% 20%, rgba(88, 50, 68, .42), transparent 45%), linear-gradient(123deg, #211921, #30202a 58%, #241a23);
+}
+html[data-theme="dark"] .public-finale-section::before, html[data-theme="dark"] .public-finale-section::after { border-color: rgba(235, 162, 190, .12); }
+html[data-theme="dark"] .finale-copy h2 { color: #fff0f5; }
+html[data-theme="dark"] .finale-copy h2 em, html[data-theme="dark"] .finale-copy .public-eyebrow { color: #efa9c3; }
+html[data-theme="dark"] .finale-copy > p:not(.public-eyebrow) { color: #ddcbd4; }
+html[data-theme="dark"] .finale-flower { border-color: #5b3d4a; background: rgba(43, 30, 39, .72); color: #efa9c3; }
+html[data-theme="dark"] .finale-petal { border-color: rgba(255,255,255,.22); background: linear-gradient(145deg, #563346, #b05c7e); }
+
+@media (max-width: 700px) {
+    .story-scene-stage { top: 26vh; right: -64px; width: 240px; }
+    .story-scene-stage.is-active { opacity: .15; }
+    .public-finale-section { min-height: 500px; padding: 90px 23px; }
+    .finale-flower { top: 24px; right: 22px; width: 70px; height: 70px; }
+    .finale-flower svg { width: 34px; height: 34px; }
+    .entrance-door-welcome b { font-size: .5rem; }
+    .entrance-door-welcome small { font-size: .88rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .story-scene-stage { transition: none; }
+}
+
+/* Keep secondary copy, validation feedback and operational widgets legible in dark mode. */
+html[data-theme="dark"] .auth-card .text-link { color: #f3abc4; }
+html[data-theme="dark"] .auth-card .text-link:hover { color: #ffd0df; }
+html[data-theme="dark"] .auth-card .field-error { color: #ffb6bf; }
+html[data-theme="dark"] .auth-card .alert-toast.error,
+html[data-theme="dark"] .auth-card .alert-toast.danger { border-color: #744049; background: #3d2228; color: #ffdadd; }
+
+html[data-theme="dark"] .public-inline-link { color: #f3abc4; }
+html[data-theme="dark"] .public-inline-link:hover { color: #ffd0df; }
+html[data-theme="dark"] .public-media-credit { color: #d8c5ce; }
+html[data-theme="dark"] .skip-to-content { border-color: #714255; background: #30212a; color: #fff1f6; }
+html:not([data-theme="dark"]) .auth-card .text-link { color: #8f3155; }
+html:not([data-theme="dark"]) .auth-card .text-link:hover { color: #6d2442; }
+
+html[data-theme="dark"] .finance-summary > div {
+    border-color: #4d3944;
+    background: #282029;
+}
+html[data-theme="dark"] .finance-summary > div > span { color: #d7c4ce; }
+html[data-theme="dark"] .finance-summary strong { color: #fff2f7; }
+html[data-theme="dark"] .finance-summary-primary {
+    border-color: #634252 !important;
+    background: linear-gradient(135deg, #382431, #2a2028) !important;
+}
+html[data-theme="dark"] .finance-summary-primary strong { color: #fff2f7; }
+html[data-theme="dark"] .finance-summary-primary .finance-change { color: #b8e9c8; }
+html[data-theme="dark"] .finance-summary-primary .finance-change.down { color: #ffbec7; }
+html[data-theme="dark"] .finance-detail-values .net strong { color: #f3abc4; }
+html[data-theme="dark"] .finance-change { border-color: #3d5f4a; background: #24352b; color: #b8e9c8; }
+html[data-theme="dark"] .finance-change.down { border-color: #744049; background: #3d2228; color: #ffbec7; }
+
+html[data-theme="dark"] .report-section h3 { color: #f5eaf0; }
+html[data-theme="dark"] .admin-flow-step,
+html[data-theme="dark"] .management-links,
+html[data-theme="dark"] .admin-live-person,
+html[data-theme="dark"] .recent-patient-row,
+html[data-theme="dark"] .clinical-patient-card,
+html[data-theme="dark"] .doctor-flow-row {
+    border-color: #4b3742;
+    background: #241d24;
+    color: #f5eaf0;
+}
+html[data-theme="dark"] .admin-flow-step strong,
+html[data-theme="dark"] .management-links strong,
+html[data-theme="dark"] .admin-live-person strong,
+html[data-theme="dark"] .recent-patient-row strong,
+html[data-theme="dark"] .clinical-patient-copy strong,
+html[data-theme="dark"] .doctor-empty-focus strong,
+html[data-theme="dark"] .doctor-flow-row > span:nth-child(2) strong,
+html[data-theme="dark"] .doctor-row-patient strong { color: #fff1f6; }
+html[data-theme="dark"] .admin-flow-step small,
+html[data-theme="dark"] .operations-bottom,
+html[data-theme="dark"] .management-links small,
+html[data-theme="dark"] .admin-live-person small,
+html[data-theme="dark"] .recent-patient-row small,
+html[data-theme="dark"] .clinical-patient-copy span,
+html[data-theme="dark"] .clinical-patient-copy small,
+html[data-theme="dark"] .symptom-preview > span,
+html[data-theme="dark"] .doctor-empty-focus p,
+html[data-theme="dark"] .doctor-flow-row > span:nth-child(2) small,
+html[data-theme="dark"] .doctor-flow-footer,
+html[data-theme="dark"] .doctor-row-patient small,
+html[data-theme="dark"] .luxury-metric .muted,
+html[data-theme="dark"] .luxury-metric small,
+html[data-theme="dark"] .completion-ring small,
+html[data-theme="dark"] .operations-bottom small { color: #d7c4ce; }
+html[data-theme="dark"] .operations-bottom { border-top-color: #4b3742; }
+html[data-theme="dark"] .operations-bottom a { color: #f3abc4; }
+html[data-theme="dark"] .management-links > a { border-color: #4b3742; background: #241d24; }
+html[data-theme="dark"] .management-links > a:hover { border-color: #80516a; background: #30242d; }
+html[data-theme="dark"] .admin-live-row, html[data-theme="dark"] .admin-payment-row { border-bottom-color: #4b3742; }
+html[data-theme="dark"] .admin-payment-amount > strong { color: #fff1f6; }
+html[data-theme="dark"] .operations-ring-wrap {
+    border-color: #4b3742;
+    background: linear-gradient(120deg, #2a2229, #241d24);
+}
+html[data-theme="dark"] .completion-ring strong,
+html[data-theme="dark"] .operations-ring-wrap > div:last-child strong { color: #fff1f6; }
+html[data-theme="dark"] .completion-ring { background: conic-gradient(#74c596 var(--completion, 0%), #493640 0); }
+html[data-theme="dark"] .completion-ring::before { background: #241d24; }
+html[data-theme="dark"] .admin-queue-flow { background: #2b222a; }
+html[data-theme="dark"] .flow-arrow { color: #d7c4ce; }
+html[data-theme="dark"] .live-indicator { border-color: #3d5f4a; background: #24352b; color: #afe4bd; }
+
+html[data-theme="dark"] .queue-token,
+html[data-theme="dark"] .clinical-queue-token,
+html[data-theme="dark"] .doctor-row-token {
+    border-color: #654454;
+    background: #382531;
+    color: #ffd8e5;
+}
+html[data-theme="dark"] .symptom-preview,
+html[data-theme="dark"] .symptom-chip,
+html[data-theme="dark"] .doctor-flow-footer {
+    border-color: #4b3742;
+    background: #2b222a;
+    color: #eee1e8;
+}
+html[data-theme="dark"] .admin-flow-icon.amber { border-color: #695338; background: #392f20; color: #ffedc7; }
+html[data-theme="dark"] .admin-flow-icon.blue { border-color: #405665; background: #22313b; color: #c4e4f7; }
+html[data-theme="dark"] .admin-flow-icon.rose { border-color: #674052; background: #382531; color: #ffc0d7; }
+html[data-theme="dark"] .admin-flow-icon.sage { border-color: #3d5f4a; background: #24352b; color: #c6edcf; }
+html[data-theme="dark"] .clinical-patient-icon,
+html[data-theme="dark"] .payment-symbol { border-color: #59404d; background: #34252f; color: #f3abc4; }
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .empty-state strong,
+html[data-theme="dark"] .doctor-empty-focus { color: #e9dce3; }
+html[data-theme="dark"] .empty-state > svg,
+html[data-theme="dark"] .empty-focus-icon { color: #f0b4ca; }
+html[data-theme="dark"] .doctor-flow-row .flow-complete,
+html[data-theme="dark"] .live-indicator { color: #afe4bd; }
+html[data-theme="dark"] .danger-button {
+    border-color: #744049;
+    background: #3d2228;
+    color: #ffb6bf !important;
+}
+
+html:not([data-theme="dark"]) .finance-summary > div > span,
+html:not([data-theme="dark"]) .luxury-metric small,
+html:not([data-theme="dark"]) .completion-ring small,
+html:not([data-theme="dark"]) .admin-flow-step small,
+html:not([data-theme="dark"]) .management-links small,
+html:not([data-theme="dark"]) .admin-live-person small,
+html:not([data-theme="dark"]) .recent-patient-row small,
+html:not([data-theme="dark"]) .clinical-patient-copy small,
+html:not([data-theme="dark"]) .doctor-flow-row > span:nth-child(2) small,
+html:not([data-theme="dark"]) .doctor-row-patient small,
+html:not([data-theme="dark"]) .empty-state,
+html:not([data-theme="dark"]) .doctor-empty-focus p,
+html:not([data-theme="dark"]) .operations-bottom,
+html:not([data-theme="dark"]) .doctor-flow-footer,
+html:not([data-theme="dark"]) .expense-form-note { color: #596760; }
+html:not([data-theme="dark"]) .finance-detail-values .net strong { color: #79561b; }

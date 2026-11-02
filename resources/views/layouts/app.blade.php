@@ -39,7 +39,7 @@
             ['label' => 'My Queue', 'route' => route('patient.queue.index'), 'match' => 'patient.queue.*', 'icon' => 'list-ordered'],
             ['label' => 'Payments', 'route' => route('patient.payments.index'), 'match' => 'patient.payments.*|patient.payment*', 'icon' => 'credit-card'],
             ['label' => 'Medical Records', 'route' => route('patient.records.index'), 'match' => 'patient.records.*', 'icon' => 'file-heart'],
-            ['label' => 'Clinic Menu', 'route' => route('patient.menu'), 'match' => 'patient.menu', 'icon' => 'stethoscope'],
+          //  ['label' => 'Clinic Menu', 'route' => route('patient.menu'), 'match' => 'patient.menu', 'icon' => 'stethoscope'],
         ],
         'doctor' => [
             ['label' => 'Dashboard', 'route' => route('doctor.dashboard'), 'match' => 'doctor.dashboard', 'icon' => 'layout-dashboard'],

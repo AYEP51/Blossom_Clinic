@@ -25,6 +25,33 @@ class BlossomClinicFlowTest extends TestCase
         Artisan::call('db:seed');
     }
 
+    public function test_email_password_login_normalizes_address_and_starts_a_valid_session(): void
+    {
+        $email = 'login-' . Str::lower(Str::random(12)) . '@gmail.com';
+        $user = User::create([
+            'name' => 'Login Flow Patient',
+            'email' => $email,
+            'role' => 'patient',
+            'password' => 'Login-flow-test1!',
+        ]);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Email Address')
+            ->assertSee('Password');
+
+        $this->post(route('login.store'), [
+            'email' => '  ' . strtoupper($email) . '  ',
+            'password' => 'Login-flow-test1!',
+            'remember' => '1',
+        ])->assertRedirect(route('patient.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
     public function test_patient_pages_render_as_separate_interfaces(): void
     {
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();

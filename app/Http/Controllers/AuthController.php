@@ -122,7 +122,13 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        // Login function: validates Gmail format and checks user password.
+        // Normalize Gmail addresses before validation and lookup so case or
+        // accidental surrounding spaces do not prevent a valid sign-in.
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
+
         $credentials = $request->validate([
             'email' => ['required', 'string', 'max:255', $this->emailFormatRule()],
             'password' => ['required'],

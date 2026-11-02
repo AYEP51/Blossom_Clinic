@@ -85,6 +85,8 @@
                         </g>
                         <circle cx="250" cy="250" r="34" fill="url(#flower-center)"/>
                         <circle cx="250" cy="250" r="8" fill="#fff8e6"/>
+                        <path d="M250 296 C228 275 190 250 190 220 C190 190 223 181 250 208 C277 181 310 190 310 220 C310 250 272 275 250 296Z" fill="#c95f88" stroke="#fff1f6" stroke-width="4"/>
+                        <path d="M233 211 C238 203 246 200 254 202" fill="none" stroke="#ffe7f0" stroke-linecap="round" stroke-width="5" opacity=".8"/>
                     </svg>
                     <div class="hero-art-orbit hero-art-orbit-one" aria-hidden="true"></div>
                     <div class="hero-art-orbit hero-art-orbit-two" aria-hidden="true"></div>
@@ -160,6 +162,13 @@
             </div>
             <div class="public-film-frame" data-reveal>
                 <img src="{{ asset('images/clinic-reception-bg.png') }}" alt="Bright modern clinic reception with waiting chairs and plants" loading="lazy">
+                <div class="clinic-entrance-doors" data-clinic-entrance aria-hidden="true">
+                    <span class="entrance-door entrance-door-left"><i></i><b></b></span>
+                    <span class="entrance-door entrance-door-right"><i></i><b></b></span>
+                    <span class="entrance-door-frame"></span>
+                    <span class="entrance-door-welcome"><i data-lucide="flower-2"></i><b>WELCOME</b><small>Blossom Clinic</small></span>
+                    <span class="entrance-door-threshold"></span>
+                </div>
                 @if ($clinicFilmAvailable)
                     <button class="public-film-play" type="button" data-video-open aria-label="Play Blossom Clinic film"><i data-lucide="play"></i></button>
                 @endif
@@ -189,12 +198,27 @@
                 </div>
             </div>
         </section>
+    <section class="public-finale-section" data-finale>
+        <div class="finale-flower" aria-hidden="true"><i data-lucide="flower-2"></i></div>
+        <div class="finale-petal finale-petal-one" aria-hidden="true"></div>
+        <div class="finale-petal finale-petal-two" aria-hidden="true"></div>
+        <div class="finale-petal finale-petal-three" aria-hidden="true"></div>
+        <div class="finale-copy" data-reveal>
+            <p class="public-eyebrow">A kinder next step starts here</p>
+            <h2>Let your care<br><em>begin in bloom.</em></h2>
+            <p>Whenever you are ready, our team is here to help you plan your visit with clarity and care.</p>
+            <a class="public-button light" href="{{ route('register') }}" data-magnetic>Plan your visit <i data-lucide="arrow-up-right"></i></a>
+        </div>
+    </section>
     </main>
+
+    <div class="story-scene-stage" data-scene-stage aria-hidden="true"></div>
 
     <footer class="public-footer">
         <a class="public-brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt=""><span><strong>{{ $clinicInfo['name'] }}</strong><small>Bloom with love, Heal with heart</small></span></a>
         <p>Thoughtful care, connected around you.</p>
         <div>
+            <a href="#care">Our care</a><a href="#journey">Your visit</a>
             @auth
                 @php($footerDashboardRoute = match (auth()->user()->role) { 'admin' => 'admin.dashboard', 'doctor' => 'doctor.dashboard', default => 'patient.dashboard' })
                 <a href="{{ route($footerDashboardRoute) }}">My dashboard</a>

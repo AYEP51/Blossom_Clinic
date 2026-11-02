@@ -130,15 +130,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        PatientQrCode::updateOrCreate(
-            ['appointment_id' => $activeAppointment->id],
-            [
-                'patient_id' => $activeAppointment->patient_id,
-                'qr_code' => 'BC-DEMO-A005',
-                'status' => 'checked_in',
-                'scanned_at' => now()->subMinutes(12),
-            ]
-        );
+        $this->seedDemoQr($activeAppointment, 'BC-DEMO-A005', now()->subMinutes(12));
 
         ClinicQueue::updateOrCreate(
             ['appointment_id' => $activeAppointment->id],
@@ -177,15 +169,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        PatientQrCode::updateOrCreate(
-            ['appointment_id' => $servingAppointment->id],
-            [
-                'patient_id' => $servingAppointment->patient_id,
-                'qr_code' => 'BC-DEMO-A003',
-                'status' => 'checked_in',
-                'scanned_at' => now()->subMinutes(30),
-            ]
-        );
+        $this->seedDemoQr($servingAppointment, 'BC-DEMO-A003', now()->subMinutes(30));
 
         ClinicQueue::updateOrCreate(
             ['appointment_id' => $servingAppointment->id],
@@ -224,15 +208,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        PatientQrCode::updateOrCreate(
-            ['appointment_id' => $completedAppointment->id],
-            [
-                'patient_id' => $completedAppointment->patient_id,
-                'qr_code' => 'BC-DEMO-A002',
-                'status' => 'checked_in',
-                'scanned_at' => today()->subDays(7)->setTime(8, 50),
-            ]
-        );
+        $this->seedDemoQr($completedAppointment, 'BC-DEMO-A002', today()->subDays(7)->setTime(8, 50));
 
         ClinicQueue::updateOrCreate(
             ['appointment_id' => $completedAppointment->id],
@@ -260,6 +236,26 @@ class DatabaseSeeder extends Seeder
                 'record_date' => today()->subDays(7),
             ]
         );
+    }
+
+    private function seedDemoQr(Appointment $appointment, string $preferredCode, $scannedAt): void
+    {
+        $qr = PatientQrCode::firstOrNew(['appointment_id' => $appointment->id]);
+
+        if (! $qr->exists) {
+            $codeIsAlreadyAssigned = PatientQrCode::where('qr_code', $preferredCode)
+                ->where('appointment_id', '!=', $appointment->id)
+                ->exists();
+
+            $qr->qr_code = $codeIsAlreadyAssigned
+                ? ClinicCodes::uniqueQrCode('BC')
+                : $preferredCode;
+        }
+
+        $qr->patient_id = $appointment->patient_id;
+        $qr->status = 'checked_in';
+        $qr->scanned_at = $scannedAt;
+        $qr->save();
     }
 
     private function upgradeDemoEmails(): void
