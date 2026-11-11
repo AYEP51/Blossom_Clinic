@@ -16,7 +16,7 @@
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.patients.index') }}">
             <input name="search" value="{{ $search }}" placeholder="Search patient ID, name, IC, phone, email, gender, address, or status">
-            <button class="btn btn-secondary" type="submit">Search</button>
+            <select name="sort" aria-label="Sort order"><option value="id">ID: 1 → 10</option><option value="name" @selected(request("sort") === "name")>Name: A → Z</option></select><button class="btn btn-secondary" type="submit">Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('admin.patients.index') }}">Clear</a>
             @endif

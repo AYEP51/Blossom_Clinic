@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -16,7 +17,12 @@ return new class extends Migration
             $table->foreignId('appointment_id')->unique()->constrained()->cascadeOnDelete();
             $table->decimal('payment_amount', 8, 2)->default(80.00);
             $table->string('payment_method')->default('FPX');
-            $table->enum('payment_status', ['pending', 'paid', 'failed', 'refunded'])->default('pending');
+            // A later migration adds "cancelled"; keep the PostgreSQL column extensible.
+            if (DB::getDriverName() === 'pgsql') {
+                $table->string('payment_status', 20)->default('pending');
+            } else {
+                $table->enum('payment_status', ['pending', 'paid', 'failed', 'refunded'])->default('pending');
+            }
             $table->timestamp('payment_date')->nullable();
             $table->timestamps();
         });

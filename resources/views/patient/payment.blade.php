@@ -9,12 +9,12 @@
     <div class="grid">
         <section class="panel">
             <div class="panel-title">
-                <h2>Book Appointment &amp; Payment &amp; Queue Status</h2>
+                <h2>Your consultation invoice</h2>
             </div>
             <div class="stepper" style="--steps:3">
-                <div class="step done">1. Booking Complete</div>
-                <div class="step active">2. Payment Required</div>
-                <div class="step">3. Wait in Queue</div>
+                <div class="step done">1. Consultation complete</div>
+                <div class="step {{ $appointment->payment->payment_status === 'paid' ? 'done' : 'active' }}">2. {{ $appointment->payment->payment_status === 'paid' ? 'Paid' : 'Payment required' }}</div>
+                <div class="step {{ $appointment->payment->payment_status === 'paid' ? 'done' : '' }}">3. Visit complete</div>
             </div>
 
             <div class="two-column">
@@ -26,7 +26,7 @@
                             <span>{{ $appointment->appointment_date->format('D') }}</span>
                         </div>
                         <div>
-                            <h2>Same-Day Clinic Queue</h2>
+                            <h2>Consultation summary</h2>
                             <p>Doctor assigned when the next available room calls your number.</p>
                             <p>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }} &middot; {{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</p>
                             <p class="muted">Reason: {{ $appointment->reason }}</p>
@@ -39,12 +39,12 @@
                     @csrf
                     <div class="panel-title">
                         <h3>FPX Payment Summary</h3>
-                        <span class="status-pill {{ $appointment->payment->payment_status === 'pending' ? 'warning' : '' }}">{{ $appointment->payment->payment_status }}</span>
+                        <span class="status-pill {{ $appointment->payment->payment_status === 'pending' ? 'warning' : 'success' }}">{{ $appointment->payment->payment_status === 'pending' ? 'Payment required' : ucfirst($appointment->payment->payment_status) }}</span>
                     </div>
                     <p>Consultation Fee: <strong>RM {{ number_format($appointment->payment->payment_amount, 2) }}</strong></p>
                     <p>Total Due: <strong>RM {{ number_format($appointment->payment->payment_amount, 2) }}</strong></p>
                     @if ($appointment->payment->payment_status === 'pending')
-                        <p class="muted">Your appointment slot is reserved while this FPX session is pending. If payment is cancelled or expires, the slot is released automatically.</p>
+                        <p class="muted">Your doctor has completed consultation. You can proceed now or leave checkout and return to this invoice later.</p>
                         <div class="payment-methods">
                             <label class="radio-tile">
                                 <input type="radio" name="payment_method" value="FPX Online Banking" checked>
@@ -53,7 +53,7 @@
                         </div>
                         <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="external-link"></i> Continue to Secure FPX</button>
                     @elseif ($appointment->payment->payment_status === 'paid')
-                        <p class="muted">This payment is complete. You can print the receipt or continue to your queue status.</p>
+                        <p class="muted">This payment is complete. Your visit is complete and your receipt is ready.</p>
                         <div class="action-bar">
                             <a class="btn btn-secondary" href="{{ route('patient.payments.receipt', $appointment->payment) }}"><i data-lucide="printer"></i> Print Receipt</a>
                             <a class="btn btn-primary" href="{{ route('patient.queue.status', $appointment) }}"><i data-lucide="qr-code"></i> View Booking QR</a>

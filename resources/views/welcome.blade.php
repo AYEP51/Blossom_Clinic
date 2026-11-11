@@ -4,16 +4,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f5">
+    <meta name="theme-color" content="#e5bbcc">
     <meta name="description" content="Thoughtful, connected care at Blossom Clinic. Book a visit, follow your queue, and stay close to your care team.">
     <title>{{ $clinicInfo['name'] }} · Bloom with love, Heal with heart</title>
-    <script>try { if (localStorage.getItem('blossom-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (_) {}</script>
+    <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     @vite('resources/js/blossom-experience.js')
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
@@ -68,26 +69,23 @@
                     </div>
                     <div class="public-hero-note"><i data-lucide="heart-handshake"></i><span>Bloom with love, heal with heart</span></div>
                 </div>
-                <div class="public-hero-art" data-blossom-scene role="img" aria-label="A gently opening three-dimensional pink blossom, created for Blossom Clinic">
+                <div class="public-hero-art" data-blossom-scene role="img" aria-label="A gently turning 3D illustration of Blossom Clinic">
                     <div class="hero-art-halo" aria-hidden="true"></div>
-                    <canvas class="blossom-3d-canvas" data-blossom-canvas aria-hidden="true"></canvas>
-                    <svg class="blossom-3d-fallback" viewBox="0 0 500 500" aria-hidden="true">
-                        <defs>
-                            <radialGradient id="petal-shade"><stop stop-color="#fff5f8"/><stop offset=".58" stop-color="#edabc2"/><stop offset="1" stop-color="#c86b91"/></radialGradient>
-                            <radialGradient id="flower-center"><stop stop-color="#fff1cb"/><stop offset="1" stop-color="#bd8950"/></radialGradient>
-                        </defs>
-                        <g transform="translate(250 250)" fill="url(#petal-shade)" stroke="#d987a5" stroke-opacity=".48" stroke-width="1.5">
-                            <path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(0)"/><path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(36)"/>
-                            <path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(72)"/><path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(108)"/>
-                            <path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(144)"/><path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(180)"/>
-                            <path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(216)"/><path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(252)"/>
-                            <path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(288)"/><path d="M0 4 C-43 -24 -59 -91 0 -158 C59 -91 43 -24 0 4" transform="rotate(324)"/>
-                        </g>
-                        <circle cx="250" cy="250" r="34" fill="url(#flower-center)"/>
-                        <circle cx="250" cy="250" r="8" fill="#fff8e6"/>
-                        <path d="M250 296 C228 275 190 250 190 220 C190 190 223 181 250 208 C277 181 310 190 310 220 C310 250 272 275 250 296Z" fill="#c95f88" stroke="#fff1f6" stroke-width="4"/>
-                        <path d="M233 211 C238 203 246 200 254 202" fill="none" stroke="#ffe7f0" stroke-linecap="round" stroke-width="5" opacity=".8"/>
-                    </svg>
+                    {{-- The heart WebGL scene is kept in blossom-experience.js for optional future use. --}}
+                    <div class="clinic-diorama" aria-hidden="true">
+                        <div class="clinic-diorama-shadow"></div>
+                        <div class="clinic-building">
+                            <div class="clinic-roof"></div>
+                            <div class="clinic-side"><span></span><span></span><span></span><span></span></div>
+                            <div class="clinic-front">
+                                <div class="clinic-sign"><span class="clinic-sign-cross">✚</span><span>BLOSSOM<br><strong>CLINIC</strong></span></div>
+                                <div class="clinic-windows"><span></span><span></span><span></span><span></span></div>
+                                <div class="clinic-entry"><span class="clinic-entry-door"></span><span class="clinic-entry-door"></span></div>
+                                <div class="clinic-front-base">CARE · COMFORT · CLARITY</div>
+                            </div>
+                        </div>
+                        <div class="clinic-planter planter-left">✿</div><div class="clinic-planter planter-right">✿</div>
+                    </div>
                     <div class="hero-art-orbit hero-art-orbit-one" aria-hidden="true"></div>
                     <div class="hero-art-orbit hero-art-orbit-two" aria-hidden="true"></div>
                     <div class="hero-art-card hero-art-card-care"><span class="hero-art-card-icon"><i data-lucide="heart-pulse"></i></span><span><small>Care, connected</small><strong>Every step with you</strong></span></div>
@@ -96,7 +94,6 @@
                 </div>
             </div>
             <div class="public-hero-side-note"><span>01</span><span></span><small>Wellness, with warmth</small></div>
-            <a class="public-scroll-cue" href="#welcome" aria-label="Scroll to discover"><span></span> Discover Blossom</a>
         </section>
 
         <section class="welcome-intro public-section" id="welcome">
@@ -106,11 +103,6 @@
                 <h2>A little more considered.<br><em>A lot more connected.</em></h2>
                 <p>Good care starts with listening. Our team brings together thoughtful consultations, clear next steps, and simple digital tools that help your visit feel easier from beginning to end.</p>
                 <a class="public-inline-link" href="#journey">See how your visit flows <i data-lucide="arrow-right"></i></a>
-            </div>
-            <div class="welcome-intro-aside" data-reveal>
-                <div class="intro-mark"><i data-lucide="sparkles"></i></div>
-                <p>Time for the conversation.<br><strong>Clarity for the next step.</strong></p>
-                <span>{{ $clinicInfo['hours'] }}</span>
             </div>
         </section>
 
@@ -212,7 +204,7 @@
     </section>
     </main>
 
-    <div class="story-scene-stage" data-scene-stage aria-hidden="true"></div>
+    <div class="story-scene-stage" data-scene-stage aria-hidden="true"><svg class="scroll-bloom" viewBox="0 0 100 100"><g fill="#c74c80"><ellipse cx="50" cy="27" rx="11" ry="24"/><ellipse cx="50" cy="73" rx="11" ry="24"/><ellipse cx="27" cy="50" rx="24" ry="11"/><ellipse cx="73" cy="50" rx="24" ry="11"/><ellipse cx="34" cy="34" rx="11" ry="22" transform="rotate(-45 34 34)"/><ellipse cx="66" cy="34" rx="11" ry="22" transform="rotate(45 66 34)"/><ellipse cx="34" cy="66" rx="11" ry="22" transform="rotate(45 34 66)"/><ellipse cx="66" cy="66" rx="11" ry="22" transform="rotate(-45 66 66)"/></g><circle cx="50" cy="50" r="15" fill="#efc66b"/></svg></div>
 
     <footer class="public-footer">
         <a class="public-brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt=""><span><strong>{{ $clinicInfo['name'] }}</strong><small>Bloom with love, Heal with heart</small></span></a>

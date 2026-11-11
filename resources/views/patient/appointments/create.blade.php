@@ -5,7 +5,10 @@
 @section('page_title', 'Book Appointment')
 
 @section('content')
-    {{-- Booking page: patient chooses today's time slot and selects symptoms. --}}
+    {{-- Booking page: patient chooses an available time slot today. --}}
+    @if (empty($timeSlots))
+        <section class="panel"><h2>No booking slots left today</h2><p class="muted">Please return on the next clinic day for available same-day slots. Blossom Clinic accepts bookings Monday to Saturday, 08:00–22:00.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}">View my appointments</a></section>
+    @else
     <form class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
@@ -16,10 +19,10 @@
             <div class="stepper" style="--steps:3">
                 <div class="step active">1. Symptom Pre-Check</div>
                 <div class="step active">2. Today's Slot</div>
-                <div class="step">3. Pay &amp; Join Queue</div>
+                <div class="step">3. Receive your booking QR</div>
             </div>
 
-            <div class="two-column">
+            <div class="two-column booking-columns">
                 <div class="grid">
                     <div>
                         <h3>Symptom Selection</h3>
@@ -60,16 +63,14 @@
                                 <p class="muted">Blossom Clinic accepts patient queue bookings for today only.</p>
                             </div>
                             <div class="field">
-                                <label>Time-slot</label>
-                                <div class="time-grid">
+                                <label for="appointment_time">Time slot</label>
+                                <select id="appointment_time" class="booking-slot-select" name="appointment_time" required aria-describedby="slotHelp">
+                                    <option value="">Choose an available time</option>
                                     @foreach ($timeSlots as $slot)
-                                        <label class="radio-tile">
-                                            <input type="radio" name="appointment_time" value="{{ $slot }}" @checked(old('appointment_time', '10:30') === $slot)>
-                                            <span>{{ \Carbon\Carbon::parse($slot)->format('g:i A') }}</span>
-                                        </label>
+                                        <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
                                     @endforeach
-                                </div>
-                                <p class="muted" id="slotHelp">Booked slots are disabled automatically for today.</p>
+                                </select>
+                                <p class="muted" id="slotHelp">08:00–22:00. Last appointment: 21:30. Past and booked times are unavailable.</p>
                             </div>
                         </div>
                     </div>
@@ -79,23 +80,37 @@
 
         <button class="btn btn-primary" type="submit">Confirm</button>
     </form>
+    @endif
 
     <script>
         const bookedSlots = @json($bookedSlots);
         const today = @json($today);
-        const timeInputs = document.querySelectorAll('[name="appointment_time"]');
-        const refreshSlots = () => {
-            const taken = bookedSlots[today] || [];
-            timeInputs.forEach((input) => {
-                const isTaken = taken.includes(input.value);
-                input.disabled = isTaken;
-                input.closest('.radio-tile').classList.toggle('is-disabled', isTaken);
-                if (isTaken && input.checked) {
-                    input.checked = false;
+        const slotSelect = document.getElementById('appointment_time');
+        if (slotSelect) {
+            const serverNow = new Date(@json(now()->toIso8601String())).getTime();
+            const loadedAt = performance.now();
+            const slotHelp = document.getElementById('slotHelp');
+            const refreshSlots = () => {
+                const earliest = serverNow + (performance.now() - loadedAt) + 10 * 60 * 1000;
+                const taken = bookedSlots[today] || [];
+                [...slotSelect.options].filter((option) => option.value).forEach((option) => {
+                    const slotTime = new Date(`${today}T${option.value}:00+08:00`).getTime();
+                    if (taken.includes(option.value) || slotTime <= earliest) option.remove();
+                });
+                if (slotSelect.options.length === 1) {
+                    slotHelp.textContent = 'No slots left today. Please return on the next clinic day.';
+                    slotSelect.disabled = true;
+                }
+            };
+            refreshSlots();
+            window.setInterval(refreshSlots, 15000);
+            slotSelect.form.addEventListener('submit', (event) => {
+                refreshSlots();
+                if (!slotSelect.value || slotSelect.disabled) {
+                    event.preventDefault();
+                    slotSelect.reportValidity();
                 }
             });
-        };
-
-        refreshSlots();
+        }
     </script>
 @endsection

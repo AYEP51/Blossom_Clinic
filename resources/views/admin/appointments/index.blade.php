@@ -13,8 +13,8 @@
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.appointments.index') }}">
             <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient, doctor, symptoms, date, queue, status, or reason">
-            <button class="btn btn-secondary" type="submit">Search</button>
-            @if ($search)
+            <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="booked" @selected(request("status") === "booked")>Booked</option><option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option><option value="completed" @selected(request("status") === "completed")>Completed</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+            @if ($search || request("status"))
                 <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
             @endif
         </form>
@@ -46,7 +46,7 @@
                             <td>{{ $row['appointments']->count() }} records</td>
                             <td>{{ $latest->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                             <td>{{ $latest->queue?->queue_number ?? 'Pending' }}</td>
-                            <td>{{ str_replace('_', ' ', $latest->appointment_status) }}</td>
+                            <td>{{ $latest->careStatus() }}</td>
                             <td>
                                 <details class="row-details">
                                     <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
@@ -60,6 +60,7 @@
                                                         <th>Symptoms</th>
                                                         <th>Payment</th>
                                                         <th>Queue</th>
+                                                        <th>Height / Weight / BMI</th>
                                                         <th>Status</th>
                                                         <th>Actions</th>
                                                     </tr>
@@ -72,7 +73,8 @@
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                                             <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                            <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
+                                                            <td>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : '—' }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
+                                                            <td>{{ $appointment->careStatus() }}</td>
                                                             <td class="action-bar">
                                                                 <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}">View</a>
                                                                 <a class="btn btn-primary btn-small" href="{{ route('admin.appointments.edit', $appointment) }}">Update</a>

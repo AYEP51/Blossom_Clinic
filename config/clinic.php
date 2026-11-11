@@ -7,7 +7,8 @@ return [
     'email' => env('BLOSSOM_CLINIC_EMAIL', 'hello@blossomclinic.test'),
     'address' => env('BLOSSOM_CLINIC_ADDRESS', 'No. 18, Jalan Blossom, Seksyen 7, 40000 Shah Alam, Selangor'),
     'locality' => env('BLOSSOM_CLINIC_LOCALITY', 'Seksyen 7 · Shah Alam'),
-    'hours' => env('BLOSSOM_CLINIC_HOURS', 'Monday - Saturday, 9:00 AM - 9:00 PM'),
+    'hours' => env('BLOSSOM_CLINIC_HOURS', 'Monday - Saturday, 08:00 - 22:00'),
+    'booking_days' => [1, 2, 3, 4, 5, 6],
     'latitude' => (float) env('BLOSSOM_CLINIC_LATITUDE', 3.0650),
     'longitude' => (float) env('BLOSSOM_CLINIC_LONGITUDE', 101.5350),
     'services' => [
@@ -32,7 +33,7 @@ return [
         [
             'name' => 'Medicine collection',
             'duration' => 'After consultation',
-            'description' => 'Collect prescribed medicine after your doctor completes the consultation.',
+            'description' => 'Pay your consultation invoice, then collect any prescribed medicine.',
             'icon' => 'pill',
         ],
     ],

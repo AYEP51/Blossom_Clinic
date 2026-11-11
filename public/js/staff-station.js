@@ -1,0 +1,92 @@
+document.addEventListener('DOMContentLoaded', () => {
+  const root = document.body, token = document.querySelector('meta[name="csrf-token"]').content;
+  const el = id => document.getElementById(id);
+  const message = text => { el('station-message').textContent = text; };
+  const value = (id, data) => { el(id).textContent = data ?? '—'; };
+  let previewVisible = false;
+  function openPreview() {
+    if (!el('camera-toggle').dataset.previewUrl) return;
+    previewVisible = true;
+    el('camera-stream').hidden = false;
+    el('camera-placeholder').hidden = true;
+    el('scan-corners').hidden = false;
+    el('camera-stream').src = el('camera-toggle').dataset.previewUrl;
+    el('camera-toggle').textContent = 'Close camera';
+  }
+  function closePreview() {
+    previewVisible = false;
+    el('camera-stream').removeAttribute('src');
+    el('camera-stream').hidden = true;
+    el('camera-placeholder').hidden = false;
+    el('scan-corners').hidden = true;
+    el('camera-toggle').textContent = 'Start camera & QR scan';
+  }
+  el('camera-stream').addEventListener('error', () => {
+    if (previewVisible) {
+      message('Camera preview unavailable. Check the IoT bridge and ESP32-CAM connection.');
+      setTimeout(() => { if (previewVisible) el('camera-stream').src = el('camera-toggle').dataset.previewUrl + '&retry=' + Date.now(); }, 5000);
+    }
+  });
+  async function refresh() {
+    try {
+      const response = await fetch(root.dataset.statusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (!response.ok) throw new Error('Session unavailable. Refresh or sign in again.');
+      const data = await response.json(), patient = data.patient;
+      el('camera-status').textContent = data.camera_online ? 'Camera online' : data.status === 'ready' ? 'Camera offline' : 'Camera standby';
+      if (data.camera_active && !previewVisible) openPreview();
+      if (!data.camera_active && previewVisible) closePreview();
+      el('camera-frame').classList.toggle('is-idle', !!data.camera_active && !data.qr_visible);
+      el('camera-idle').hidden = !data.camera_active || !!data.qr_visible;
+      el('scan-corners').hidden = !data.camera_active || !previewVisible;
+      el('scan-status').textContent = data.camera_active ? 'Scanning booking QR live' : patient ? 'QR accepted · queue ' + (patient.queue_number || 'pending') : previewVisible ? 'Live view · scan paused' : 'Camera closed';
+      el('sensor-status').textContent = data.sensor_online ? 'ESP32 connected' : 'ESP32 offline';
+      el('height-ready').textContent = data.sensor_online ? (data.height_prototype_mode ? 'HC-SR04: object prototype' : data.height_calibrated ? 'HC-SR04: calibrated' : 'HC-SR04: calibrate height') : 'HC-SR04: offline';
+      el('measurement-help').textContent = data.height_prototype_mode
+        ? 'Prototype mode: place a small object under the low-mounted HC-SR04. The live reading is for demonstration only and is never saved as patient height or BMI.'
+        : 'After activation, ask the patient to step away, then stand still under the height sensor. Height can be saved after calibration; BMI appears when weight is available.';
+      el('weight-ready').textContent = data.sensor_online && data.weight_connected ? (data.weight_calibrated ? 'HX711: calibrated' : 'HX711: calibrate weight') : 'HX711: not connected yet';
+      value('live-height', data.sensor_online ? data.live_height_cm : null);
+      value('live-weight', data.sensor_online && data.weight_connected ? data.live_weight_kg : null);
+      el('station-status').textContent = data.status.replaceAll('_', ' ');
+      value('now-serving', data.now_serving);
+      value('latest-queue', data.latest_queue_number);
+      const arrivals = data.today_bookings || [];
+      el('arrival-count').textContent = `${arrivals.length} visit${arrivals.length === 1 ? '' : 's'}`;
+      const arrivalBody = el('today-arrivals');
+      arrivalBody.replaceChildren();
+      if (!arrivals.length) {
+        const row = arrivalBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.textContent = 'No bookings today.';
+      } else arrivals.forEach(visit => {
+        const row = arrivalBody.insertRow();
+        [visit.slot, visit.name, visit.queue, visit.arrived_at, visit.scan_status, visit.sensor_status, visit.height_cm == null ? '—' : visit.height_cm + ' cm', visit.weight_kg == null ? '—' : visit.weight_kg + ' kg', visit.bmi ?? '—'].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+      });
+      el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
+      if (patient) {
+        value('patient-name', patient.name); value('queue-number', patient.queue_number);
+        value('appointment-id', '#' + patient.appointment_id);
+        value('height', patient.height_cm); value('weight', patient.weight_kg); value('bmi', patient.bmi);
+      } else { ['height','weight','bmi'].forEach(id => value(id, null)); }
+      el('activate-sensors').disabled = !patient || !data.sensor_online || !data.height_calibrated || data.sensor_active || data.status === 'done';
+      if (data.status === 'measuring') message('Sensors active. Ask the patient to step away, then stand still under the height sensor.');
+      else if (data.status === 'done') message('Measurements saved and shared with doctor, admin and patient.');
+      else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Object prototype mode is active; no patient height will be saved.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
+      else message('Waiting for a booking QR scan.');
+    } catch (error) { message(error.message); }
+  }
+  async function action(url) {
+    try {
+      const response = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Action failed.');
+      message(data.message); await refresh(); return true;
+    } catch (error) { message(error.message); return false; }
+  }
+  el('camera-toggle').addEventListener('click', async () => {
+    if (previewVisible) {
+      if (await action(root.dataset.cameraStopUrl)) closePreview();
+    } else if (await action(root.dataset.cameraStartUrl) && !previewVisible) openPreview();
+  });
+  el('activate-sensors').addEventListener('click', () => action(root.dataset.activateUrl));
+  el('reset-station').addEventListener('click', () => action(root.dataset.resetUrl));
+  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+});

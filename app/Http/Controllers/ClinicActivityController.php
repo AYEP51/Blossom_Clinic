@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Appointment;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ClinicActivityController extends Controller
+{
+    public function latestVitals(Request $request)
+    {
+        $user = $request->user();
+        abort_unless(in_array($user->role, ['patient', 'doctor', 'admin'], true), 403);
+        $query = Appointment::with('patient')->whereDate('appointment_date', today())
+            ->where('appointment_status', '!=', 'cancelled');
+        if ($user->role === 'patient') {
+            abort_unless($user->patient, 403);
+            $query->where('patient_id', $user->patient->id)->orderByDesc('id');
+        } elseif ($user->role === 'doctor') {
+            abort_unless($user->doctor, 403);
+            $query->where('doctor_id', $user->doctor->id)->orderByDesc('vitals_recorded_at')->orderByDesc('id');
+        } else {
+            $query->whereNotNull('vitals_recorded_at')->orderByDesc('vitals_recorded_at');
+        }
+        $appointment = $query->first();
+        return response()->json(['appointment' => $appointment ? [
+            'id' => $appointment->id,
+            'patient_name' => $user->role === 'patient' ? null : $appointment->patient->patient_name,
+            'height_cm' => $appointment->height_cm === null ? null : (float) $appointment->height_cm,
+            'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
+            'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
+            'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
+        ] : null]);
+    }
+
+    public function index(Request $request)
+    {
+        $items = DB::table('clinic_notifications')->where('user_id', $request->user()->id);
+        return response()->json([
+            'items' => (clone $items)->orderByDesc('id')->limit(30)->get(),
+            'unread' => (clone $items)->whereNull('read_at')->count(),
+        ]);
+    }
+
+    public function read(Request $request)
+    {
+        DB::table('clinic_notifications')->where('user_id', $request->user()->id)
+            ->whereNull('read_at')->update(['read_at' => now()]);
+        return response()->json(['ok' => true]);
+    }
+
+    public function vitals(Request $request)
+    {
+        $data = $request->validate([
+            'qr_code' => ['required', 'string', 'max:42'],
+            'height_cm' => ['required', 'numeric', 'between:50,230'],
+            'weight_kg' => ['sometimes', 'nullable', 'numeric', 'between:2,350'],
+            'station_id' => ['required', 'integer', 'in:1'],
+        ]);
+
+        return DB::transaction(function () use ($data) {
+            $appointment = Appointment::whereHas('qrCode', fn ($query) => $query
+                ->where('qr_code', strtoupper(trim($data['qr_code'])))
+                ->where('status', 'checked_in'))->lockForUpdate()->firstOrFail();
+            abort_unless($appointment->appointment_date->isToday()
+                && in_array($appointment->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true),
+                409, 'An active checked-in visit is required.');
+
+            $station = DB::table('iot_stations')->where('id', $data['station_id'])->lockForUpdate()->first();
+            abort_unless($station && (int) $station->appointment_id === $appointment->id && $station->sensor_active,
+                409, 'Activate sensors for this patient at the staff station first.');
+            abort_if($station->height_prototype_mode, 409, 'Prototype object readings cannot be saved as patient measurements.');
+
+            $height = (float) $data['height_cm'];
+            $weight = isset($data['weight_kg']) ? (float) $data['weight_kg'] : null;
+            $bmi = $weight === null ? null : round($weight / (($height / 100) ** 2), 2);
+            $appointment->update([
+                'height_cm' => $height, 'weight_kg' => $weight, 'bmi' => $bmi,
+                'vitals_recorded_at' => now(),
+            ]);
+            DB::table('iot_stations')->where('id', $data['station_id'])->update([
+                'sensor_active' => false, 'status' => 'done',
+                'measured_at' => now(), 'updated_at' => now(),
+            ]);
+            return response()->json([
+                'message' => 'Measurements saved', 'appointment_id' => $appointment->id,
+                'height_cm' => $height, 'weight_kg' => $weight, 'bmi' => $bmi,
+            ]);
+        });
+    }
+}

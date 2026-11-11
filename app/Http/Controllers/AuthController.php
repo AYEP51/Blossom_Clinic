@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\ClinicProfile;
+use App\Support\ClinicInputRules;
+use App\Services\GoogleClinicMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -166,6 +168,7 @@ class AuthController extends Controller
 
     public function sendResetLink(Request $request)
 {
+    $request->merge(['email'=>strtolower(trim((string)$request->input('email')))]);
     // Forgot password code: creates a 6-digit reset code for the registered email.
     $validated = $request->validate([
         'email' => ['required', 'string', $this->emailFormatRule(), 'exists:users,email'],
@@ -181,10 +184,11 @@ class AuthController extends Controller
         ]
     );
 
-    Mail::raw("Your Blossom Clinic password reset code is: {$code}", function ($message) use ($validated) {
-        $message->to($validated['email'])
-            ->subject('Blossom Clinic Password Reset Code');
-    });
+    try {
+        app(\App\Services\GoogleClinicMail::class)->send($validated['email'], 'Blossom Clinic Password Reset Code', "Your password reset code is {$code}. It expires in 15 minutes.");
+    } catch (\Throwable $e) {
+        return back()->withErrors(['email' => 'Email delivery is unavailable. Please contact the clinic to reconnect its Gmail sender.']);
+    }
 
     $request->session()->put('password_reset_email', $validated['email']);
     $request->session()->forget('password_reset_verified');
@@ -271,9 +275,12 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', 'Password updated. Please sign in with your new password.');
     }
 
-    public function register(Request $request)
+    public function register(Request $request, GoogleClinicMail $mail)
     {
         // Patient registration function: creates user login and patient profile records.
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
         $googleSignup = $request->session()->get('google_signup');
         $isGoogleSignup = is_array($googleSignup)
             && ($googleSignup['expires_at'] ?? 0) >= now()->timestamp
@@ -286,11 +293,11 @@ class AuthController extends Controller
         }
 
         $rules = [
-            'name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
-            'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
-            'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
+            'name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => ['required', ...ClinicInputRules::myKad(), 'unique:patients,ic_number'],
+            'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->emailFormatRule(), 'unique:users,email', 'unique:patients,email'],
-            'gender' => ['required', Rule::in(['Male', 'Female'])],
+            'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
         ];
@@ -301,6 +308,27 @@ class AuthController extends Controller
 
         if ($isGoogleSignup && ! hash_equals($googleSignup['email'], Str::lower(trim($validated['email'])))) {
             return back()->withErrors(['email' => 'Use the Gmail address verified by Google to finish this registration.']);
+        }
+
+        if (! $isGoogleSignup) {
+            if (! $mail->connected()) {
+                return back()->withErrors(['email' => 'Gmail verification is temporarily unavailable. Ask the clinic to connect its Gmail sender, or use Sign in with Google.'])->onlyInput('name', 'ic_number', 'phone_number', 'email', 'gender', 'date_of_birth', 'address');
+            }
+            $code = (string) random_int(100000, 999999);
+            try {
+                $mail->send($validated['email'], 'Blossom Clinic registration code', "Your Blossom Clinic registration code is {$code}. It expires in 10 minutes.");
+            } catch (\Throwable $exception) {
+                report($exception);
+                return back()->withErrors(['email' => 'We could not send a code to this Gmail address. Check the address or use Sign in with Google.'])->onlyInput('name', 'ic_number', 'phone_number', 'email', 'gender', 'date_of_birth', 'address');
+            }
+            $request->session()->put('pending_registration', [
+                'details' => collect($validated)->except(['password', 'password_confirmation'])->all(),
+                'password_hash' => Hash::make($validated['password']),
+                'code_hash' => Hash::make($code),
+                'expires_at' => now()->addMinutes(10)->timestamp,
+                'attempts' => 0,
+            ]);
+            return redirect()->route('register.verify')->with('status', 'We sent a code to '.$validated['email'].'. Your account will be created after verification.');
         }
 
         $user = DB::transaction(function () use ($validated, $isGoogleSignup, $googleSignup) {
@@ -335,6 +363,72 @@ class AuthController extends Controller
         return redirect()->route('patient.dashboard');
     }
 
+    public function showRegistrationVerification(Request $request)
+    {
+        $pending = $request->session()->get('pending_registration');
+        if (! is_array($pending)) return redirect()->route('register');
+        return view('auth.verify-registration', ['email' => $pending['details']['email']]);
+    }
+
+    public function verifyRegistration(Request $request)
+    {
+        $validated = $request->validate(['code' => ['required', 'digits:6']]);
+        $pending = $request->session()->get('pending_registration');
+        if (! is_array($pending)) return redirect()->route('register')->withErrors(['email' => 'Start registration again to receive a new code.']);
+        if (($pending['expires_at'] ?? 0) < now()->timestamp || ($pending['attempts'] ?? 0) >= 5) {
+            $request->session()->forget('pending_registration');
+            return redirect()->route('register')->withErrors(['email' => 'Registration code expired. Please register again.']);
+        }
+        $pending['attempts']++;
+        $request->session()->put('pending_registration', $pending);
+        if (! Hash::check($validated['code'], $pending['code_hash'])) {
+            return back()->withErrors(['code' => 'Incorrect verification code.']);
+        }
+        $details = $pending['details'];
+        if (User::where('email', $details['email'])->exists()
+            || Patient::where('email', $details['email'])->orWhere('ic_number', $details['ic_number'])->exists()) {
+            $request->session()->forget('pending_registration');
+            return redirect()->route('register')->withErrors(['email' => 'This account or IC was registered while you were verifying. Please sign in or contact the clinic.']);
+        }
+        $user = DB::transaction(function () use ($details, $pending) {
+            $user = User::create([
+                'name' => $details['name'], 'email' => $details['email'],
+                'email_verified_at' => now(), 'role' => 'patient',
+                'password' => $pending['password_hash'],
+            ]);
+            Patient::create([
+                'user_id' => $user->id, 'patient_name' => $details['name'],
+                'ic_number' => $details['ic_number'], 'phone_number' => $details['phone_number'],
+                'email' => $details['email'], 'gender' => $details['gender'],
+                'date_of_birth' => $details['date_of_birth'] ?? null,
+                'address' => $details['address'] ?? null,
+            ]);
+            return $user;
+        });
+        $request->session()->forget('pending_registration');
+        Auth::login($user);
+        $request->session()->regenerate();
+        return redirect()->route('patient.dashboard')->with('status', 'Gmail verified. Your Blossom Clinic account is ready.');
+    }
+
+    public function resendRegistrationCode(Request $request, GoogleClinicMail $mail)
+    {
+        $pending = $request->session()->get('pending_registration');
+        if (! is_array($pending)) return redirect()->route('register');
+        $code = (string) random_int(100000, 999999);
+        try {
+            $mail->send($pending['details']['email'], 'Blossom Clinic registration code', "Your new Blossom Clinic registration code is {$code}. It expires in 10 minutes.");
+        } catch (\Throwable $exception) {
+            report($exception);
+            return back()->withErrors(['code' => 'Code delivery is unavailable. Please try again later.']);
+        }
+        $pending['code_hash'] = Hash::make($code);
+        $pending['expires_at'] = now()->addMinutes(10)->timestamp;
+        $pending['attempts'] = 0;
+        $request->session()->put('pending_registration', $pending);
+        return back()->with('status', 'A new code was sent to '.$pending['details']['email'].'.');
+    }
+
     public function logout(Request $request)
     {
         // Logout function: removes current session and returns user to login page.
@@ -352,6 +446,7 @@ class AuthController extends Controller
         return match ($user->role) {
             'doctor' => route('doctor.dashboard'),
             'admin' => route('admin.dashboard'),
+            'staff' => route('staff.dashboard'),
             default => route('patient.dashboard'),
         };
     }
@@ -373,9 +468,7 @@ class AuthController extends Controller
         return [
             'email.regex' => 'Please insert a valid Gmail address, for example haziq@gmail.com.',
             'email.exists' => 'This email is not registered in Blossom Clinic.',
-            'name.regex' => 'Please insert full name using alphabet characters only, for example Nur Aisyah.',
-            'ic_number.regex' => 'Please insert IC/passport using letters, numbers, or dash only.',
-            'phone_number.regex' => 'Please insert phone number using Malaysia format, for example 0123456789 or +60123456789.',
+            ...ClinicInputRules::messages(),
             'password.min' => 'Password must have at least 8 characters.',
             'password.letters' => 'Password must include alphabet letters.',
             'password.numbers' => 'Password must include at least one number.',

@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \App\Models\User::updating(function ($user) {
+            if ($user->isDirty('email')) { $user->email_verified_at = null; $user->email_second_factor = false; }
+        });
     }
 }

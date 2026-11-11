@@ -26,8 +26,8 @@
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.payments.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, method, amount, queue, or status">
-                <button class="btn btn-secondary" type="submit">Search</button>
-                @if ($search)
+                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="pending" @selected(request("status") === "pending")>Pending</option><option value="paid" @selected(request("status") === "paid")>Paid</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option><option value="failed" @selected(request("status") === "failed")>Failed</option><option value="refunded" @selected(request("status") === "refunded")>Refunded</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+                @if ($search || request("status"))
                     <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
                 @endif
             </form>

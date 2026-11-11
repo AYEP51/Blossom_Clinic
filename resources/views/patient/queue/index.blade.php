@@ -32,7 +32,7 @@
 
             <div class="panel announcement">
                 <h2>Queue Reminder</h2>
-                <p>{{ $patientsAhead }} patient{{ $patientsAhead === 1 ? '' : 's' }} ahead of you. The timeline refreshes every 15 seconds and estimates five minutes per consultation.</p>
+                <p>{{ $patientsAhead }} patient{{ $patientsAhead === 1 ? '' : 's' }} ahead of you. The timeline refreshes every 15 seconds and estimates 10–20 minutes per consultation.</p>
             </div>
         </section>
 

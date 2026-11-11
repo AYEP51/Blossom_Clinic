@@ -9,8 +9,8 @@
 <section class="panel">
     <div class="panel-title">
         <div>
-            <h2>{{ $bank }} Secure Payment</h2>
-            <p class="muted">Online banking verification</p>
+            <h2>{{ $bank }} Test Payment</h2>
+            <p class="muted">Local payment demonstration. No real money is charged.</p>
         </div>
         <span class="status-pill warning">Demo OTP</span>
     </div>
@@ -25,32 +25,21 @@
 
 <section class="panel" style="margin-top:18px;">
     <div class="panel-title">
-        <h2>Payment Authorization</h2>
+        <h2>Demonstration Code</h2>
     </div>
 
     <form class="form-stack" method="POST" action="{{ route('patient.payment.checkout.sendOtp', $payment) }}">
         @csrf
         <input type="hidden" name="bank" value="{{ $bank }}">
 
-        <div class="form-grid">
-            <div class="field">
-                <label>Online Banking Username</label>
-                <input type="text" name="bank_username" value="{{ old('bank_username', session('payment_bank_username_' . $payment->id)) }}" required>
-            </div>
-
-            <div class="field">
-                <label>Online Banking Password</label>
-                <input type="password" name="bank_password" required>
-            </div>
-        </div>
-
-        <button class="btn btn-secondary" type="submit">Send OTP Code</button>
+        <p class="muted">Never enter your bank username, password, or real TAC code here.</p>
+        <button class="btn btn-secondary" type="submit">Generate Demo Code</button>
     </form>
 
     @if(session('payment_otp_demo'))
         <div class="alert-toast success" style="margin-top:12px;">
             <i data-lucide="key-round"></i>
-            <strong>OTP Code: {{ session('payment_otp_demo') }}</strong>
+            <strong>Demo code: {{ session('payment_otp_demo') }}</strong>
         </div>
     @endif
 
@@ -58,23 +47,21 @@
         @csrf
 
         <input type="hidden" name="bank" value="{{ $bank }}">
-        <input type="hidden" name="bank_username" value="{{ old('bank_username', session('payment_bank_username_' . $payment->id)) }}">
-        <input type="hidden" name="bank_password" value="demo-password">
 
         <div class="form-grid">
             <div class="field">
-                <label>OTP / TAC Code</label>
+                <label>Demo code</label>
                 <input type="text" name="otp" maxlength="6" placeholder="Example: 511913" required>
             </div>
         </div>
 
         <div class="alert-toast success" style="margin-top:12px;">
             <i data-lucide="shield-check"></i>
-            <strong>This is only a simulated payment screen. No real banking information is processed.</strong>
+            <strong>This is a simulated payment. No real banking information is processed or money charged.</strong>
         </div>
 
         <div class="action-bar" style="margin-top:18px;">
-            <button class="btn btn-primary" type="submit">Confirm Payment</button>
+            <button class="btn btn-primary" type="submit">Complete Demo Payment</button>
             <a class="btn btn-secondary" href="{{ route('patient.payments.index') }}">Cancel</a>
         </div>
     </form>

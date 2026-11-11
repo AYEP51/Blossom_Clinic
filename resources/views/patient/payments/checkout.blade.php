@@ -10,7 +10,7 @@
     <div class="panel-title">
         <div>
             <h2>Blossom Clinic FPX Payment</h2>
-            <p class="muted">Complete your appointment payment to activate your queue number.</p>
+            <p class="muted">Settle your consultation invoice to complete your visit.</p>
         </div>
         <span class="status-pill warning"> Payment BlossomClinic</span>
     </div>

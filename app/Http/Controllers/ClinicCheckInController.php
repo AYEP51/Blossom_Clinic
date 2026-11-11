@@ -17,7 +17,9 @@ class ClinicCheckInController extends Controller
     {
         $validated = $request->validate([
             'qr_code' => ['required', 'string', 'max:42'],
+            'station_id' => ['sometimes', 'integer', 'in:1'],
         ]);
+        $stationId = $validated['station_id'] ?? null;
         $qrValue = strtoupper(trim($validated['qr_code']));
         $qrCodeId = PatientQrCode::where('qr_code', $qrValue)->value('id');
 
@@ -26,7 +28,7 @@ class ClinicCheckInController extends Controller
         }
 
         $result = Cache::lock('clinic-queue-check-in-' . today()->toDateString(), 10)
-            ->block(5, fn () => DB::transaction(function () use ($qrCodeId) {
+            ->block(5, fn () => DB::transaction(function () use ($qrCodeId, $stationId) {
                 $qrCode = PatientQrCode::whereKey($qrCodeId)->lockForUpdate()->first();
                 if (! $qrCode) {
                     return ['code' => 404, 'body' => ['message' => 'Booking QR code was not found.']];
@@ -40,13 +42,25 @@ class ClinicCheckInController extends Controller
                     return ['code' => 404, 'body' => ['message' => 'Booking QR code was not found.']];
                 }
 
+                $station = $stationId ? DB::table('iot_stations')->where('id', $stationId)->lockForUpdate()->first() : null;
+                if ($stationId && ! $station) {
+                    return ['code' => 404, 'body' => ['message' => 'Clinic station was not found.']];
+                }
+                if ($station && ! $station->camera_active && (int) $station->appointment_id !== $appointment->id) {
+                    return ['code' => 409, 'body' => ['message' => 'Start the camera on the staff dashboard before scanning a QR.']];
+                }
+                if ($station && $station->appointment_id && $station->appointment_id !== $appointment->id
+                    && in_array($station->status, ['scanned', 'measuring'], true)) {
+                    return ['code' => 409, 'body' => ['message' => 'Finish or reset the current patient at the staff station first.']];
+                }
+
                 $queue = ClinicQueue::where('appointment_id', $appointment->id)->lockForUpdate()->first();
                 if (! $queue) {
                     return ['code' => 409, 'body' => ['message' => 'This booking has no queue record. Please contact the clinic.']];
                 }
 
-                if ($appointment->payment?->payment_status !== 'paid') {
-                    return ['code' => 409, 'body' => ['message' => 'This booking has not been paid.']];
+                if ($appointment->appointment_status === 'cancelled' || $qrCode->status === 'revoked') {
+                    return ['code' => 409, 'body' => ['message' => 'This booking has been cancelled.']];
                 }
 
                 if (in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
@@ -55,6 +69,16 @@ class ClinicCheckInController extends Controller
                             'status' => 'checked_in',
                             'scanned_at' => $queue->check_in_time ?? now(),
                             'revoked_at' => null,
+                        ]);
+                    }
+
+                    if ($station && $queue->queue_status !== 'completed'
+                        && (int) $station->appointment_id !== $appointment->id) {
+                        DB::table('iot_stations')->where('id', $stationId)->update([
+                            'appointment_id' => $appointment->id, 'sensor_active' => false,
+                            'camera_active' => false, 'qr_visible' => false,
+                            'status' => $appointment->vitals_recorded_at ? 'done' : 'scanned',
+                            'scanned_at' => now(), 'updated_at' => now(),
                         ]);
                     }
 
@@ -98,6 +122,13 @@ class ClinicCheckInController extends Controller
                     'scanned_at' => $checkedInAt,
                 ]);
                 $appointment->update(['appointment_status' => 'waiting']);
+                if ($station) {
+                    DB::table('iot_stations')->where('id', $stationId)->update([
+                        'appointment_id' => $appointment->id, 'sensor_active' => false, 'camera_active' => false, 'qr_visible' => false,
+                        'status' => 'scanned', 'scanned_at' => $checkedInAt,
+                        'measured_at' => null, 'updated_at' => now(),
+                    ]);
+                }
 
                 return ['code' => 200, 'body' => [
                     'message' => 'Patient checked in successfully.',

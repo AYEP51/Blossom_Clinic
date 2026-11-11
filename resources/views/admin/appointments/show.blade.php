@@ -20,7 +20,10 @@
             <div class="detail-item"><span>Time</span><strong>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</strong></div>
             <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }}</strong></div>
             <div class="detail-item"><span>Queue</span><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></div>
-            <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $appointment->appointment_status) }}</strong></div>
+            <div class="detail-item"><span>Height</span><strong>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : 'Not recorded' }}</strong></div>
+            <div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div>
+            <div class="detail-item"><span>BMI</span><strong>{{ $appointment->bmi ?? 'Not recorded' }}</strong></div>
+            <div class="detail-item"><span>Status</span><strong>{{ $appointment->careStatus() }}</strong></div>
             <div class="detail-item"><span>Symptoms</span><strong>{{ implode(', ', $appointment->symptom_details ?? []) }}</strong></div>
             <div class="detail-item"><span>Reason</span><strong>{{ $appointment->reason ?? '-' }}</strong></div>
         </div>

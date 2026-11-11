@@ -17,14 +17,17 @@ Route::middleware('guest')->group(function () {
     Route::get('/auth/google/redirect', [AuthController::class, 'redirectToGoogle'])->middleware('throttle:10,1')->name('auth.google.redirect');
     Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:10,1')->name('auth.google.callback');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:3,1')->name('password.email');
     Route::get('/forgot-password/verify', [AuthController::class, 'showPasswordVerification'])->name('password.verify');
-    Route::post('/forgot-password/verify', [AuthController::class, 'verifyPasswordCode'])->name('password.verify.store');
+    Route::post('/forgot-password/verify', [AuthController::class, 'verifyPasswordCode'])->middleware('throttle:6,1')->name('password.verify.store');
     Route::get('/forgot-password/new-password', [AuthController::class, 'showNewPassword'])->name('password.new');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:3,1')->name('register.store');
+    Route::get('/register/verify', [AuthController::class, 'showRegistrationVerification'])->name('register.verify');
+    Route::post('/register/verify', [AuthController::class, 'verifyRegistration'])->middleware('throttle:6,1')->name('register.verify.store');
+    Route::post('/register/verify/resend', [AuthController::class, 'resendRegistrationCode'])->middleware('throttle:3,1')->name('register.verify.resend');
 });
 
 // Logout route: clears the logged-in user session.
@@ -41,8 +44,8 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::post('/appointments/{appointment}/payment', [PatientController::class, 'pay'])->name('payment.pay');
     Route::get('/payments/{payment}/checkout', [PaymentController::class, 'checkout'])->name('payment.checkout');
     Route::match(['get', 'post'], '/payments/{payment}/checkout/confirm', [PaymentController::class, 'confirmLocalCheckout'])->name('payment.checkout.confirm');
-    Route::post('/payments/{payment}/checkout/send-otp', [PaymentController::class, 'sendPaymentOtp'])->name('payment.checkout.sendOtp');
-    Route::post('/payments/{payment}/checkout/complete', [PaymentController::class, 'completeLocalCheckout'])->name('payment.checkout.complete');
+    Route::post('/payments/{payment}/checkout/send-otp', [PaymentController::class, 'sendPaymentOtp'])->middleware('throttle:3,1')->name('payment.checkout.sendOtp');
+    Route::post('/payments/{payment}/checkout/complete', [PaymentController::class, 'completeLocalCheckout'])->middleware('throttle:6,1')->name('payment.checkout.complete');
     Route::post('/payments/{payment}/checkout/cancel', [PaymentController::class, 'cancelLocalCheckout'])->name('payment.checkout.cancel');
     Route::get('/payments/{payment}/return', [PaymentController::class, 'gatewayReturn'])->name('payment.return');
     Route::get('/payments/{payment}/receipt', [PatientController::class, 'receipt'])->name('payments.receipt');
@@ -50,6 +53,7 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/appointments/{appointment}/queue/activation', [PatientController::class, 'queueActivation'])->name('queue.activation');
     Route::post('/appointments/{appointment}/queue/scan', [PatientController::class, 'scanQr'])->name('queue.scan');
     Route::get('/appointments/{appointment}/queue/status', [PatientController::class, 'queueStatus'])->name('queue.status');
+    Route::get('/appointments/{appointment}/queue/live', [PatientController::class, 'queueLive'])->name('queue.live');
     Route::get('/appointments/{appointment}/queue/progress', [PatientController::class, 'queueProgress'])->name('queue.progress');
     Route::get('/history', [PatientController::class, 'history'])->name('history');
     Route::get('/records', [PatientController::class, 'records'])->name('records.index');
@@ -80,7 +84,13 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
 
 // Admin routes: dashboard, account management, appointments, queue, payments, and reports.
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/staff', [\App\Http\Controllers\StaffStationController::class, 'staffAccounts'])->name('staff.index');
+    Route::post('/staff', [\App\Http\Controllers\StaffStationController::class, 'createStaff'])->name('staff.store');
+    Route::get('/staff/{staff}/edit', [\App\Http\Controllers\StaffStationController::class, 'editStaff'])->name('staff.edit');
+    Route::put('/staff/{staff}', [\App\Http\Controllers\StaffStationController::class, 'updateStaff'])->name('staff.update');
+    Route::delete('/staff/{staff}', [\App\Http\Controllers\StaffStationController::class, 'deleteStaff'])->name('staff.destroy');
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard/flow', [AdminController::class, 'flowSnapshot'])->name('dashboard.flow');
     Route::get('/patients', [AdminController::class, 'patients'])->name('patients.index');
     Route::get('/patients/create', [AdminController::class, 'createPatient'])->name('patients.create');
     Route::post('/patients', [AdminController::class, 'storePatient'])->name('patients.store');
@@ -120,3 +130,32 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
 });
+
+Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\StaffStationController::class, 'dashboard'])->name('dashboard');
+    Route::get('/profile', [\App\Http\Controllers\StaffStationController::class, 'profile'])->name('profile');
+    Route::put('/profile', [\App\Http\Controllers\StaffStationController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/station/status', [\App\Http\Controllers\StaffStationController::class, 'status'])->name('station.status');
+    Route::post('/station/camera/start', [\App\Http\Controllers\StaffStationController::class, 'startCamera'])->name('station.camera.start');
+    Route::post('/station/camera/stop', [\App\Http\Controllers\StaffStationController::class, 'stopCamera'])->name('station.camera.stop');
+    Route::post('/station/activate', [\App\Http\Controllers\StaffStationController::class, 'activate'])->name('station.activate');
+    Route::post('/station/reset', [\App\Http\Controllers\StaffStationController::class, 'reset'])->name('station.reset');
+});
+
+
+Route::get('/clinic/vitals/latest', [\App\Http\Controllers\ClinicActivityController::class, 'latestVitals'])->middleware('auth')->name('clinic.vitals.latest');
+
+Route::middleware('auth')->group(function () {
+    $c = \App\Http\Controllers\AccountSettingsController::class;
+    Route::get('/account/settings', [$c,'index'])->name('account.settings');
+    Route::post('/account/preferences', [$c,'preferences'])->name('account.preferences');
+    Route::get('/account/identity/{id}', [$c,'document'])->name('account.identity.document');
+    Route::post('/account/identity/{id}', [$c,'review'])->name('account.identity.review');
+    Route::get('/auth/gmail-sender', [$c,'connect'])->name('account.gmail.connect');
+    Route::get('/auth/gmail-sender/callback', [$c,'callback'])->name('account.gmail.callback');
+    Route::get('/account/verify', [$c,'challenge'])->name('account.challenge');
+    Route::post('/account/verify/send', [$c,'sendCode'])->middleware('throttle:3,1')->name('account.challenge.send');
+    Route::post('/account/verify', [$c,'verifyCode'])->middleware('throttle:6,1')->name('account.challenge.verify');
+});
+
+Route::get('/search', [\App\Http\Controllers\ClinicSearchController::class, 'index'])->middleware('auth')->name('clinic.search');

@@ -59,6 +59,7 @@
                             <th>Symptoms</th>
                             <th>Payment</th>
                             <th>Queue</th>
+                            <th>Height / Weight / BMI</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -69,13 +70,14 @@
                                 <td>{{ $appointment->appointment_date->format('M d, Y') }}<br>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</td>
                                 <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
                                 <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
+                                <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'After consultation' }}</span></td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
+                                <td>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : '—' }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
+                                <td>{{ $appointment->careStatus() }}</td>
                                 <td class="action-bar">
-                                    @if ($appointment->payment?->payment_status === 'pending')
+                                    @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
-                                    @elseif ($appointment->payment?->payment_status === 'paid' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+                                    @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Booking QR &amp; status</a>
                                     @elseif ($appointment->qrCode?->status === 'revoked')
                                         <span class="status-pill warning">QR revoked</span>
@@ -86,7 +88,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7">No appointments yet.</td>
+                                <td colspan="8">No appointments yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

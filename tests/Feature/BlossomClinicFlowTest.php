@@ -90,7 +90,7 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->post(route('register.store'), [
             'name' => 'Aisha Noor',
-            'ic_number' => 'BC-G-' . strtoupper(Str::random(10)),
+            'ic_number' => '900101' . random_int(100000, 999999),
             'phone_number' => '0123456789',
             'email' => $email,
             'gender' => 'Female',
@@ -109,6 +109,64 @@ class BlossomClinicFlowTest extends TestCase
         $this->post(route('logout'))->assertRedirect(route('login'));
         $this->get(route('auth.google.callback'))->assertRedirect(route('patient.dashboard'));
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_manual_registration_creates_no_account_until_gmail_code_is_verified(): void
+    {
+        $mail = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+        $mail->shouldReceive('connected')->once()->andReturn(true);
+        $sentCode = null;
+        $mail->shouldReceive('send')->once()->andReturnUsing(function ($to, $subject, $body) use (&$sentCode) {
+            preg_match('/code is (\d{6})/', $body, $match);
+            $sentCode = $match[1] ?? null;
+        });
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $mail);
+        $email = 'verified-' . Str::lower(Str::random(10)) . '@gmail.com';
+        $ic = '900101' . random_int(100000, 999999);
+
+        $this->post(route('register.store'), [
+            'name' => 'Nur Aisyah', 'ic_number' => $ic,
+            'phone_number' => '0123456789', 'email' => $email,
+            'gender' => 'Female', 'password' => 'ClinicSecret@123',
+            'password_confirmation' => 'ClinicSecret@123',
+        ])->assertRedirect(route('register.verify'));
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->assertNotNull($sentCode);
+        $this->get(route('register.verify'))->assertOk()->assertSee($email);
+        $this->post(route('register.verify.store'), ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+
+        $this->post(route('register.verify.store'), ['code' => $sentCode])
+            ->assertRedirect(route('patient.dashboard'));
+        $user = User::where('email', $email)->firstOrFail();
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertTrue(Hash::check('ClinicSecret@123', $user->password));
+        $this->assertDatabaseHas('patients', ['user_id' => $user->id, 'ic_number' => $ic]);
+    }
+
+    public function test_profile_verification_sends_a_code_to_the_signed_in_email(): void
+    {
+        $email = 'profile-verify-' . Str::lower(Str::random(8)) . '@gmail.com';
+        $user = User::create([
+            'name' => 'Profile Verify Patient', 'email' => $email,
+            'role' => 'patient', 'password' => 'ClinicSecret@123',
+        ]);
+        $mail = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+        $mail->shouldReceive('connected')->andReturn(true);
+        $code = null;
+        $mail->shouldReceive('send')->once()->andReturnUsing(function ($to, $subject, $body) use ($email, &$code) {
+            $this->assertSame($email, $to);
+            preg_match('/code is (\d{6})/', $body, $match);
+            $code = $match[1] ?? null;
+        });
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $mail);
+
+        $this->actingAs($user)->post(route('account.challenge.send'))->assertSessionHas('status');
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertNotNull($code);
+        $this->post(route('account.challenge.verify'), ['code' => $code])
+            ->assertRedirect(route('account.settings'));
+        $this->assertNotNull($user->fresh()->email_verified_at);
     }
 
     public function test_admin_can_record_an_expense_used_in_the_finance_dashboard(): void
@@ -142,12 +200,16 @@ class BlossomClinicFlowTest extends TestCase
         $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
         $doctor = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail()->doctor;
         $date = today()->toDateString();
+        $slot = '18:30:00';
+        while (Appointment::where('active_slot_key', ClinicCodes::activeSlotKey($date, $slot))->exists()) {
+            $slot = \Carbon\Carbon::parse($slot)->addMinute()->format('H:i:s');
+        }
         $appointment = Appointment::create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
             'appointment_date' => $date,
-            'appointment_time' => '18:30:00',
-            'active_slot_key' => ClinicCodes::activeSlotKey($date, '18:30:00'),
+            'appointment_time' => $slot,
+            'active_slot_key' => ClinicCodes::activeSlotKey($date, $slot),
             'symptom_details' => ['Fever'],
             'reason' => 'Scanner check-in feature test',
             'appointment_status' => 'awaiting_qr_scan',
@@ -230,6 +292,13 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_forgot_password_uses_same_site_verification_flow(): void
     {
+        $messageBody = '';
+        $this->mock(\App\Services\GoogleClinicMail::class, function ($mock) use (&$messageBody) {
+            $mock->shouldReceive('send')->once()->withArgs(function ($to, $subject, $body) use (&$messageBody) {
+                $messageBody = $body;
+                return $to === 'patient.blossom@gmail.com' && str_contains($subject, 'Password Reset');
+            });
+        });
         $this->get(route('password.request'))->assertOk()->assertSee('Reset Password');
 
         $this->post(route('password.email'), ['email' => 'patient.blossom@gmail.com'])
@@ -237,9 +306,7 @@ class BlossomClinicFlowTest extends TestCase
             ->assertSessionHas('password_reset_email', 'patient.blossom@gmail.com')
             ->assertSessionHas('status');
 
-        $transport = app('mail.manager')->mailer()->getSymfonyTransport();
-        $messageBody = $transport->messages()->last()->getOriginalMessage()->getTextBody();
-        preg_match('/code is: (\d{6})/', $messageBody, $matches);
+        preg_match('/code is (\d{6})/', $messageBody, $matches);
         $this->assertArrayHasKey(1, $matches, 'The reset email should include a six-digit code.');
         $code = $matches[1];
 
@@ -267,8 +334,9 @@ class BlossomClinicFlowTest extends TestCase
             ->assertSessionHasErrors('appointment_time');
     }
 
-    public function test_cancelled_payment_releases_appointment_slot(): void
+    public function test_booking_reserves_slot_without_upfront_payment(): void
     {
+        $this->travelTo(\Carbon\Carbon::today()->setTime(8, 0));
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $date = today()->toDateString();
 
@@ -290,18 +358,92 @@ class BlossomClinicFlowTest extends TestCase
             ->latest('id')
             ->firstOrFail();
 
-        $this->actingAs($user)
-            ->post(route('patient.payment.checkout.cancel', $appointment->payment))
-            ->assertRedirect(route('patient.appointments.index'));
+        $this->assertNull($appointment->payment);
+        $this->assertSame('active', $appointment->qrCode->status);
+        $this->assertSame('awaiting_scan', $appointment->queue->queue_status);
+        $this->actingAs($user)->post(route('patient.appointments.store'), [
+            'appointment_time'=>'12:30', 'symptom_details'=>['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+        $this->travelBack();
+    }
 
-        $response = $this->actingAs($user)
-            ->post(route('patient.appointments.store'), [
-                'appointment_time' => '12:30',
-                'symptom_details' => ['Headache'],
-                'reason' => 'Released slot test',
-            ]);
+    public function test_booking_rejects_elapsed_slots_on_the_server(): void
+    {
+        $this->travelTo(\Carbon\Carbon::today()->setTime(13, 0));
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
+        $this->actingAs($user)->get(route('patient.appointments.create'))
+            ->assertOk()->assertDontSee('value="12:00"', false);
+        $this->post(route('patient.appointments.store'), [
+            'appointment_time' => '12:00', 'symptom_details' => ['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+        $this->travelBack();
+    }
 
-        $newAppointment = $user->patient->appointments()->latest('id')->first();
-        $response->assertRedirect(route('patient.payment', $newAppointment));
+    public function test_booking_is_closed_on_sunday(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-09 10:00:00'));
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
+        $this->actingAs($user)->get(route('patient.appointments.create'))
+            ->assertOk()->assertSee('No booking slots left today');
+        $this->post(route('patient.appointments.store'), [
+            'appointment_time' => '12:00', 'symptom_details' => ['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+        $this->travelBack();
+    }
+
+    public function test_dropdown_only_shows_remaining_slots_before_ten_pm(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 21:00:00'));
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
+
+        $this->actingAs($user)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('<select id="appointment_time"', false)
+            ->assertSee('value="21:30"', false)
+            ->assertDontSee('value="22:00"', false)
+            ->assertDontSee('value="20:30"', false);
+        $this->post(route('patient.appointments.store'), [
+            'appointment_time' => '20:30',
+            'symptom_details' => ['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 22:00:00'));
+        $this->get(route('patient.appointments.create'))
+            ->assertOk()->assertSee('No booking slots left today');
+        $this->post(route('patient.appointments.store'), [
+            'appointment_time' => '21:30',
+            'symptom_details' => ['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+        $this->travelBack();
+    }
+
+    public function test_one_twenty_two_pm_does_not_show_earlier_booking_times(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 13:22:00'));
+        $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
+
+        $this->actingAs($user)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertDontSee('value="13:00"', false)
+            ->assertDontSee('value="13:30"', false)
+            ->assertSee('value="14:00"', false);
+        $this->post(route('patient.appointments.store'), [
+            'appointment_time' => '13:00',
+            'symptom_details' => ['Headache'],
+        ])->assertSessionHasErrors('appointment_time');
+        $this->travelBack();
+    }
+
+    public function test_registration_rejects_incorrect_identity_and_password_formats(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Aisha 123',
+            'ic_number' => '010203-10-1234',
+            'phone_number' => '012-3456789',
+            'email' => 'format-check-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)) . '@gmail.com',
+            'gender' => 'Female',
+            'password' => 'simpleword',
+            'password_confirmation' => 'simpleword',
+        ])->assertSessionHasErrors(['name', 'ic_number', 'phone_number', 'password']);
     }
 }

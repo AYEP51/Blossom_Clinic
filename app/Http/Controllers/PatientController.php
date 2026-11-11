@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Services\AppointmentPaymentService;
 use App\Services\HostedPaymentGateway;
 use App\Support\ClinicCodes;
+use App\Support\ClinicInputRules;
 use App\Support\ClinicProfile;
 use App\Support\QueueProgress;
 use Illuminate\Http\Request;
@@ -48,8 +49,8 @@ class PatientController extends Controller
             'activeQueue' => $activeQueue,
             'journeyAppointment' => $journeyAppointment,
             'journeyProgress' => $journeyProgress,
-            'completedCount' => $appointments->where('appointment_status', 'completed')->count(),
-            'upcomingCount' => $appointments->whereNotIn('appointment_status', ['completed', 'cancelled'])->count(),
+            'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
+            'upcomingCount' => $appointments->filter(fn ($appointment) => $appointment->appointment_status !== 'cancelled' && $appointment->careStatus() !== 'Completed')->count(),
             'outstandingPayment' => $appointments
                 ->pluck('payment')
                 ->filter(fn ($payment) => $payment && $payment->payment_status === 'pending')
@@ -74,7 +75,7 @@ class PatientController extends Controller
         return view('patient.appointments.create', [
             'patient' => $this->patient(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
-            'timeSlots' => $this->todayTimeSlots(),
+            'timeSlots' => array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all())),
             'bookedSlots' => $bookedSlots,
             'today' => $today,
         ]);
@@ -92,15 +93,15 @@ class PatientController extends Controller
         return view('patient.appointments.index', [
             'patient' => $patient,
             'appointments' => $appointments,
-            'upcomingAppointments' => $appointments->whereNotIn('appointment_status', ['completed', 'cancelled']),
-            'completedAppointments' => $appointments->where('appointment_status', 'completed'),
+            'upcomingAppointments' => $appointments->filter(fn ($appointment) => $appointment->appointment_status !== 'cancelled' && $appointment->careStatus() !== 'Completed'),
+            'completedAppointments' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed'),
             'search' => $search,
         ]);
     }
 
     public function storeAppointment(Request $request)
     {
-        // Appointment booking function: saves today's slot and creates pending payment.
+        // Appointment booking function: saves an available same-day clinic slot.
         $today = today()->toDateString();
 
         $validated = $request->validate([
@@ -127,25 +128,18 @@ class PatientController extends Controller
                 'active_slot_key' => $activeSlotKey,
                 'symptom_details' => $validated['symptom_details'],
                 'reason' => $validated['reason'] ?? 'Consultation for selected symptoms',
-                'appointment_status' => 'payment_required',
-            ]);
-
-            $appointment->payment()->create([
-                'payment_amount' => 80.00,
-                'payment_method' => 'FPX Online Banking',
-                'payment_status' => 'pending',
-                'expires_at' => now()->addMinutes(15),
+                'appointment_status' => 'awaiting_qr_scan',
             ]);
 
             $appointment->queue()->create([
-                'queue_status' => 'pending_payment',
+                'queue_status' => 'awaiting_scan',
                 'room' => 'Pending doctor',
             ]);
 
             $appointment->qrCode()->create([
                 'patient_id' => $patientId,
                 'qr_code' => ClinicCodes::uniqueQrCode('BC'),
-                'status' => 'pending_payment',
+                'status' => 'active',
             ]);
 
             return $appointment;
@@ -157,7 +151,7 @@ class PatientController extends Controller
                 ->withInput();
         }
 
-        return redirect()->route('patient.payment', $appointment);
+        return redirect()->route('patient.queue.status', $appointment);
     }
 
     public function payment(Appointment $appointment)
@@ -166,6 +160,9 @@ class PatientController extends Controller
         $this->authorizePatientAppointment($appointment);
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
         $appointment->refresh();
+        if (! $appointment->medicalRecord || ! $appointment->payment) {
+            return redirect()->route('patient.queue.status', $appointment)->with('status', 'Payment becomes available after your consultation.');
+        }
 
         return view('patient.payment', [
             'patient' => $this->patient(),
@@ -188,7 +185,7 @@ class PatientController extends Controller
         return view('patient.payments.index', [
             'patient' => $patient,
             'appointments' => $appointments,
-            'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))
+            'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))->where(fn ($q) => $q->where('payment_status','paid')->orWhereHas('appointment.medicalRecord'))
                 ->with(['appointment.doctor', 'appointment.queue', 'appointment.patient'])
                 ->tap(fn ($query) => $this->applyPaymentSearch($query, $search))
                 ->orderBy('payment_date')
@@ -207,6 +204,7 @@ class PatientController extends Controller
     app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
     $appointment->refresh()->load(['payment', 'patient', 'doctor']);
 
+    abort_unless($appointment->medicalRecord && $appointment->payment, 409, 'Complete consultation before payment.');
     $request->validate([
         'payment_method' => ['required', Rule::in(['FPX Online Banking'])],
     ]);
@@ -216,6 +214,7 @@ class PatientController extends Controller
             ->with('status', 'This payment session is no longer active. Please book a new appointment slot.');
     }
 
+    $gateway->createCheckout($appointment->payment);
     return redirect()->route('patient.payment.checkout', $appointment->payment);
 }
 
@@ -241,9 +240,7 @@ class PatientController extends Controller
     {
         $this->authorizePatientAppointment($appointment);
 
-        if ($appointment->payment?->payment_status !== 'paid') {
-            return redirect()->route('patient.payment', $appointment);
-        }
+        abort_if($appointment->appointment_status === 'cancelled', 409);
 
         return redirect()->route('patient.queue.index')
             ->with('status', 'Show your saved booking QR at the clinic camera to receive your queue number.');
@@ -255,9 +252,7 @@ class PatientController extends Controller
         // the token-protected API after its camera decodes the QR code.
         $this->authorizePatientAppointment($appointment);
 
-        if ($appointment->payment?->payment_status !== 'paid') {
-            return redirect()->route('patient.payment', $appointment);
-        }
+        abort_if($appointment->appointment_status === 'cancelled', 409);
 
         return redirect()->route('patient.queue.status', $appointment)
             ->with('status', 'Show your booking QR code to the clinic scanner to receive a queue number.');
@@ -273,6 +268,18 @@ class PatientController extends Controller
             'appointment' => $appointment,
             'progress' => QueueProgress::build($appointment),
             'nowServing' => $this->nowServingQueueNumber(),
+        ]);
+    }
+
+    public function queueLive(Appointment $appointment)
+    {
+        $this->authorizePatientAppointment($appointment);
+        $appointment->load('queue');
+        return response()->json([
+            'queue_number' => $appointment->queue?->queue_number,
+            'queue_status' => $appointment->queue?->queue_status,
+            'room' => $appointment->queue?->room,
+            'now_serving' => $this->nowServingQueueNumber(),
         ]);
     }
 
@@ -353,19 +360,7 @@ class PatientController extends Controller
             'patient' => $patient,
             'records' => $patient->medicalRecords()
                 ->with(['doctor', 'appointment.payment', 'appointment.queue'])
-                ->when($search, function ($query) use ($search) {
-                    $query->where(function ($query) use ($search) {
-                        $query->where('diagnosis', 'like', "%{$search}%")
-                            ->orWhere('treatment', 'like', "%{$search}%")
-                            ->orWhere('medicine', 'like', "%{$search}%")
-                            ->orWhere('notes', 'like', "%{$search}%")
-                            ->orWhere('prescription_record', 'like', "%{$search}%")
-                            ->orWhere('record_date', 'like', "%{$search}%")
-                            ->orWhereHas('doctor', fn ($doctor) => $doctor->where('doctor_name', 'like', "%{$search}%")->orWhere('specialization', 'like', "%{$search}%"))
-                            ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
-                            ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
-                    });
-                })
+                ->tap(fn ($query) => \App\Support\ClinicSearch::apply($query, $search))
                 ->orderBy('record_date')
                 ->get(),
             'search' => $search,
@@ -415,23 +410,28 @@ class PatientController extends Controller
     {
         // Patient profile update: saves personal details, password, and avatar.
         $patient = $this->patient();
+        $icRules = $request->input('ic_number') === $patient->ic_number
+            ? ['required', 'string']
+            : ['required', ...ClinicInputRules::myKad()];
         $validated = $request->validate([
-            'patient_name' => ['required', 'string', 'max:255'],
-            'ic_number' => ['required', 'string', 'max:30', Rule::unique('patients', 'ic_number')->ignore($patient->id)],
-            'phone_number' => ['required', 'string', 'max:30'],
+            'patient_name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => [...$icRules, Rule::unique('patients', 'ic_number')->ignore($patient->id)],
+            'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $patient->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('patients', 'email')->ignore($patient->id), Rule::unique('users', 'email')->ignore($patient->user_id)],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
-            'date_of_birth' => ['nullable', 'date'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-        ]);
+        ], ClinicInputRules::messages());
 
+        $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
             $validated['avatar'] = $this->storeAvatar($request, $patient->avatar);
         } else {
             unset($validated['avatar']);
+            if ($request->filled('avatar_choice')) $validated['avatar'] = 'images/avatars/bloom-' . (int) $request->avatar_choice . '.svg';
         }
 
         $password = $validated['password'] ?? null;
@@ -469,70 +469,28 @@ class PatientController extends Controller
 
     private function applyAppointmentSearch($query, ?string $search): void
     {
-        // Appointment search: finds date, symptom, payment, queue, doctor, or status.
-        if (! filled($search)) {
-            return;
-        }
-
-        $like = '%' . trim($search) . '%';
-        $query->where(function ($query) use ($like) {
-            $query->where('reason', 'like', $like)
-                ->orWhere('appointment_status', 'like', $like)
-                ->orWhere('symptom_details', 'like', $like)
-                ->orWhere('appointment_date', 'like', $like)
-                ->orWhere('appointment_time', 'like', $like)
-                ->orWhere('active_slot_key', 'like', $like)
-                ->orWhereHas('doctor', fn ($doctor) => $doctor
-                    ->where('doctor_name', 'like', $like)
-                    ->orWhere('specialization', 'like', $like)
-                    ->orWhere('email', 'like', $like)
-                    ->orWhere('room', 'like', $like))
-                ->orWhereHas('payment', fn ($payment) => $payment
-                    ->where('payment_method', 'like', $like)
-                    ->orWhere('payment_status', 'like', $like)
-                    ->orWhere('payment_amount', 'like', $like)
-                    ->orWhere('payment_date', 'like', $like)
-                    ->orWhere('gateway_provider', 'like', $like)
-                    ->orWhere('gateway_reference', 'like', $like))
-                ->orWhereHas('queue', fn ($queue) => $queue
-                    ->where('queue_number', 'like', $like)
-                    ->orWhere('queue_status', 'like', $like)
-                    ->orWhere('room', 'like', $like))
-                ->orWhereHas('qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
-        });
+        \App\Support\ClinicSearch::apply($query, $search);
     }
 
     private function applyPaymentSearch($query, ?string $search): void
     {
-        // Payment search: finds method, amount, status, date, reference, or queue.
-        if (! filled($search)) {
-            return;
-        }
-
-        $like = '%' . trim($search) . '%';
-        $query->where(function ($query) use ($like) {
-            $query->where('payment_method', 'like', $like)
-                ->orWhere('payment_status', 'like', $like)
-                ->orWhere('payment_amount', 'like', $like)
-                ->orWhere('payment_date', 'like', $like)
-                ->orWhere('gateway_provider', 'like', $like)
-                ->orWhere('gateway_reference', 'like', $like)
-                ->orWhereHas('appointment', fn ($appointment) => $appointment
-                    ->where('appointment_status', 'like', $like)
-                    ->orWhere('appointment_date', 'like', $like)
-                    ->orWhere('appointment_time', 'like', $like)
-                    ->orWhere('reason', 'like', $like))
-                ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
-                    ->where('doctor_name', 'like', $like)
-                    ->orWhere('specialization', 'like', $like)
-                    ->orWhere('room', 'like', $like));
-        });
+        \App\Support\ClinicSearch::apply($query, $search);
     }
 
     private function todayTimeSlots(): array
     {
-        // Time slot setting: edit here to change same-day booking times.
-        return ['09:00', '09:30', '10:00', '10:30', '11:30', '12:00', '12:30', '15:30', '20:30'];
+        // Keep the published clinic hours and reject past slots on the server too.
+        if (! in_array(now()->dayOfWeekIso, config('clinic.booking_days'), true)) return [];
+        // 22:00 is the closing boundary; the last 30-minute booking is 21:30.
+        $slots = [];
+        for ($hour = 8; $hour < 22; $hour++) {
+            $slots[] = sprintf('%02d:00', $hour);
+            $slots[] = sprintf('%02d:30', $hour);
+        }
+        $earliest = now()->addMinutes(10);
+        return array_values(array_filter($slots, fn ($slot) =>
+            \Carbon\Carbon::createFromFormat('Y-m-d H:i', today()->toDateString() . ' ' . $slot)->greaterThan($earliest)
+        ));
     }
 
     private function nowServingQueueNumber(): string

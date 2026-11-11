@@ -1,6 +1,7 @@
 #pragma once
 
 struct ClinicVitals {
+    bool weightConnected;
     bool weightReady;
     float weightKg;
     bool heightReady;

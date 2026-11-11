@@ -16,11 +16,11 @@
             </div>
             <div>
                 <span class="muted">Currently serving</span>
-                <strong>{{ $nowServing }}</strong>
+                <strong data-now-serving>{{ $nowServing }}</strong>
             </div>
             <div>
                 <span class="muted">Room</span>
-                <strong>{{ $appointment->queue?->room ?? 'Pending doctor' }}</strong>
+                <strong data-queue-room>{{ $appointment->queue?->room ?? 'Pending doctor' }}</strong>
             </div>
             <p class="muted">{{ $appointment->queue?->queue_number ? 'Queue number activated successfully.' : 'Your queue number is assigned after the clinic camera scans your QR.' }}</p>
         </section>

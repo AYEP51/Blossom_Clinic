@@ -18,3 +18,9 @@ yarn-error.log
 /.idea
 /.vscode
 /iot/platformio/clinic-station/include/secrets.h
+/iot/platformio/esp32-cam/include/secrets.h
+/iot/**/.pio/
+__pycache__/
+*.pyc
+/iot/clinic-session/.venv/
+/iot/clinic-session/logs/

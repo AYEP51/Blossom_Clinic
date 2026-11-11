@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -15,7 +16,12 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
-            $table->enum('role', ['patient', 'doctor', 'admin'])->default('patient');
+            // PostgreSQL enum checks would reject staff when the later staff migration runs.
+            if (DB::getDriverName() === 'pgsql') {
+                $table->string('role', 20)->default('patient');
+            } else {
+                $table->enum('role', ['patient', 'doctor', 'admin'])->default('patient');
+            }
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

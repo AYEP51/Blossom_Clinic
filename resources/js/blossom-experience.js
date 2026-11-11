@@ -332,7 +332,8 @@ async function createFlower(canvasRoot) {
 
 async function startMotion() {
     const flowerScene = document.querySelector('[data-blossom-scene]');
-    const flower = flowerScene ? await createFlower(flowerScene) : null;
+    // Optional 3D scene parked for faster page loads. To restore: const flower = flowerScene ? await createFlower(flowerScene) : null;
+    const flower = null;
 
     if (motionPreference.matches) {
         document.querySelectorAll('[data-reveal]').forEach((element) => element.classList.add('is-visible'));
@@ -342,6 +343,16 @@ async function startMotion() {
     document.body.classList.add('experience-motion-ready');
 
     if (isMarketingPage) {
+        const scrollFlower = document.querySelector('[data-scene-stage]');
+        if (scrollFlower) {
+            const showFlower = () => scrollFlower.classList.add('is-active');
+            const hideFlower = () => scrollFlower.classList.remove('is-active');
+            ScrollTrigger.create({ trigger: '.public-hero', start: 'bottom top', endTrigger: '.public-finale-section', end: 'top bottom', onEnter: showFlower, onEnterBack: showFlower, onLeave: hideFlower, onLeaveBack: hideFlower });
+            gsap.fromTo(scrollFlower.querySelector('.scroll-bloom'), { rotation: -30, scale: 0.4 }, {
+                rotation: 180, scale: 1.1, ease: 'none',
+                scrollTrigger: { trigger: '.public-journey-section', start: 'top bottom', end: 'bottom top', scrub: 0.4 },
+            });
+        }
         gsap.from('[data-hero-copy] > *', {
             y: 24,
             autoAlpha: 0,
@@ -522,7 +533,8 @@ async function startMotion() {
             });
         }
 
-        await startMarketingScroll();
+        // Smooth-scroll engine parked for performance; native scrolling remains active.
+        // await startMarketingScroll();
     } else {
         const workspaceIntro = gsap.utils.toArray('.role-hero, .patient-welcome, .admin-stat-grid .metric-card, .doctor-stat-grid .metric-card');
         if (workspaceIntro.length) {
@@ -537,17 +549,7 @@ async function startMotion() {
         }
     }
 
-    document.querySelectorAll('[data-magnetic]').forEach((element) => {
-        const moveX = gsap.quickTo(element, 'x', { duration: 0.35, ease: 'power3.out' });
-        const moveY = gsap.quickTo(element, 'y', { duration: 0.35, ease: 'power3.out' });
-        element.addEventListener('pointermove', (event) => {
-            if (event.pointerType === 'touch') return;
-            const bounds = element.getBoundingClientRect();
-            moveX((event.clientX - bounds.left - bounds.width / 2) * 0.06);
-            moveY((event.clientY - bounds.top - bounds.height / 2) * 0.09);
-        });
-        element.addEventListener('pointerleave', () => { moveX(0); moveY(0); });
-    });
+    // The pointer-follow button effect is parked; it could look like a stuck cursor.
 }
 
 startMotion().catch(() => document.querySelector('[data-blossom-scene]')?.classList.remove('has-webgl'));

@@ -1,0 +1,154 @@
+<?php
+namespace Tests\Feature;
+use Tests\TestCase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use App\Models\User;
+use App\Models\Appointment;
+use App\Models\Doctor;
+class PostConsultationFlowTest extends TestCase {
+ use DatabaseTransactions;
+ public function test_admin_creates_staff_login_with_limited_dashboard(): void {
+  $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
+  $this->actingAs($admin)->post(route('admin.staff.store'),[
+   'name'=>'Reception Staff','email'=>'staff'.random_int(10000,99999).'@gmail.com',
+   'password'=>'StaffAccess@2026','password_confirmation'=>'StaffAccess@2026','avatar_choice'=>3,
+  ])->assertRedirect();
+  $staff=User::where('role','staff')->where('name','Reception Staff')->firstOrFail();
+  $this->post(route('logout'))->assertRedirect();
+  $this->post(route('login.store'),['email'=>$staff->email,'password'=>'StaffAccess@2026'])->assertRedirect(route('staff.dashboard'));
+  $this->get(route('staff.dashboard'))->assertOk()->assertSee('Start camera & QR scan',false);
+  $this->get(route('admin.payments.index'))->assertRedirect(route('staff.dashboard'));
+  $this->assertSame('images/avatars/bloom-3.svg',$staff->fresh()->avatar);
+  $this->put(route('staff.profile.update'),['name'=>'Reception Staff','avatar_choice'=>5])->assertRedirect();
+  $this->assertSame('images/avatars/bloom-5.svg',$staff->fresh()->avatar);
+  $this->actingAs($admin)->get(route('admin.staff.edit',$staff))->assertOk();
+  $this->put(route('admin.staff.update',$staff),['name'=>'Updated Staff','email'=>$staff->email,'avatar_choice'=>4])->assertRedirect(route('admin.staff.index'));
+  $this->assertSame('images/avatars/bloom-4.svg',$staff->fresh()->avatar);
+  $this->delete(route('admin.staff.destroy',$staff))->assertRedirect();
+  $this->assertDatabaseMissing('users',['id'=>$staff->id]);
+ }
+ public function test_staff_station_saves_height_without_future_load_cell(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $patient=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+  $patient->patient()->create(['patient_name'=>'Height Only Patient','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$patient->email,'gender'=>'Other']);
+  $this->actingAs($patient)->post(route('patient.appointments.store'),['appointment_time'=>'09:00','symptom_details'=>['Fever']])->assertRedirect();
+  $appointment=$patient->patient->appointments()->latest('id')->firstOrFail();
+  $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
+  $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
+  $this->postJson('/api/clinic/station/heartbeat',['camera'=>true,'sensor'=>true,'height_calibrated'=>true,'weight_connected'=>false,'weight_calibrated'=>false,'live_height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->get(route('staff.station.status'))->assertJsonPath('sensor_active',true)->assertJsonPath('height_calibrated',true)->assertJsonPath('weight_connected',false);
+  $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',null);
+  $this->assertEquals(168.4,$appointment->fresh()->height_cm);
+  $this->assertNull($appointment->fresh()->weight_kg);
+  $this->assertNull($appointment->fresh()->bmi);
+  $this->get(route('staff.station.status'))->assertOk()->assertJsonPath('status','done');
+  $this->get(route('clinic.vitals.latest'))->assertRedirect(route('staff.dashboard'));
+  $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()->assertJsonPath('appointment.height_cm',168.4)->assertJsonPath('appointment.bmi',null);
+  $this->travelBack();
+ }
+ public function test_automatic_camera_only_checks_in_a_real_booking_and_keeps_object_height_out_of_patient_record(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $patient=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+  $patient->patient()->create(['patient_name'=>'Prototype Test Patient','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$patient->email,'gender'=>'Other']);
+  $this->actingAs($patient)->post(route('patient.appointments.store'),['appointment_time'=>'09:30','symptom_details'=>['Fever']])->assertRedirect();
+  $appointment=$patient->patient->appointments()->latest('id')->firstOrFail();
+  $headers=['X-Clinic-Scanner-Key'=>'test-scanner'];
+  $this->postJson('/api/clinic/station/arm-camera',[],$headers)->assertOk()->assertJsonPath('camera_active',true);
+  $this->postJson('/api/clinic/check-in',['qr_code'=>'TNG-BANK-PAYMENT','station_id'=>1],$headers)->assertNotFound();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],$headers)->assertOk();
+  $this->postJson('/api/clinic/station/heartbeat',[
+   'camera'=>true,'sensor'=>true,'height_calibrated'=>true,'height_prototype_mode'=>true,
+   'live_height_cm'=>25.0,'qr_visible'=>false,
+  ],$headers)->assertOk();
+  $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
+  $this->actingAs($staff)->get(route('staff.station.status'))->assertOk()
+   ->assertJsonPath('height_prototype_mode',true)->assertJsonPath('live_height_cm','25.0');
+  $this->post(route('staff.station.activate'))->assertOk();
+  $this->postJson('/api/clinic/vitals',[
+   'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>120,
+  ],$headers)->assertStatus(409);
+  $this->assertNull($appointment->fresh()->height_cm);
+  $this->travelBack();
+ }
+ public function test_booking_qr_consultation_invoice_and_settlement(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-04 08:00:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $user=User::factory()->create(['password'=>'Test-login@123','role'=>'patient']);
+  $user->patient()->create(['patient_name'=>'Case Search Patient','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$user->email,'gender'=>'Other']);
+  $doctorUser=User::factory()->create(['password'=>'Test-login@123','role'=>'doctor']);
+  $doctor=$doctorUser->doctor()->create(['doctor_name'=>'Dr Test','specialization'=>'General','phone_number'=>'0123456789','email'=>$doctorUser->email,'room'=>'Room 9']);
+  $admin=User::factory()->create(['password'=>'Test-login@123','role'=>'admin']);
+  $admin->adminProfile()->create(['admin_name'=>'Test Admin','email'=>$admin->email,'phone_number'=>'0123456789']);
+  $this->actingAs($user)->post(route('patient.appointments.store'),['appointment_time'=>'09:00','symptom_details'=>['Fever']])->assertRedirect();
+  $a=$user->patient->appointments()->latest('id')->firstOrFail();
+  $this->assertNull($a->payment);$this->assertSame('active',$a->qrCode->status);
+  $this->get(route('patient.queue.status',$a))->assertOk()->assertSee('Show this QR');
+  $this->get(route('patient.payment',$a))->assertRedirect(route('patient.queue.status',$a));
+  $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
+  $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
+  $this->get(route('staff.station.status'))->assertJsonPath('today_bookings.0.scan_status','Awaiting QR');
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $a->refresh();$number=$a->queue->queue_number;$this->assertNotEmpty($number);
+  $this->get(route('staff.station.status'))->assertJsonPath('patient.queue_number',$number)->assertJsonPath('latest_queue_number',$number)->assertJsonPath('today_bookings.0.queue',$number)->assertJsonPath('camera_active',false);
+  foreach([$user,$doctorUser,$admin] as $recipient) $this->assertFalse(\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$recipient->id)->where('message','like','%'.$number.'%')->exists());
+  $this->actingAs($user)->get(route('patient.queue.status',$a))->assertOk()->assertSee($number);
+  $this->get(route('patient.queue.live',$a))->assertOk()->assertJsonPath('queue_number',$number);
+  $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
+  $queueNoticeCount=\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$user->id)->where('message','like','%'.$number.'%')->count();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertJsonPath('queue_number',$number);
+  $this->assertSame($queueNoticeCount,\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$user->id)->where('message','like','%'.$number.'%')->count());
+  $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
+  $this->post(route('staff.station.activate'))->assertOk();
+  $this->postJson('/api/clinic/vitals',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'height_cm'=>170,'weight_kg'=>65],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',22.49);
+  $this->assertEquals(22.49,$a->fresh()->bmi);
+  $this->get(route('admin.dashboard'))->assertRedirect(route('staff.dashboard'));
+  $this->actingAs($user)->get(route('clinic.vitals.latest'))->assertOk()->assertJsonPath('appointment.id',$a->id);
+  $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))->assertRedirect();
+  $a->refresh();$this->assertSame($doctor->id,$a->doctor_id);
+  $this->post(route('doctor.appointments.complete',$a),['diagnosis'=>'Fever','treatment'=>'Rest','medicine'=>'Prescription'])->assertRedirect();
+  $a->refresh();$this->assertSame('payment_required',$a->appointment_status);$this->assertSame('pending',$a->payment->payment_status);
+  $this->assertSame('active',\App\Support\QueueProgress::build($a)['paymentState']);
+  $this->actingAs($user)->get(route('patient.payment',$a))->assertOk();
+  $this->get(route('patient.payment.return',$a->payment).'?paid=true')->assertRedirect();
+  $this->assertSame('pending',$a->payment->fresh()->payment_status);
+  $this->post(route('patient.payment.checkout.cancel',$a->payment))->assertRedirect();
+  $this->assertSame('payment_required',$a->fresh()->appointment_status);$this->assertSame($number,$a->queue->fresh()->queue_number);
+  $this->post(route('patient.payment.checkout.confirm',$a->payment),['bank'=>'Maybank2u'])->assertOk()->assertDontSee('bank_password');
+  $this->post(route('patient.payment.checkout.sendOtp',$a->payment),['bank'=>'Maybank2u'])->assertRedirect();
+  $this->post(route('patient.payment.checkout.complete',$a->payment),['bank'=>'Maybank2u','otp'=>session('payment_otp_'.$a->payment->id)])->assertRedirect();
+  $this->assertSame('paid',$a->payment->fresh()->payment_status);
+  $this->assertSame('completed',$a->fresh()->appointment_status);
+  $this->assertSame('done',\App\Support\QueueProgress::build($a->fresh())['endState']);
+  $this->get(route('account.settings'))->assertOk();
+  $this->get(route('patient.appointments.index',['search'=>'fEvEr']))->assertOk()->assertSee('Fever');
+  $this->get(route('clinic.search',['search'=>'FEVER']))->assertOk()->assertSee('Case Search Patient');
+  $this->get(route('patient.records.index',['search'=>'fEvEr']))->assertOk()->assertSee('Fever');
+  $this->actingAs($doctorUser)->get(route('doctor.dashboard'))->assertOk();
+  $this->get(route('doctor.appointments.index',['search'=>'case SEARCH']))->assertOk()->assertSee('Case Search Patient');
+  $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk();
+  foreach(['patients','doctors','appointments','queue','payments'] as $section) $this->get(route('admin.'.$section.'.index',['search'=>'TeSt']))->assertOk();
+  $this->get(route('admin.payments.index',['status'=>'paid']))->assertOk()->assertSee('Case Search Patient');
+  $this->get(route('account.settings'))->assertOk();
+  $this->actingAs($user)->put(route('patient.profile.update'),['patient_name'=>'Case Search Patient','ic_number'=>$user->patient->ic_number,'phone_number'=>'0123456789','email'=>$user->email,'gender'=>'Other','avatar_choice'=>3])->assertRedirect();
+  $this->assertSame('images/avatars/bloom-3.svg',$user->patient->fresh()->avatar);
+  $this->travelBack();
+ }
+ public function test_notifications_are_unavailable_and_identity_documents_stay_private(): void {
+  $a=User::factory()->create(['password'=>'Test-login@123','role'=>'patient']);$b=User::factory()->create(['password'=>'Test-login@123','role'=>'patient']);
+  \Illuminate\Support\Facades\DB::table('clinic_notifications')->insert(['user_id'=>$b->id,'message'=>'PRIVATE OTHER VISIT','url'=>'/','created_at'=>now(),'updated_at'=>now()]);
+  $this->actingAs($a)->get('/notifications')->assertNotFound();
+  $this->get(route('account.identity.document',1))->assertForbidden();
+ }
+ public function test_secondary_verification_gates_account_pages(): void {
+  $user=User::factory()->create(['password'=>'Test-login@123','role'=>'patient']);
+  $user->forceFill(['email_second_factor'=>true])->save();
+  $this->actingAs($user)->get(route('account.settings'))->assertRedirect(route('account.challenge'));
+  $this->get(route('account.challenge'))->assertOk();
+ }
+}

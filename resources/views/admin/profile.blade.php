@@ -13,6 +13,7 @@
         <form class="form-stack" method="POST" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            @include('partials.avatar-picker')
             <div class="profile-editor">
                 <div class="avatar-preview">
                     @if ($admin->avatar)

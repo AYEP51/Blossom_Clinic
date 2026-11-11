@@ -32,7 +32,9 @@ return new class extends Migration
             $table->timestamp('cancelled_at')->nullable()->after('expires_at');
         });
 
-        DB::statement("ALTER TABLE payments MODIFY payment_status ENUM('pending', 'paid', 'failed', 'refunded', 'cancelled') NOT NULL DEFAULT 'pending'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE payments MODIFY payment_status ENUM('pending', 'paid', 'failed', 'refunded', 'cancelled') NOT NULL DEFAULT 'pending'");
+        }
 
         Schema::table('patients', function (Blueprint $table) {
             $table->string('avatar')->nullable()->after('address');
@@ -53,7 +55,9 @@ return new class extends Migration
             $table->dropColumn('avatar');
         });
 
-        DB::statement("ALTER TABLE payments MODIFY payment_status ENUM('pending', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE payments MODIFY payment_status ENUM('pending', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending'");
+        }
 
         Schema::table('payments', function (Blueprint $table) {
             $table->dropUnique(['gateway_reference']);

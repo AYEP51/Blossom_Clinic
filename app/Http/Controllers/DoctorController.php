@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\Doctor;
+use App\Support\ClinicInputRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,8 @@ class DoctorController extends Controller
             ->filter(fn ($minutes) => $minutes !== null && $minutes >= 0);
 
         return view('doctor.dashboard', [
+            'latestVitals' => $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
+                && $appointment->vitals_recorded_at)->sortByDesc('vitals_recorded_at')->first(),
             'doctor' => $doctor,
             'appointments' => $appointments,
             'waitingQueues' => $waitingQueues,
@@ -217,7 +220,6 @@ class DoctorController extends Controller
             $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->whereDate('appointment_date', today())
                     ->where('appointment_status', '!=', 'cancelled')
-                    ->whereHas('payment', fn ($payment) => $payment->where('payment_status', 'paid'))
                     ->where(function ($query) use ($doctor) {
                         $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
                     }))
@@ -273,6 +275,9 @@ class DoctorController extends Controller
             'follow_up_at' => ['nullable', 'date'],
         ]);
 
+        abort_unless(in_array($appointment->queue?->queue_status, ['called', 'in_consultation']), 409, 'Call this patient before completing consultation.');
+        DB::transaction(function () use ($appointment, $validated, $doctor) {
+        $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
         $appointment->medicalRecord()->updateOrCreate(
             ['appointment_id' => $appointment->id],
             [
@@ -288,13 +293,17 @@ class DoctorController extends Controller
             ]
         );
 
-        $appointment->update(['appointment_status' => 'completed']);
+                $invoice = $appointment->payment()->firstOrCreate(['appointment_id' => $appointment->id], [
+            'payment_amount' => 80, 'payment_method' => 'FPX Online Banking', 'payment_status' => 'pending',
+        ]);
+        $appointment->update(['appointment_status' => $invoice->payment_status === 'paid' ? 'completed' : 'payment_required']);
         $appointment->queue?->update([
             'queue_status' => 'completed',
             'completed_at' => now(),
         ]);
 
-        return redirect()->route('doctor.queue.index')->with('status', 'Patient consultation completed and medical record saved.');
+        });
+        return redirect()->route('doctor.queue.index')->with('status', 'Consultation saved. The patient can now pay their invoice.');
     }
 
     public function profile()
@@ -310,20 +319,22 @@ class DoctorController extends Controller
         // Doctor profile update: saves doctor details, password, and avatar.
         $doctor = $this->doctor();
         $validated = $request->validate([
-            'doctor_name' => ['required', 'string', 'max:255'],
+            'doctor_name' => ['required', ...ClinicInputRules::fullName()],
             'specialization' => ['required', 'string', 'max:255'],
-            'phone_number' => ['required', 'string', 'max:30'],
+            'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
             'room' => ['required', 'string', 'max:80'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-        ]);
+        ], ClinicInputRules::messages());
 
+        $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
             $validated['avatar'] = $this->storeAvatar($request, $doctor->avatar);
         } else {
             unset($validated['avatar']);
+            if ($request->filled('avatar_choice')) $validated['avatar'] = 'images/avatars/bloom-' . (int) $request->avatar_choice . '.svg';
         }
 
         $password = $validated['password'] ?? null;
@@ -364,99 +375,17 @@ class DoctorController extends Controller
 
     private function applyAppointmentSearch($query, ?string $search): void
     {
-        // Appointment search: supports patient ID like #1 plus patient/payment/queue data.
-        if (! filled($search)) {
-            return;
-        }
-
-        $like = '%' . trim($search) . '%';
-        $idSearch = $this->idSearch($search);
-        $query->where(function ($query) use ($like, $idSearch) {
-            $query->where('appointment_status', 'like', $like)
-                ->orWhere('reason', 'like', $like)
-                ->orWhere('symptom_details', 'like', $like)
-                ->orWhere('appointment_date', 'like', $like)
-                ->orWhere('appointment_time', 'like', $like)
-                ->orWhereHas('patient', fn ($patient) => $patient
-                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                    ->orWhere('patient_name', 'like', $like)
-                    ->orWhere('ic_number', 'like', $like)
-                    ->orWhere('phone_number', 'like', $like)
-                    ->orWhere('email', 'like', $like)
-                    ->orWhere('gender', 'like', $like))
-                ->orWhereHas('payment', fn ($payment) => $payment
-                    ->where('payment_method', 'like', $like)
-                    ->orWhere('payment_status', 'like', $like)
-                    ->orWhere('payment_amount', 'like', $like)
-                    ->orWhere('payment_date', 'like', $like)
-                    ->orWhere('gateway_reference', 'like', $like))
-                ->orWhereHas('queue', fn ($queue) => $queue
-                    ->where('queue_number', 'like', $like)
-                    ->orWhere('queue_status', 'like', $like)
-                    ->orWhere('room', 'like', $like))
-                ->orWhereHas('qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
-        });
+        \App\Support\ClinicSearch::apply($query, $search);
     }
 
     private function applyQueueSearch($query, ?string $search): void
     {
-        // Queue search: supports patient ID, queue number, room, status, and payment.
-        if (! filled($search)) {
-            return;
-        }
-
-        $like = '%' . trim($search) . '%';
-        $idSearch = $this->idSearch($search);
-        $query->where(function ($query) use ($like, $idSearch) {
-            $query->where('queue_number', 'like', $like)
-                ->orWhere('queue_status', 'like', $like)
-                ->orWhere('room', 'like', $like)
-                ->orWhere('check_in_time', 'like', $like)
-                ->orWhereHas('appointment', fn ($appointment) => $appointment
-                    ->where('appointment_status', 'like', $like)
-                    ->orWhere('appointment_date', 'like', $like)
-                    ->orWhere('appointment_time', 'like', $like)
-                    ->orWhere('reason', 'like', $like))
-                ->orWhereHas('appointment.patient', fn ($patient) => $patient
-                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                    ->orWhere('patient_name', 'like', $like)
-                    ->orWhere('ic_number', 'like', $like)
-                    ->orWhere('phone_number', 'like', $like)
-                    ->orWhere('email', 'like', $like))
-                ->orWhereHas('appointment.payment', fn ($payment) => $payment
-                    ->where('payment_method', 'like', $like)
-                    ->orWhere('payment_status', 'like', $like)
-                    ->orWhere('payment_amount', 'like', $like))
-                ->orWhereHas('appointment.qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', $like));
-        });
+        \App\Support\ClinicSearch::apply($query, $search);
     }
 
     private function applyRecordSearch($query, ?string $search): void
     {
-        // Report search: supports patient ID and diagnosis, treatment, medicine, or payment.
-        if (! filled($search)) {
-            return;
-        }
-
-        $like = '%' . trim($search) . '%';
-        $idSearch = $this->idSearch($search);
-        $query->where(function ($query) use ($like, $idSearch) {
-            $query->where('diagnosis', 'like', $like)
-                ->orWhere('treatment', 'like', $like)
-                ->orWhere('medicine', 'like', $like)
-                ->orWhere('notes', 'like', $like)
-                ->orWhere('prescription_record', 'like', $like)
-                ->orWhere('record_date', 'like', $like)
-                ->orWhereHas('patient', fn ($patient) => $patient
-                    ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                    ->orWhere('patient_name', 'like', $like)
-                    ->orWhere('ic_number', 'like', $like)
-                    ->orWhere('phone_number', 'like', $like))
-                ->orWhereHas('appointment.payment', fn ($payment) => $payment
-                    ->where('payment_method', 'like', $like)
-                    ->orWhere('payment_status', 'like', $like)
-                    ->orWhere('payment_amount', 'like', $like));
-        });
+        \App\Support\ClinicSearch::apply($query, $search);
     }
 
     private function storeAvatar(Request $request, ?string $currentAvatar): string

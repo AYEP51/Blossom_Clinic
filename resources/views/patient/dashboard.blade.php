@@ -7,6 +7,7 @@
 @section('content')
     {{-- Patient dashboard: quick overview for appointment, payment, queue, and records. --}}
     <div class="grid">
+        @include('partials.visit-vitals', ['vitalsAppointment' => $journeyAppointment, 'vitalsTitle' => 'Your clinic measurements'])
         <section class="patient-welcome">
             <div class="welcome-icon"><i data-lucide="heart-pulse"></i></div>
             <div class="welcome-copy">
@@ -41,7 +42,7 @@
                             <h2>{{ $activeAppointment->doctor?->doctor_name ?? 'Next available doctor' }}</h2>
                             <p class="muted">{{ $activeAppointment->doctor?->specialization ?? 'Assigned by queue' }}</p>
                             <p>{{ \Carbon\Carbon::parse($activeAppointment->appointment_time)->format('h:i A') }} &middot; {{ $activeAppointment->doctor?->room ?? $activeQueue?->room ?? 'Pending doctor' }}</p>
-                            @if ($activeAppointment->payment?->payment_status === 'paid')
+                            @if (in_array($activeAppointment->qrCode?->status, ['active','checked_in']))
                                 <a class="btn btn-primary" href="{{ route('patient.queue.status', $activeAppointment) }}"><i data-lucide="qr-code"></i> Open Booking QR</a>
                             @else
                                 <a class="btn btn-primary" href="{{ route('patient.payment', $activeAppointment) }}"><i data-lucide="eye"></i> View Details</a>
@@ -61,7 +62,7 @@
                 <div class="quick-grid">
                     <a class="quick-action" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
                     <a class="quick-action" href="{{ route('patient.queue.index') }}"><i data-lucide="list-ordered"></i> My Queue</a>
-                    <a class="quick-action" href="{{ $activeAppointment ? route('patient.payment', $activeAppointment) : route('patient.history') }}"><i data-lucide="credit-card"></i> Make Payment</a>
+                    <a class="quick-action" href="{{ $activeAppointment ? route('patient.payment', $activeAppointment) : route('patient.history') }}"><i data-lucide="credit-card"></i> Visit & invoice</a>
                     <a class="quick-action" href="{{ route('patient.records.latest') }}"><i data-lucide="file-heart"></i> Medical Records</a>
                 </div>
             </div>
@@ -130,7 +131,7 @@
                     <h2>Clinic Announcements</h2>
                 </div>
                 <strong>Reminder</strong>
-                <p>Please arrive before your selected time slot. After payment, show your saved QR code to the clinic camera to receive a queue number.</p>
+                <p>Please arrive before your selected time slot. After booking, show your saved QR code to the clinic camera to receive a queue number.</p>
             </div>
         </section>
 

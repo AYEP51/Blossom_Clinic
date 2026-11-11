@@ -11,6 +11,7 @@ class Appointment extends Model
 
     // Appointment table: stores booking slot, symptoms, status, patient, and doctor.
     protected $fillable = [
+        'height_cm', 'weight_kg', 'bmi', 'vitals_recorded_at',
         'patient_id',
         'doctor_id',
         'appointment_date',
@@ -25,7 +26,14 @@ class Appointment extends Model
         'appointment_date' => 'date',
         'appointment_time' => 'datetime:H:i',
         'symptom_details' => 'array',
+        'vitals_recorded_at' => 'datetime',
+        'bmi' => 'decimal:2',
     ];
+
+    public function careStatus(): string
+    {
+        return ucwords(str_replace('_', ' ', $this->appointment_status));
+    }
 
     public function patient()
     {

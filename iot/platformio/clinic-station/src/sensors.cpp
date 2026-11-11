@@ -1,70 +1,88 @@
 #include <Arduino.h>
-#include <Wire.h>
 #include <HX711.h>
-#include <Adafruit_VL53L0X.h>
+#include <algorithm>
+#include <math.h>
 
 #include "sensors.h"
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
 
 #ifndef WEIGHT_CALIBRATION_FACTOR
 #define WEIGHT_CALIBRATION_FACTOR 1.0f
 #endif
-
 #ifndef HEIGHT_SENSOR_MOUNT_CM
 #define HEIGHT_SENSOR_MOUNT_CM 220.0f
+#endif
+#ifndef HEIGHT_PROTOTYPE_MODE
+#define HEIGHT_PROTOTYPE_MODE false
 #endif
 
 namespace {
 constexpr int LOAD_CELL_DOUT_PIN = 32;
 constexpr int LOAD_CELL_SCK_PIN = 33;
-constexpr int I2C_SDA_PIN = 21;
-constexpr int I2C_SCL_PIN = 22;
-
+constexpr int ULTRASONIC_TRIG_PIN = 26;
+constexpr int ULTRASONIC_ECHO_PIN = 27;
 HX711 loadCell;
-Adafruit_VL53L0X heightSensor;
 bool loadCellReady = false;
-bool heightSensorReady = false;
+
+float headDistanceCm()
+{
+    float samples[5];
+    int count = 0;
+    for (int i = 0; i < 5; ++i) {
+        digitalWrite(ULTRASONIC_TRIG_PIN, LOW);
+        delayMicroseconds(3);
+        digitalWrite(ULTRASONIC_TRIG_PIN, HIGH);
+        delayMicroseconds(10);
+        digitalWrite(ULTRASONIC_TRIG_PIN, LOW);
+        const unsigned long echoUs = pulseIn(ULTRASONIC_ECHO_PIN, HIGH, 30000);
+        const float distance = echoUs * 0.0343f / 2.0f;
+        if (echoUs > 0 && distance >= 2.0f && distance <= 400.0f) samples[count++] = distance;
+        delay(12);
+    }
+    if (count < 3) return NAN;
+    std::sort(samples, samples + count);
+    return samples[count / 2];
+}
 }
 
 void setupClinicSensors()
 {
-    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-
+    pinMode(ULTRASONIC_TRIG_PIN, OUTPUT);
+    pinMode(ULTRASONIC_ECHO_PIN, INPUT);
+    digitalWrite(ULTRASONIC_TRIG_PIN, LOW);
     loadCell.begin(LOAD_CELL_DOUT_PIN, LOAD_CELL_SCK_PIN);
     loadCellReady = loadCell.is_ready();
     if (loadCellReady) {
         loadCell.set_scale(WEIGHT_CALIBRATION_FACTOR);
-        // Start with the scale empty. Replace this example factor after calibration.
-        loadCell.tare(10);
+        loadCell.tare(10); // The platform must be empty during startup.
     }
-
-    heightSensorReady = heightSensor.begin(0x29, false, &Wire);
 }
 
 ClinicVitals readClinicVitals()
 {
-    ClinicVitals vitals = {false, 0.0f, false, 0.0f};
-
+    ClinicVitals vitals = {false, false, 0.0f, false, 0.0f};
+    if (!loadCellReady && loadCell.is_ready()) {
+        loadCellReady = true;
+        loadCell.set_scale(WEIGHT_CALIBRATION_FACTOR);
+        loadCell.tare(10);
+    }
     if (loadCellReady && loadCell.is_ready()) {
-        const float measuredWeight = loadCell.get_units(5);
-        if (isfinite(measuredWeight) && measuredWeight >= 0.0f && measuredWeight <= 350.0f) {
+        vitals.weightConnected = true;
+        const float weight = loadCell.get_units(3);
+        if (isfinite(weight) && weight >= -3.0f && weight <= 350.0f) {
             vitals.weightReady = true;
-            vitals.weightKg = measuredWeight;
+            vitals.weightKg = weight < 0.0f ? 0.0f : weight;
         }
     }
-
-    if (heightSensorReady) {
-        VL53L0X_RangingMeasurementData_t measurement;
-        heightSensor.rangingTest(&measurement, false);
-
-        if (measurement.RangeStatus != 4 && measurement.RangeMilliMeter > 0) {
-            const float measuredHeadDistanceCm = measurement.RangeMilliMeter / 10.0f;
-            const float measuredHeightCm = HEIGHT_SENSOR_MOUNT_CM - measuredHeadDistanceCm;
-            if (measuredHeightCm >= 50.0f && measuredHeightCm <= 230.0f) {
-                vitals.heightReady = true;
-                vitals.heightCm = measuredHeightCm;
-            }
+    const float distance = headDistanceCm();
+    if (isfinite(distance)) {
+        const float height = HEIGHT_SENSOR_MOUNT_CM - distance;
+        if (height >= (HEIGHT_PROTOTYPE_MODE ? 2.0f : 50.0f) && height <= 230.0f) {
+            vitals.heightReady = true;
+            vitals.heightCm = height;
         }
     }
-
     return vitals;
 }

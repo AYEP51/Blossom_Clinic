@@ -1,24 +1,9 @@
-# Blossom Clinic PlatformIO station
+# Sensor ESP32 (USB)
 
-This is the separate ESP32/PlatformIO area for the future clinic QR check-in camera/reader and height/weight sensors.
+Open this folder in PlatformIO. The ESP32 DevKit reads HC-SR04 on GPIO26 (TRIG) and GPIO27 (ECHO), and the future HX711 on GPIO32 (DOUT) and GPIO33 (SCK). Use the pins marked D26/D27 on the sensor shield, and match V and G to the sensor voltage and ground. **The HC-SR04 ECHO output is 5 V; reduce it to 3.3 V before connecting to the ESP32.**
 
-## Start here
+Copy `include/secrets.h.example` to `include/secrets.h`. The example uses `HEIGHT_PROTOTYPE_MODE true` and a 40 cm sensor-to-surface distance for small objects. Set the actual measured distance in `HEIGHT_SENSOR_MOUNT_CM`; check an object against a ruler before setting `HEIGHT_CALIBRATED true`. Prototype height is displayed on the staff station only. For actual patient readings, set `HEIGHT_PROTOTYPE_MODE false`, mount the sensor at the real measured floor-to-sensor height, and calibrate again. Leave `WEIGHT_CALIBRATED false` until HX711 and a load cell are installed and calibrated with known weights. The default weight factor is a placeholder and must not be used for patient records.
 
-1. Open `iot/platformio/clinic-station` as a PlatformIO project in VS Code.
-2. Copy `include/secrets.h.example` to `include/secrets.h` and set the clinic Wi-Fi, the Laravel API URL, and a long random scanner token.
-3. Put the same token in the Laravel `.env` as `CLINIC_SCANNER_TOKEN`, then run `php artisan config:clear` so Laravel reloads it.
-4. Connect a QR reader/camera module that outputs the decoded QR text over UART. Its TX pin connects to ESP32 GPIO16 (RX2); connect ground and power as required by that module. The example reads 9600 baud and posts each newline-terminated code.
-5. Open PlatformIO Serial Monitor at 115200 baud. Sensor readings are printed every five seconds; QR scan responses include the server's queue number and status.
+When HX711 arrives, boot with the platform empty so tare completes. With `WEIGHT_CALIBRATION_FACTOR 1.0f`, place a known test mass and read the raw `weight_kg` number on Serial Monitor. Divide that number by the known mass in kilograms and use the result as the calibration factor (the sign may be negative). Reflash, check at several known masses, then set `WEIGHT_CALIBRATED true`.
 
-The server endpoint is `POST /api/clinic/check-in`. It accepts `{"qr_code":"BC-..."}` with an `X-Clinic-Scanner-Key` header. A paid booking in `awaiting_scan` receives the next queue number on its appointment date. Repeated scans return the already assigned number.
-
-## Sensor modules
-
-The sensor implementation is isolated in `src/sensors.cpp` and `src/sensors.h`:
-
-- Weight: load cell plus HX711 amplifier on GPIO32 (DOUT) and GPIO33 (SCK).
-- Height: VL53L0X time-of-flight sensor over I2C on GPIO21 (SDA) and GPIO22 (SCL). Mount it facing down at a measured height above the floor; the code subtracts head distance from `HEIGHT_SENSOR_MOUNT_CM`.
-
-Set the calibration factor and mounting height in your private `include/secrets.h` after installing the components. Keep the scale empty during startup tare. The sample reports readings over Serial; it does not add these measurements to a patient record.
-
-The QR camera model and sensor hardware have not been selected yet, so this project uses a UART QR decoder interface and keeps the web check-in API independent of a particular camera. For a deployed clinic station, serve the API over HTTPS and keep the scanner key private.
+Flash once using PlatformIO Upload, then connect the ESP32 by USB to the reception PC. The clinic bridge automatically finds its serial port and reconnects after unplugging. It prints one JSON vitals reading each second at 115200 baud. USB powers and carries data; this sensor board needs no Wi-Fi.

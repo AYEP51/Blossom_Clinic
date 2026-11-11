@@ -5,7 +5,9 @@
 @section('page_title', 'Clinic Command Centre')
 
 @section('content')
+    <script src="{{ asset('js/admin-flow.js') }}" defer></script>
     <div class="grid admin-dashboard">
+        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitals, 'vitalsTitle' => 'Latest station measurement'])
         <section class="role-hero admin-hero">
             <div class="role-hero-mark"><i data-lucide="flower-2"></i></div>
             <div class="role-hero-copy">
@@ -94,7 +96,7 @@
                 <script type="application/json" id="finance-chart-data">@json(['day' => $dailyGraph->values(), 'month' => $monthlyGraph->values()])</script>
             </article>
 
-            <article class="panel operations-panel">
+            <article class="panel operations-panel" data-admin-flow-url="{{ route('admin.dashboard.flow') }}">
                 <div class="panel-title">
                     <div><span class="eyebrow">Live clinic pulse</span><h2>Today's care flow</h2></div>
                     <span class="live-indicator"><span></span> Today</span>
@@ -111,6 +113,21 @@
                     <div class="admin-flow-step"><span class="admin-flow-icon rose"><i data-lucide="stethoscope"></i></span><strong>{{ $calledCount + $inConsultationCount }}</strong><small>With doctor</small></div>
                     <i class="flow-arrow" data-lucide="chevron-right"></i>
                     <div class="admin-flow-step"><span class="admin-flow-icon sage"><i data-lucide="check-check"></i></span><strong>{{ $completedTodayCount }}</strong><small>Complete</small></div>
+                </div>
+                <div class="admin-live-summary" aria-label="Current consultation summary">
+                    <span><strong data-flow-consulted>{{ $consultedTodayCount }}</strong> consulted today</span>
+                    <span><strong data-flow-waiting>{{ $waitingCount }}</strong> waiting for a doctor</span>
+                    <span><strong data-flow-consulting>{{ $calledCount + $inConsultationCount }}</strong> being called or consulted</span>
+                </div>
+                <div class="admin-consulting-list" data-flow-doctors aria-live="polite">
+                    @forelse ($nowConsulting as $consultingQueue)
+                        <div><strong>{{ $consultingQueue->queue_number ?? 'Queue pending' }}</strong>
+                            <span>{{ $consultingQueue->appointment?->patient?->patient_name ?? 'Patient unavailable' }}</span>
+                            <small>{{ $consultingQueue->appointment?->doctor?->doctor_name ?? 'Doctor pending' }} · {{ $consultingQueue->room ?? 'Room pending' }}</small>
+                        </div>
+                    @empty
+                        <p class="muted">No consultation is active at the moment.</p>
+                    @endforelse
                 </div>
                 <div class="operations-bottom"><span><i data-lucide="users-round"></i> {{ $graphPatients }} patient visits over the last 7 days</span><a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a></div>
             </article>

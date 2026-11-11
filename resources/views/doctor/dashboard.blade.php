@@ -6,6 +6,7 @@
 
 @section('content')
     <div class="grid doctor-dashboard">
+        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitals, 'vitalsTitle' => 'Latest patient measurements'])
         <section class="role-hero doctor-hero">
             <div class="role-hero-mark"><i data-lucide="stethoscope"></i></div>
             <div class="role-hero-copy">

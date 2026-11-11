@@ -19,8 +19,8 @@
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.queue.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, queue number, room, or status">
-                <button class="btn btn-secondary" type="submit">Search</button>
-                @if ($search)
+                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="awaiting_scan" @selected(request("status") === "awaiting_scan")>Awaiting Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="called" @selected(request("status") === "called")>Called</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="completed" @selected(request("status") === "completed")>Completed</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+                @if ($search || request("status"))
                     <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
                 @endif
             </form>

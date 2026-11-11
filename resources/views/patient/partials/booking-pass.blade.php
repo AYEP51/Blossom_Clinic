@@ -1,12 +1,12 @@
-@if ($appointment->payment?->payment_status === 'paid' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
-    <section class="panel booking-pass">
+@if ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+    <section class="panel booking-pass" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}">
         <div class="booking-pass-copy">
             <span class="eyebrow">Your clinic check-in pass</span>
             <h2>Show this QR at Blossom Clinic</h2>
             <p class="muted">Your unique booking QR is saved to this account. The clinic camera will scan it and assign your queue number when you arrive.</p>
             <div class="booking-pass-details">
                 <span><strong>Appointment</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
-                <span><strong>Queue number</strong> {{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</span>
+                <span><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
                 <span><strong>QR reference</strong> #{{ $appointment->qrCode->id }}</span>
             </div>
             <div class="booking-pass-actions">
@@ -49,6 +49,21 @@
                 } else {
                     setupQrPass();
                 }
+                const pollQueuePass = async () => {
+                    const pass = document.querySelector('[data-queue-live-url]');
+                    if (!pass || document.hidden) return;
+                    try {
+                        const response = await fetch(pass.dataset.queueLiveUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                        if (!response.ok) return;
+                        const data = await response.json();
+                        if (data.queue_number) pass.querySelector('[data-queue-number]').textContent = data.queue_number;
+                        const serving = document.querySelector('[data-now-serving]');
+                        if (serving) serving.textContent = data.now_serving ?? '—';
+                        const room = document.querySelector('[data-queue-room]');
+                        if (room && data.room) room.textContent = data.room;
+                    } catch (_) { /* Keep the last confirmed queue number while offline. */ }
+                };
+                window.setInterval(pollQueuePass, 5000);
             })();
         </script>
     @endonce

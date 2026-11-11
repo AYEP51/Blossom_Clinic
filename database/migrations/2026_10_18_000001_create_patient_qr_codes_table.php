@@ -67,9 +67,18 @@ return new class extends Migration
             $table->string('qr_code', 42)->nullable()->unique();
         });
 
-        DB::table('clinic_queues')
-            ->join('patient_qr_codes', 'patient_qr_codes.appointment_id', '=', 'clinic_queues.appointment_id')
-            ->update(['clinic_queues.qr_code' => DB::raw('patient_qr_codes.qr_code')]);
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('
+                UPDATE clinic_queues AS queue
+                SET qr_code = pass.qr_code
+                FROM patient_qr_codes AS pass
+                WHERE pass.appointment_id = queue.appointment_id
+            ');
+        } else {
+            DB::table('clinic_queues')
+                ->join('patient_qr_codes', 'patient_qr_codes.appointment_id', '=', 'clinic_queues.appointment_id')
+                ->update(['clinic_queues.qr_code' => DB::raw('patient_qr_codes.qr_code')]);
+        }
 
         Schema::dropIfExists('patient_qr_codes');
     }

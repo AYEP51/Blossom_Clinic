@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\AppointmentPaymentService;
 use App\Support\ClinicCodes;
+use App\Support\ClinicInputRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -36,6 +37,26 @@ class AdminController extends Controller
         return view('admin.dashboard', $this->adminSummaryData());
     }
 
+    public function flowSnapshot()
+    {
+        $today = today();
+        $todayQueues = ClinicQueue::whereHas('appointment', fn ($query) => $query->whereDate('appointment_date', $today));
+        $consulting = (clone $todayQueues)->whereIn('queue_status', ['called', 'in_consultation'])
+            ->with(['appointment.patient', 'appointment.doctor'])
+            ->orderBy('called_at')->get();
+
+        return response()->json([
+            'consulted' => Appointment::whereDate('appointment_date', $today)->whereHas('medicalRecord')->count(),
+            'waiting' => (clone $todayQueues)->where('queue_status', 'waiting')->count(),
+            'consulting' => $consulting->map(fn ($queue) => [
+                'number' => $queue->queue_number ?? 'Queue pending',
+                'patient' => $queue->appointment?->patient?->patient_name ?? 'Patient unavailable',
+                'doctor' => $queue->appointment?->doctor?->doctor_name ?? 'Doctor pending',
+                'room' => $queue->room ?? 'Room pending',
+            ])->values(),
+        ]);
+    }
+
     public function patients(Request $request)
     {
         // Patient account page: searchable patient list sorted by ID ascending.
@@ -45,19 +66,8 @@ class AdminController extends Controller
         return view('admin.patients.index', [
             'patients' => Patient::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
-                ->when($search, fn ($query) => $query->where(function ($query) use ($search, $idSearch) {
-                    $query->when($idSearch, fn ($query) => $query->where('id', $idSearch))
-                        ->orWhere('patient_name', 'like', "%{$search}%")
-                        ->orWhere('ic_number', 'like', "%{$search}%")
-                        ->orWhere('phone_number', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('gender', 'like', "%{$search}%")
-                        ->orWhere('address', 'like', "%{$search}%")
-                        ->orWhereHas('appointments', fn ($appointment) => $appointment
-                            ->where('appointment_status', 'like', "%{$search}%")
-                            ->orWhere('appointment_date', 'like', "%{$search}%"));
-                }))
-                ->orderBy('id')
+                ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
+                ->orderBy($request->query('sort') === 'name' ? 'patient_name' : 'id')->orderBy('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -74,12 +84,12 @@ class AdminController extends Controller
         // Admin account creation uses the same Gmail/password rules as public registration.
         // Store patient function: creates user login and patient profile in database.
         $validated = $request->validate([
-            'patient_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
-            'ic_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]{6,30}$/', 'unique:patients,ic_number'],
-            'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
+            'patient_name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => ['required', ...ClinicInputRules::myKad(), 'unique:patients,ic_number'],
+            'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:patients,email'],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
-            'date_of_birth' => ['nullable', 'date'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ], $this->accountValidationMessages());
@@ -123,15 +133,18 @@ class AdminController extends Controller
     public function updatePatient(Request $request, Patient $patient)
     {
         // Update patient function: saves edited patient account information.
+        $icRules = $request->input('ic_number') === $patient->ic_number
+            ? ['required', 'string']
+            : ['required', ...ClinicInputRules::myKad()];
         $validated = $request->validate([
-            'patient_name' => ['required', 'string', 'max:255'],
-            'ic_number' => ['required', 'string', 'max:30', Rule::unique('patients', 'ic_number')->ignore($patient->id)],
-            'phone_number' => ['required', 'string', 'max:30'],
+            'patient_name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => [...$icRules, Rule::unique('patients', 'ic_number')->ignore($patient->id)],
+            'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $patient->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('patients', 'email')->ignore($patient->id)],
             'gender' => ['required', Rule::in(['Male', 'Female'])],
-            'date_of_birth' => ['nullable', 'date'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], ClinicInputRules::messages());
 
         $patient->update($validated);
         $patient->user?->update([
@@ -159,15 +172,8 @@ class AdminController extends Controller
         return view('admin.doctors.index', [
             'doctors' => Doctor::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
-                ->when($search, fn ($query) => $query->where(function ($query) use ($search, $idSearch) {
-                    $query->when($idSearch, fn ($query) => $query->where('id', $idSearch))
-                        ->orWhere('doctor_name', 'like', "%{$search}%")
-                        ->orWhere('specialization', 'like', "%{$search}%")
-                        ->orWhere('phone_number', 'like', "%{$search}%")
-                        ->orWhere('room', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                }))
-                ->orderBy('id')
+                ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
+                ->orderBy($request->query('sort') === 'name' ? 'doctor_name' : 'id')->orderBy('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -184,9 +190,9 @@ class AdminController extends Controller
         // Admin account creation uses the same Gmail/password rules as public registration.
         // Store doctor function: creates user login and doctor profile in database.
         $validated = $request->validate([
-            'doctor_name' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z][A-Za-z .\'-]*$/'],
+            'doctor_name' => ['required', ...ClinicInputRules::fullName()],
             'specialization' => ['required', 'string', 'max:255'],
-            'phone_number' => ['required', 'string', 'max:30', 'regex:/^(?:\+?60|0)[0-9 -]{8,15}$/'],
+            'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:doctors,email'],
             'room' => ['required', 'string', 'max:80'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
@@ -233,12 +239,12 @@ class AdminController extends Controller
     {
         // Update doctor function: saves edited doctor account information.
         $validated = $request->validate([
-            'doctor_name' => ['required', 'string', 'max:255'],
+            'doctor_name' => ['required', ...ClinicInputRules::fullName()],
             'specialization' => ['required', 'string', 'max:255'],
-            'phone_number' => ['required', 'string', 'max:30'],
+            'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id)],
             'room' => ['required', 'string', 'max:80'],
-        ]);
+        ], ClinicInputRules::messages());
 
         $doctor->update($validated);
         $doctor->user?->update([
@@ -263,27 +269,8 @@ class AdminController extends Controller
         $search = trim((string) $request->query('search'));
         $idSearch = $this->idSearch($search);
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
-            ->when($search, function ($query) use ($search, $idSearch) {
-                $query->where(function ($query) use ($search, $idSearch) {
-                    $query->where('appointment_status', 'like', "%{$search}%")
-                        ->orWhere('reason', 'like', "%{$search}%")
-                        ->orWhere('symptom_details', 'like', "%{$search}%")
-                        ->orWhere('appointment_date', 'like', "%{$search}%")
-                        ->orWhere('appointment_time', 'like', "%{$search}%")
-                        ->orWhereHas('patient', fn ($patient) => $patient
-                            ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                            ->orWhere('patient_name', 'like', "%{$search}%")
-                            ->orWhere('ic_number', 'like', "%{$search}%")
-                            ->orWhere('phone_number', 'like', "%{$search}%"))
-                        ->orWhereHas('doctor', fn ($doctor) => $doctor
-                            ->where('doctor_name', 'like', "%{$search}%")
-                            ->orWhere('specialization', 'like', "%{$search}%")
-                            ->orWhere('room', 'like', "%{$search}%"))
-                        ->orWhereHas('payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
-                        ->orWhereHas('queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"))
-                        ->orWhereHas('qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', "%{$search}%"));
-                });
-            })
+            ->when($request->filled('status'), fn ($q) => $q->where('appointment_status', $request->query('status')))
+            ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
             ->orderBy('patient_id')
             ->orderBy('appointment_date')
             ->orderBy('appointment_time')
@@ -412,24 +399,8 @@ class AdminController extends Controller
         $search = trim((string) $request->query('search'));
         $idSearch = $this->idSearch($search);
         $queues = ClinicQueue::with(['appointment.patient', 'appointment.doctor', 'appointment.payment', 'appointment.qrCode'])
-            ->when($search, function ($query) use ($search, $idSearch) {
-                $query->where(function ($query) use ($search, $idSearch) {
-                    $query->where('queue_number', 'like', "%{$search}%")
-                        ->orWhere('queue_status', 'like', "%{$search}%")
-                        ->orWhere('room', 'like', "%{$search}%")
-                        ->orWhere('check_in_time', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient
-                            ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                            ->orWhere('patient_name', 'like', "%{$search}%")
-                            ->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
-                            ->when($idSearch, fn ($doctor) => $doctor->where('id', $idSearch))
-                            ->orWhere('doctor_name', 'like', "%{$search}%")
-                            ->orWhere('specialization', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.payment', fn ($payment) => $payment->where('payment_method', 'like', "%{$search}%")->orWhere('payment_status', 'like', "%{$search}%")->orWhere('payment_amount', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.qrCode', fn ($qrCode) => $qrCode->where('qr_code', 'like', "%{$search}%"));
-                });
-            })
+            ->when($request->filled('status'), fn ($q) => $q->where('queue_status', $request->query('status')))
+            ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
             ->orderBy('appointment_id')
             ->orderBy('id')
             ->get();
@@ -530,27 +501,8 @@ class AdminController extends Controller
         $search = trim((string) $request->query('search'));
         $idSearch = $this->idSearch($search);
         $payments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
-            ->when($search, function ($query) use ($search, $idSearch) {
-                $query->where(function ($query) use ($search, $idSearch) {
-                    $query->where('payment_method', 'like', "%{$search}%")
-                        ->orWhere('payment_status', 'like', "%{$search}%")
-                        ->orWhere('payment_amount', 'like', "%{$search}%")
-                        ->orWhere('payment_date', 'like', "%{$search}%")
-                        ->orWhere('gateway_provider', 'like', "%{$search}%")
-                        ->orWhere('gateway_reference', 'like', "%{$search}%")
-                        ->orWhereHas('appointment.patient', fn ($patient) => $patient
-                            ->when($idSearch, fn ($patient) => $patient->where('id', $idSearch))
-                            ->orWhere('patient_name', 'like', "%{$search}%")
-                            ->orWhere('ic_number', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.doctor', fn ($doctor) => $doctor
-                            ->when($idSearch, fn ($doctor) => $doctor->where('id', $idSearch))
-                            ->orWhere('doctor_name', 'like', "%{$search}%")
-                            ->orWhere('specialization', 'like', "%{$search}%")
-                            ->orWhere('room', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment', fn ($appointment) => $appointment->where('appointment_date', 'like', "%{$search}%")->orWhere('appointment_time', 'like', "%{$search}%")->orWhere('appointment_status', 'like', "%{$search}%"))
-                        ->orWhereHas('appointment.queue', fn ($queue) => $queue->where('queue_number', 'like', "%{$search}%")->orWhere('queue_status', 'like', "%{$search}%"));
-                });
-            })
+            ->when($request->filled('status'), fn ($q) => $q->where('payment_status', $request->query('status')))
+            ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
             ->orderBy('id')
             ->get();
 
@@ -765,18 +717,20 @@ class AdminController extends Controller
         // Admin profile update: saves admin details, password, and avatar.
         $admin = $request->user()->adminProfile;
         $validated = $request->validate([
-            'admin_name' => ['required', 'string', 'max:255'],
+            'admin_name' => ['required', ...ClinicInputRules::fullName()],
             'email' => ['required', 'email', 'max:255', Rule::unique('admin_profiles', 'email')->ignore($admin->id), Rule::unique('users', 'email')->ignore($admin->user_id)],
-            'phone_number' => ['nullable', 'string', 'max:30'],
+            'phone_number' => ['nullable', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $admin->phone_number)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-        ]);
+        ], ClinicInputRules::messages());
 
+        $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
             $validated['avatar'] = $this->storeAvatar($request, $admin->avatar);
         } else {
             unset($validated['avatar']);
+            if ($request->filled('avatar_choice')) $validated['avatar'] = 'images/avatars/bloom-' . (int) $request->avatar_choice . '.svg';
         }
 
         $password = $validated['password'] ?? null;
@@ -854,6 +808,9 @@ class AdminController extends Controller
         $completedTodayCount = Appointment::whereDate('appointment_date', $today)
             ->where('appointment_status', 'completed')
             ->count();
+        $consultedTodayCount = Appointment::whereDate('appointment_date', $today)
+            ->whereHas('medicalRecord')
+            ->count();
         $todayQueueCounts = $queues->countBy('queue_status');
         $activeQueueCount = $todayQueueCounts->only(['waiting', 'called', 'in_consultation'])->sum();
 
@@ -918,6 +875,8 @@ class AdminController extends Controller
         })->values();
 
         return [
+            'latestVitals' => Appointment::with('patient')->whereDate('appointment_date', today())
+                ->whereNotNull('vitals_recorded_at')->orderByDesc('vitals_recorded_at')->first(),
             'appointments' => $appointments,
             'payments' => $payments,
             'queues' => $queues,
@@ -943,6 +902,8 @@ class AdminController extends Controller
             'completedTodayCount' => $completedTodayCount,
             'completionRateToday' => $todayAppointmentsCount === 0 ? 0 : (int) round(($completedTodayCount / $todayAppointmentsCount) * 100),
             'activeQueueCount' => $activeQueueCount,
+            'consultedTodayCount' => $consultedTodayCount,
+            'nowConsulting' => $queues->whereIn('queue_status', ['called', 'in_consultation'])->values(),
             'waitingCount' => $todayQueueCounts->get('waiting', 0),
             'calledCount' => $todayQueueCounts->get('called', 0),
             'inConsultationCount' => $todayQueueCounts->get('in_consultation', 0),

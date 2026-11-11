@@ -22,7 +22,7 @@
             </div>
             <div class="field">
                 <label>IC / Passport</label>
-                <input name="ic_number" value="{{ old('ic_number') }}" placeholder="010203-10-1234" required>
+                <input name="ic_number" value="{{ old('ic_number') }}" placeholder="010203101234" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" title="Enter 12 IC digits without hyphens" required>
                 @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="field">

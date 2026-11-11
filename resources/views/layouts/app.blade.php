@@ -15,21 +15,6 @@
         'admin' => route('admin.profile'),
         default => route('patient.profile'),
     };
-    $notifications = match ($user->role) {
-        'doctor' => [
-            'Queue patients are ready for consultation.',
-            'Complete medical records after each consultation.',
-        ],
-        'admin' => [
-            'Review paid and pending payment records daily.',
-            'Confirm before updating or deleting clinic records.',
-        ],
-        default => [
-            'Show your saved booking QR at the clinic camera to check in.',
-            'Arrive 15 minutes before appointment time.',
-        ],
-    };
-
     $patientActive = $activeAppointment ?? null;
     $navs = [
         'patient' => [
@@ -49,6 +34,7 @@
         ],
         'admin' => [
             ['label' => 'Dashboard', 'route' => route('admin.dashboard'), 'match' => 'admin.dashboard', 'icon' => 'layout-dashboard'],
+            ['label' => 'Staff & IoT', 'route' => route('admin.staff.index'), 'match' => 'admin.staff.*', 'icon' => 'scan-face'],
             ['label' => 'Patient Account', 'route' => route('admin.patients.index'), 'match' => 'admin.patients.*', 'icon' => 'users'],
             ['label' => 'Doctor Account', 'route' => route('admin.doctors.index'), 'match' => 'admin.doctors.*', 'icon' => 'user-round-check'],
             ['label' => 'Appointment Details', 'route' => route('admin.appointments.index'), 'match' => 'admin.appointments.*', 'icon' => 'calendar-days'],
@@ -66,12 +52,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Blossom Clinic')</title>
-    <script>try { if (localStorage.getItem('blossom-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (_) {}</script>
+    <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
-    @vite('resources/js/blossom-experience.js')
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
+    <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
+    <script src="{{ asset('js/live-search.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
+    <script src="{{ asset('js/clinic-vitals.js') }}" defer></script>
 </head>
 <body>
     <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell>
@@ -110,18 +100,6 @@
                 </div>
                 <div class="topbar-actions">
                     <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
-                    <details class="notification-menu">
-                        <summary>
-                            <span class="status-pill"><i data-lucide="bell"></i> {{ count($notifications) }} alerts</span>
-                        </summary>
-                        <div class="dropdown-panel">
-                            <h3>Notifications</h3>
-                            @foreach ($notifications as $notification)
-                                <p><i data-lucide="info"></i> {{ $notification }}</p>
-                            @endforeach
-                        </div>
-                    </details>
-
                     <details class="profile-menu">
                         <summary class="user-chip">
                             <span class="avatar">
@@ -134,7 +112,7 @@
                             <span>{{ $displayName }}</span>
                         </summary>
                         <div class="dropdown-panel">
-                            <a class="dropdown-link" href="{{ $profileRoute }}"><i data-lucide="settings"></i> Profile Settings</a>
+                            <a class="dropdown-link" href="{{ route('account.settings') }}"><i data-lucide="settings"></i> Profile Settings</a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button class="dropdown-link danger" type="submit"><i data-lucide="log-out"></i> Log Out</button>

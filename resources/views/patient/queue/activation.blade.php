@@ -10,15 +10,15 @@
             <h2>Queue Activation</h2>
             <div class="stepper" style="--steps:4">
                 <div class="step done">1. Booking Complete</div>
-                <div class="step done">2. Payment Successful</div>
-                <div class="step active">3. Queue Number Assigned</div>
-                <div class="step">4. Wait in Queue</div>
+                <div class="step done">2. Booking QR Ready</div>
+                <div class="step active">3. QR Check-in</div>
+                <div class="step">4. Consultation, then payment</div>
             </div>
 
             <div class="two-column">
                 <div class="panel">
                     <h2>Your Queue Is Ready</h2>
-                    <p class="muted">After successful payment, Blossom Clinic automatically assigns your queue number and starts tracking your waiting status.</p>
+                    <p class="muted">Show your booking QR at the clinic. Scanning assigns your queue number in arrival order. Payment follows consultation.</p>
                     <div class="queue-card">
                         <div>
                             <span class="muted">Your Number</span>

@@ -4,12 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Blossom Clinic')</title>
-    <script>try { if (localStorage.getItem('blossom-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (_) {}</script>
+    <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
-    @vite('resources/js/blossom-experience.js')
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
+    <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
 </head>
 <body class="auth-page">
     <button class="utility-button floating-theme-toggle theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>

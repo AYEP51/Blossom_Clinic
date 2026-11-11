@@ -34,6 +34,7 @@ return [
     'billplz' => [
         'api_key' => env('BILLPLZ_API_KEY'),
         'collection_id' => env('BILLPLZ_COLLECTION_ID'),
+        'signature_key' => env('BILLPLZ_SIGNATURE_KEY'),
         'base_url' => env('BILLPLZ_BASE_URL', 'https://www.billplz-sandbox.com'),
     ],
 
@@ -41,6 +42,7 @@ return [
         'embed_key' => env('GOOGLE_MAPS_EMBED_KEY'),
     ],
 
+    'gmail' => ['client_id'=>env('GOOGLE_MAIL_CLIENT_ID'), 'client_secret'=>env('GOOGLE_MAIL_CLIENT_SECRET'), 'redirect'=>env('GOOGLE_MAIL_REDIRECT_URI'), 'from'=>env('GOOGLE_MAIL_FROM')],
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
@@ -49,6 +51,11 @@ return [
 
     'clinic_scanner' => [
         'token' => env('CLINIC_SCANNER_TOKEN'),
+    ],
+
+    'iot_camera' => [
+        'stream_url' => env('IOT_CAMERA_STREAM_URL', ''),
+        'preview_url' => env('IOT_CAMERA_PREVIEW_URL', ''),
     ],
 
 ];

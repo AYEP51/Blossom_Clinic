@@ -49,7 +49,7 @@
                             <td>{{ $row['dateRange'] }}</td>
                             <td>{{ $row['appointments']->count() }} records</td>
                             <td>{{ $latest->queue?->queue_number ?? 'Pending' }}</td>
-                            <td>{{ str_replace('_', ' ', $latest->appointment_status) }}</td>
+                            <td>{{ $latest->careStatus() }}</td>
                             <td>
                                 <details class="row-details">
                                     <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
@@ -74,7 +74,7 @@
                                                             <td>{{ $appointment->patient->patient_name }}<br><span class="muted">#{{ $appointment->patient->id }}</span></td>
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                            <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
+                                                            <td>{{ $appointment->careStatus() }}</td>
                                                             <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                                             <td>
                                                                 @if ($appointment->queue)

@@ -7,20 +7,23 @@ use App\Models\ClinicQueue;
 
 class QueueProgress
 {
-    private const MINUTES_PER_CONSULTATION = 10;
+    private const MIN_CONSULTATION_MINUTES = 10;
+    private const MAX_CONSULTATION_MINUTES = 20;
 
     public static function build(Appointment $appointment): array
     {
         $appointment->loadMissing(['payment', 'queue', 'medicalRecord']);
 
         $now = now();
-        $paid = $appointment->payment?->payment_status === 'paid';
+        $bookingActive = $appointment->appointment_status !== 'cancelled';
+        $settled = $appointment->payment?->payment_status === 'paid';
         $queue = $appointment->queue;
         $queueStatus = $queue?->queue_status ?? 'pending_payment';
         $checkedIn = in_array($queueStatus, ['waiting', 'called', 'in_consultation', 'completed'], true);
         $inConsultation = $appointment->appointment_status === 'in_consultation'
             || in_array($queueStatus, ['called', 'in_consultation'], true);
-        $completed = $appointment->appointment_status === 'completed' || $queueStatus === 'completed';
+        $consultationComplete = (bool) $appointment->medicalRecord;
+        $completed = $appointment->appointment_status === 'completed' && $settled;
         $medicalRecordReady = (bool) $appointment->medicalRecord;
         $symptomCount = count($appointment->symptom_details ?? []);
 
@@ -29,9 +32,9 @@ class QueueProgress
             ->latest('called_at')
             ->first(['id', 'queue_number', 'room', 'check_in_time', 'called_at']);
 
-        $patientsAhead = 0;
+        $aheadQueues = collect();
         if ($queue?->check_in_time && $queueStatus === 'waiting') {
-            $patientsAhead = ClinicQueue::whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+            $aheadQueues = ClinicQueue::whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
                 ->whereNotNull('check_in_time')
                 ->whereDate('check_in_time', today())
                 ->where(function ($query) use ($queue) {
@@ -41,8 +44,12 @@ class QueueProgress
                                 ->where('id', '<', $queue->id);
                         });
                 })
-                ->count();
+                ->orderBy('check_in_time')->orderBy('id')
+                ->get(['id', 'queue_number', 'queue_status', 'room', 'check_in_time', 'called_at']);
         }
+        $patientsAhead = $aheadQueues->count();
+        $waitingAhead = $aheadQueues->where('queue_status', 'waiting')->count();
+        $consultingAhead = $patientsAhead - $waitingAhead;
 
         $servingPatientAhead = $nowServing && $queue && $nowServing->id !== $queue->id
             && $nowServing->check_in_time && $queue->check_in_time
@@ -50,56 +57,34 @@ class QueueProgress
                 || ($nowServing->check_in_time->equalTo($queue->check_in_time) && $nowServing->id < $queue->id));
         $otherPatientsAhead = max(0, $patientsAhead - ($servingPatientAhead ? 1 : 0));
 
-        $predictedConsultationStart = $now->copy();
-        if ($servingPatientAhead && $nowServing->called_at) {
-            $currentTurnEndsAt = $nowServing->called_at->copy()->addMinutes(self::MINUTES_PER_CONSULTATION);
-            if ($currentTurnEndsAt->isAfter($predictedConsultationStart)) {
-                $predictedConsultationStart = $currentTurnEndsAt;
-            }
-        }
-        $predictedConsultationStart->addMinutes($otherPatientsAhead * self::MINUTES_PER_CONSULTATION);
+        $elapsedCurrent = $servingPatientAhead && $nowServing->called_at
+            ? max(0, (int) $nowServing->called_at->diffInMinutes($now))
+            : 0;
+        $minimumWait = $otherPatientsAhead * self::MIN_CONSULTATION_MINUTES
+            + ($servingPatientAhead ? max(0, self::MIN_CONSULTATION_MINUTES - $elapsedCurrent) : 0);
+        $maximumWait = $otherPatientsAhead * self::MAX_CONSULTATION_MINUTES
+            + ($servingPatientAhead ? max(0, self::MAX_CONSULTATION_MINUTES - $elapsedCurrent) : 0);
+        $waitRange = $patientsAhead === 0
+            ? 'You are next'
+            : "About {$minimumWait}–{$maximumWait} min";
 
-        if (! $paid) {
-            $consultationEta = 'After payment and check-in';
-            $medicineEta = 'After consultation';
-        } elseif ($queueStatus === 'awaiting_scan') {
-            $consultationEta = 'After QR check-in';
-            $medicineEta = 'After consultation';
-        } elseif ($completed) {
-            $consultationEta = 'Complete';
-            $medicineEta = $medicalRecordReady ? 'Ready now' : 'Preparing your record';
-        } elseif ($inConsultation) {
-            $consultationEta = 'In progress';
-            $expectedMedicineAt = $queue?->called_at?->copy()->addMinutes(self::MINUTES_PER_CONSULTATION);
-            $medicineEta = $medicalRecordReady
-                ? 'Ready now'
-                : ($expectedMedicineAt && $expectedMedicineAt->isFuture()
-                    ? 'Estimated ' . $expectedMedicineAt->format('h:i A')
-                    : 'After your consultation');
-        } else {
-            $minutesToConsultation = max(0, (int) ceil($now->diffInSeconds($predictedConsultationStart, false) / 60));
-            $consultationEta = $minutesToConsultation === 0
-                ? ($nowServing ? 'Next after ' . $nowServing->queue_number : 'You are up next')
-                : 'About ' . $minutesToConsultation . ' min · ' . $predictedConsultationStart->format('h:i A');
+        $consultationEta = match (true) {
+            ! $bookingActive => 'Booking cancelled',
+            $queueStatus === 'awaiting_scan' => 'After QR check-in',
+            $consultationComplete => 'Complete',
+            $inConsultation => 'In progress · usually 10–20 min',
+            default => $waitRange,
+        };
 
-            $predictedMedicineAt = $predictedConsultationStart->copy()->addMinutes(self::MINUTES_PER_CONSULTATION);
-            $minutesToMedicine = max(0, (int) ceil($now->diffInSeconds($predictedMedicineAt, false) / 60));
-            $medicineEta = $medicalRecordReady
-                ? 'Ready now'
-                : ($minutesToMedicine > 0
-                    ? 'About ' . $minutesToMedicine . ' min · ' . $predictedMedicineAt->format('h:i A')
-                    : 'After your consultation');
-        }
-
-        $bookingState = $paid ? 'done' : 'active';
+        $bookingState = $bookingActive ? 'done' : 'pending';
         $symptomState = $symptomCount > 0 ? 'done' : 'active';
-        $vitalsState = ! $paid ? 'upcoming' : ($inConsultation || $completed ? 'pending' : ($checkedIn ? 'active' : 'upcoming'));
-        $queueState = ! $paid ? 'upcoming' : ($checkedIn ? 'done' : 'active');
-        $consultationState = $completed ? 'done' : ($inConsultation ? 'active' : 'upcoming');
-        $medicineState = $medicalRecordReady ? 'done' : ($completed ? 'active' : 'upcoming');
-        $endState = $completed && $medicalRecordReady ? 'done' : 'upcoming';
+        $vitalsState = $appointment->vitals_recorded_at ? 'done' : ($checkedIn && ! $consultationComplete ? 'active' : 'pending');
+        $queueState = $checkedIn ? 'done' : ($bookingActive ? 'active' : 'pending');
+        $consultationState = $consultationComplete ? 'done' : ($inConsultation ? 'active' : 'pending');
+        $paymentState = $settled ? 'done' : ($consultationComplete ? 'active' : 'pending');
+        $endState = $completed ? 'done' : 'pending';
 
-        $states = [$bookingState, $symptomState, $vitalsState, $queueState, $consultationState, $medicineState, $endState];
+        $states = [$bookingState, $symptomState, $queueState, $vitalsState, $consultationState, $paymentState, $endState];
         $progressIndexes = [];
         foreach ($states as $index => $state) {
             if (in_array($state, ['active', 'done'], true)) {
@@ -111,42 +96,51 @@ class QueueProgress
             : 0;
 
         return [
-            'paid' => $paid,
+            'paid' => $settled,
             'queueNumber' => $queue?->queue_number,
             'queueStatus' => $queueStatus,
             'patientsAhead' => $patientsAhead,
+            'waitingAhead' => $waitingAhead,
+            'consultingAhead' => $consultingAhead,
+            'aheadQueues' => $aheadQueues->map(fn ($ahead) => [
+                'number' => $ahead->queue_number,
+                'status' => in_array($ahead->queue_status, ['called', 'in_consultation'], true) ? 'In consultation' : 'Waiting',
+                'room' => $ahead->room,
+            ])->values()->all(),
+            'waitRange' => $waitRange,
             'nowServing' => $nowServing?->queue_number ?? '-',
             'nowServingRoom' => $nowServing?->room,
             'statusText' => match (true) {
-                ! $paid => 'Complete your booking payment',
+                ! $bookingActive => 'Booking cancelled',
                 $queueStatus === 'awaiting_scan' => 'Ready for clinic check-in',
-                $completed && $medicalRecordReady => 'Visit complete',
-                $completed => 'Consultation complete · record preparing',
+                $endState === 'done' => 'Visit complete',
+                $medicalRecordReady && ! $settled => 'Consultation complete · payment required',
+                $consultationComplete => 'Consultation complete · medicine after payment',
                 $inConsultation => 'Consultation in progress',
                 default => 'Waiting in queue',
             },
             'bookingState' => $bookingState,
-            'bookingDetail' => $paid ? 'Payment confirmed' : 'Payment required',
-            'bookingEta' => $paid ? 'Confirmed' : 'Complete now',
+            'bookingDetail' => $bookingActive ? 'Booking confirmed · QR ready' : 'Booking cancelled',
+            'bookingEta' => $bookingActive ? 'Confirmed' : 'Cancelled',
             'symptomState' => $symptomState,
             'symptomDetail' => $symptomCount > 0 ? $symptomCount . ' item' . ($symptomCount === 1 ? '' : 's') . ' shared' : 'Pre-check needed',
             'vitalsState' => $vitalsState,
             'vitalsDetail' => match (true) {
-                ! $paid => 'Available after payment',
-                $inConsultation || $completed => 'Measurements are not recorded for this visit',
+                (bool) $appointment->vitals_recorded_at => 'Height and weight recorded',
+                $inConsultation || $consultationComplete => 'Measurements are not recorded for this visit',
                 $checkedIn => 'Complete at the clinic station',
                 default => 'Complete when you arrive',
             },
-            'vitalsEta' => $inConsultation || $completed ? 'Not recorded' : ($checkedIn ? 'At clinic' : ($paid ? 'On arrival' : 'At clinic')),
+            'vitalsEta' => $appointment->vitals_recorded_at ? 'Recorded' : ($inConsultation || $consultationComplete ? 'Not recorded' : ($checkedIn ? 'At clinic' : 'On arrival')),
             'queueState' => $queueState,
             'queueDetail' => match (true) {
-                ! $paid => 'Waiting for payment',
+                ! $bookingActive => 'Booking cancelled',
                 $queueStatus === 'awaiting_scan' => 'Show your booking QR',
                 $queue?->queue_number => 'Queue ' . $queue->queue_number,
                 default => 'Queue number pending',
             },
             'queueEta' => match (true) {
-                ! $paid => 'Not ready',
+                ! $bookingActive => 'Cancelled',
                 $queueStatus === 'awaiting_scan' => 'At check-in',
                 $queueStatus === 'waiting' => $patientsAhead . ' ahead',
                 $inConsultation => 'Your turn',
@@ -154,19 +148,20 @@ class QueueProgress
                 default => 'Pending',
             },
             'consultationState' => $consultationState,
-            'consultationDetail' => $completed ? 'Consultation complete' : ($inConsultation ? 'Doctor is with you' : 'Based on live queue'),
-            'medicineState' => $medicineState,
-            'medicineDetail' => $medicalRecordReady ? 'Prescription and report ready' : ($completed ? 'Record being prepared' : 'After consultation'),
+            'consultationDetail' => $consultationComplete ? 'Doctor completed consultation' : ($inConsultation ? 'Doctor is with you' : 'Based on live queue'),
+            'paymentState' => $paymentState,
+            'paymentDetail' => $settled ? 'Invoice paid' : ($consultationComplete ? 'Invoice ready · pay now' : 'After consultation'),
+            'paymentEta' => $settled ? 'Paid' : ($consultationComplete ? 'Pay now' : 'After consultation'),
             'endState' => $endState,
-            'endDetail' => $endState === 'done' ? 'Your visit is complete' : 'After medicine collection',
+            'endDetail' => $endState === 'done' ? 'Visit complete' : 'After payment',
             'endEta' => $endState === 'done' ? 'Complete' : 'Last checkpoint',
             'journeyPercent' => $journeyPercent,
             'consultationEta' => $consultationEta,
-            'medicineEta' => $medicineEta,
             'queueHint' => match (true) {
-                ! $paid => 'Complete payment to confirm your visit. Your symptom pre-check is saved with this booking.',
+                ! $bookingActive => 'This booking was cancelled.',
                 $queueStatus === 'awaiting_scan' => 'When you arrive, show your saved QR at the clinic camera. Check-in assigns your queue number.',
-                $completed && $medicalRecordReady => 'Your visit and medical record are complete. Open Medical Records to view your prescription and care notes.',
+                $endState === 'done' => 'Your visit is complete. Your receipt and medical record are ready.',
+                $medicalRecordReady && ! $settled => 'Your doctor has completed consultation. Open Payments to settle your invoice.',
                 $completed => 'Your consultation is complete. Your medical record is being prepared.',
                 $inConsultation => 'The doctor has called your queue number. Your visit is now in consultation.',
                 default => $patientsAhead === 0

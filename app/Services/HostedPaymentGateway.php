@@ -13,6 +13,10 @@ class HostedPaymentGateway
         // Create checkout function: prepares real Billplz FPX or local hosted checkout.
         $payment->loadMissing('appointment.patient', 'appointment.doctor');
 
+        abort_if(! $this->billplzConfigured() && ! app()->environment(['local', 'testing']), 503,
+            'The clinic payment gateway is not configured. Please contact reception.');
+
+        if ($payment->checkout_url && $payment->gateway_provider === 'Billplz FPX') return $payment;
         $reference = $payment->gateway_reference ?: 'BCPAY-' . Str::upper(Str::random(12));
         $expiresAt = now()->addMinutes(15);
 
@@ -67,6 +71,8 @@ class HostedPaymentGateway
     private function billplzConfigured(): bool
     {
         // Billplz setup check: confirms real payment API credentials exist.
-        return filled(config('services.billplz.api_key')) && filled(config('services.billplz.collection_id'));
+        return filled(config('services.billplz.api_key'))
+            && filled(config('services.billplz.collection_id'))
+            && filled(config('services.billplz.signature_key'));
     }
 }
