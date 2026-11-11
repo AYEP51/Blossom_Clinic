@@ -63,6 +63,24 @@ return [
             ]) : [],
         ],
 
+        // Read-only source for the one-time MySQL to Supabase transfer command.
+        'mysql_source' => [
+            'driver' => 'mysql',
+            'host' => env('SOURCE_DB_HOST', '127.0.0.1'),
+            'port' => env('SOURCE_DB_PORT', '3306'),
+            'database' => env('SOURCE_DB_DATABASE', ''),
+            'username' => env('SOURCE_DB_USERNAME', ''),
+            'password' => env('SOURCE_DB_PASSWORD', ''),
+            'unix_socket' => env('SOURCE_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => [],
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DATABASE_URL'),
