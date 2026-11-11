@@ -2,6 +2,14 @@
 
 This is a deployment plan for the current Laravel 11 project. Do not point a production site at Supabase until a full PostgreSQL staging migration and data import test are complete. Known MySQL-only migration statements now have PostgreSQL branches, but those branches have not been run against PostgreSQL. The local Laragon PHP 8.3 `pdo_pgsql` extension is enabled; the previous `php.ini` was backed up beside it.
 
+## Current migration checkpoint (2026-11-11)
+
+- The user confirmed `blossom_clinic_upgrade_test` is the source database used by the current website. Do not import `blossom_clinic_laravel` as the primary source.
+- A private recovery dump exists at `storage/app/private/migration-backups/blossom_clinic_upgrade_test-2026-11-11.sql`. The file is ignored by Git and must stay out of GitHub because it contains clinic records. A separate dump of `blossom_clinic_laravel` was kept for comparison.
+- The GitHub repository `AYEP51/Blossom_Clinic` was reached directly and its remote `main` matched the local commit `7c01714` before this checkpoint update. GitHub contains the code; it does not contain the MySQL patient records or the private database backup.
+- The screenshots show a new Supabase project in Sydney (`ap-southeast-2`); its security choices show Data API and automatic exposure enabled. Disable the Data API before importing any patient records. If Singapore is preferred for the Malaysian clinic, create that project before import because the existing project's region cannot be changed in place.
+- Supabase and GitHub account connections have not been confirmed in this Codex session. No data has been uploaded to Supabase, and the local Laravel `.env` still uses MySQL.
+
 ## What runs where
 
 | Component | During local development | After deployment |
@@ -28,7 +36,7 @@ This project already has an `origin` GitHub remote. Before pushing, inspect `git
 ## 3. Prepare PostgreSQL and migrate data
 
 1. Make an encrypted backup of the actual Laragon MySQL clinic database and verify its name before exporting. Keep the backup outside GitHub.
-   The current local `.env` selects `blossom_clinic_upgrade_test`; confirm in SQLyog that this is the database containing the records you intend to move. SQLyog's **Database → Backup/Export → Backup Database As SQL Dump** creates a MySQL backup, not a PostgreSQL-ready import file. Keep it as your recovery copy.
+   The current local `.env` selects `blossom_clinic_upgrade_test`, and the user confirmed it is the source to move. SQLyog's **Database → Backup/Export → Backup Database As SQL Dump** creates a MySQL backup, not a PostgreSQL-ready import file. Keep it as your recovery copy.
 2. Review and test the PostgreSQL branches in the Laravel migrations on a fresh staging database. Known MySQL statements for status enums, duplicate-row deletion, doctor nullability, staff roles, and QR rollback have been made conditional. The search helper also chooses a PostgreSQL-compatible text cast. Passing the existing MySQL test suite does not prove that PostgreSQL migration or runtime queries work.
 3. Enable PHP `pdo_pgsql` on the future PHP host. It is already enabled locally in Laragon PHP 8.3. Test a new, empty **staging** Supabase project first by applying the migrations.
 4. Transfer existing records using a tested MySQL-to-PostgreSQL tool such as `pgloader`, or export/import small tables after matching schemas. Verify counts, user-to-patient links, QR IDs/tokens, appointments, queue records, payments and medical records. Reset PostgreSQL sequences after importing explicit IDs. Do not import live patient data into an unsecured test project.
