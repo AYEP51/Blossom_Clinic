@@ -1,6 +1,13 @@
 # Blossom Clinic: GitHub, PHP hosting, and Supabase
 
-This is the migration record and remaining deployment plan for the Laravel 11 project. The local website now uses Supabase PostgreSQL through PHP 8.3. Public hosting, file storage, production Google OAuth redirects, and clinic hardware access still need separate deployment work. The local Laragon PHP 8.3 `pdo_pgsql` extension is enabled.
+This is the migration record and remaining deployment plan for the Laravel 11 project. The local website uses Supabase PostgreSQL through PHP 8.3. Public hosting, file storage, production Google OAuth redirects, and clinic hardware access still need separate deployment work.
+
+## Local development checkpoint (2026-11-17)
+
+- The active `.env` points Laravel to Supabase PostgreSQL. A read-only Laravel `migrate:status` reached the Supabase project and found the migrations applied. The connected Supabase project reports 12 users, 25 appointments, 23 QR passes, and 21 payments.
+- VS Code `Ctrl+Shift+B` now starts a separate PHP 8.3 copy under the ignored `.runtime/php-8.3.36` directory. It does not require the Laragon application or SQLyog. The PHP path is quoted so the project folder's space does not break startup. The local home and login pages returned HTTP 200.
+- Automated tests use SQLite in memory and no longer require local MySQL. All 26 tests passed with 311 assertions. The former MySQL database and private dump remain untouched for recovery.
+- The runtime and `.env` are intentionally excluded from GitHub. The VS Code launch files are included; on another computer, provide PHP 8.3 and a local `.env` before starting the site.
 
 ## Current migration checkpoint (2026-11-11)
 
@@ -9,13 +16,13 @@ This is the migration record and remaining deployment plan for the Laravel 11 pr
 - Supabase project `tcnmpuevnoszaiybkkmk` is in Sydney (`ap-southeast-2`). The user confirmed **Enable Data API** was turned off before import. The Laravel security migration also enabled RLS on all 16 clinic data tables and revoked `anon`/`authenticated` table grants. A subsequent check found only the technical `migrations` table still had API-role grants.
 - The Session pooler host is `aws-1-ap-southeast-2.pooler.supabase.com:5432`, database `postgres`, username `postgres.tcnmpuevnoszaiybkkmk`. Credentials are only in ignored local `.env` and `.env.supabase` files; the original MySQL `.env` is backed up under `storage/app/private/migration-backups/.env.mysql-2026-11-11`.
 - All 26 application migrations ran on PostgreSQL. The one-time `clinic:import-mysql` command copied all 16 clinic data tables in a transaction, verified row counts, and reset identity sequences. The source and target match for 12 users, 25 appointments, 23 QR passes, 21 payments, and 7 medical records; QR token values, user password hashes, and QR-to-appointment IDs also match.
-- The local `.env` now selects Supabase. A temporary Laravel server with that database returned HTTP 200 for `/` and `/login`, and HTTP 302 for a protected dashboard. The VS Code `Ctrl+Shift+B` startup script uses PHP 8.3.36 and also served those routes successfully. All 26 tests (310 assertions) pass against the separate local MySQL test database.
+- The local `.env` now selects Supabase. A temporary Laravel server with that database returned HTTP 200 for `/` and `/login`, and HTTP 302 for a protected dashboard. The VS Code `Ctrl+Shift+B` startup script uses PHP 8.3.36 and also served those routes successfully. The newer local checkpoint above supersedes the original MySQL test setup.
 
 ## What runs where
 
 | Component | During local development | After deployment |
 | --- | --- | --- |
-| Laravel PHP website | VS Code + Laragon/PHP 8.3 on this computer | A PHP 8.3 web host or VPS with HTTPS |
+| Laravel PHP website | VS Code + standalone PHP 8.3 copy on this computer | A PHP 8.3 web host or VPS with HTTPS |
 | Patient and clinic database | Supabase PostgreSQL; old Laragon MySQL kept as a private recovery source | Supabase PostgreSQL, browsed with Supabase Table/SQL Editor or pgAdmin/DBeaver |
 | Source code | Local project directory | Private GitHub repository as backup and deployment source; checked out on the PHP host |
 | Uploaded avatars/private files | Local `public/uploads` and `storage/app` | Persistent server disk or a separately implemented object-storage integration |
@@ -40,7 +47,7 @@ This project already has an `origin` GitHub remote. Before pushing, inspect `git
 2. Completed: PostgreSQL migration branches were tested on the empty Supabase project. The payment-status check constraint now accepts `cancelled`.
 3. Completed: `pdo_pgsql` is enabled in local PHP 8.3. The user turned the Supabase Data API off, and a Laravel migration adds RLS plus revokes public API-role table grants.
 4. Completed: `php artisan clinic:import-mysql --env=supabase --execute --data-api-off` imported the confirmed MySQL data, preserving IDs and checking counts. The command refuses to overwrite a populated target; do not run it again on this project.
-5. Completed for local development: `.env` uses Supabase, while `phpunit.xml` keeps automated tests on the separate local MySQL test database. The local website still needs the PHP server running to be accessible at `127.0.0.1:8000`.
+5. Completed for local development: `.env` uses Supabase, while `phpunit.xml` keeps automated tests in isolated SQLite memory. The local website still needs the PHP server running to be accessible at `127.0.0.1:8000`.
 
 ## 4. Deploy Laravel on a PHP host
 

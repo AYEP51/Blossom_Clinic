@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             // PostgreSQL enum checks would reject staff when the later staff migration runs.
-            if (DB::getDriverName() === 'pgsql') {
+            if (in_array(DB::getDriverName(), ['pgsql', 'sqlite'], true)) {
                 $table->string('role', 20)->default('patient');
             } else {
                 $table->enum('role', ['patient', 'doctor', 'admin'])->default('patient');

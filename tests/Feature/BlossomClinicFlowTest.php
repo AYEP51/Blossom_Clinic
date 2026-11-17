@@ -341,7 +341,7 @@ class BlossomClinicFlowTest extends TestCase
         $date = today()->toDateString();
 
         Appointment::whereDate('appointment_date', $date)
-            ->where('appointment_time', '12:30:00')
+            ->whereTime('appointment_time', '12:30:00')
             ->delete();
 
         $this->actingAs($user)
@@ -350,11 +350,12 @@ class BlossomClinicFlowTest extends TestCase
                 'symptom_details' => ['Headache'],
                 'reason' => 'Payment cancellation test',
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $appointment = $user->patient->appointments()
             ->whereDate('appointment_date', $date)
-            ->where('appointment_time', '12:30:00')
+            ->whereTime('appointment_time', '12:30:00')
             ->latest('id')
             ->firstOrFail();
 

@@ -6,6 +6,8 @@
 /public/storage
 /storage/*.key
 /vendor
+/.runtime/
+/database/*.sqlite
 .env
 .env.supabase
 .env.backup
@@ -17,7 +19,10 @@ npm-debug.log
 yarn-error.log
 /.fleet
 /.idea
-/.vscode
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/start-blossom.php
+!/.vscode/tasks.json
 /iot/platformio/clinic-station/include/secrets.h
 /iot/platformio/esp32-cam/include/secrets.h
 /iot/**/.pio/

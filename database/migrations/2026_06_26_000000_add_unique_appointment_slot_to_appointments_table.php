@@ -17,6 +17,14 @@ return new class extends Migration
                     AND duplicate_appointments.appointment_time = first_appointments.appointment_time
                     AND duplicate_appointments.id > first_appointments.id
             ');
+        } elseif (DB::getDriverName() === 'sqlite') {
+            DB::statement('
+                DELETE FROM appointments
+                WHERE id NOT IN (
+                    SELECT MIN(id) FROM appointments
+                    GROUP BY appointment_date, appointment_time
+                )
+            ');
         } else {
             DB::statement('
                 DELETE duplicate_appointments

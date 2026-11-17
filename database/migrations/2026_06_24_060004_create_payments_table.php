@@ -18,7 +18,7 @@ return new class extends Migration
             $table->decimal('payment_amount', 8, 2)->default(80.00);
             $table->string('payment_method')->default('FPX');
             // A later migration adds "cancelled"; keep the PostgreSQL column extensible.
-            if (DB::getDriverName() === 'pgsql') {
+            if (in_array(DB::getDriverName(), ['pgsql', 'sqlite'], true)) {
                 $table->string('payment_status', 20)->default('pending');
             } else {
                 $table->enum('payment_status', ['pending', 'paid', 'failed', 'refunded'])->default('pending');

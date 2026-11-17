@@ -1,12 +1,10 @@
 <?php
 namespace Tests\Feature;
 use Tests\TestCase;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use App\Models\User;
 use App\Models\Appointment;
 use App\Models\Doctor;
 class PostConsultationFlowTest extends TestCase {
- use DatabaseTransactions;
  public function test_admin_creates_staff_login_with_limited_dashboard(): void {
   $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
   $this->actingAs($admin)->post(route('admin.staff.store'),[
@@ -67,8 +65,9 @@ class PostConsultationFlowTest extends TestCase {
    'live_height_cm'=>25.0,'qr_visible'=>false,
   ],$headers)->assertOk();
   $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
-  $this->actingAs($staff)->get(route('staff.station.status'))->assertOk()
-   ->assertJsonPath('height_prototype_mode',true)->assertJsonPath('live_height_cm','25.0');
+  $stationStatus = $this->actingAs($staff)->get(route('staff.station.status'));
+  $stationStatus->assertOk()->assertJsonPath('height_prototype_mode',true);
+  $this->assertEquals(25.0, $stationStatus->json('live_height_cm'));
   $this->post(route('staff.station.activate'))->assertOk();
   $this->postJson('/api/clinic/vitals',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>120,

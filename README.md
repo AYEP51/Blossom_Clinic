@@ -14,13 +14,15 @@ Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, 
 
 ## Database
 
-The local website now uses the Supabase PostgreSQL project through the Session pooler. Actual credentials live only in the ignored `.env` file; do not put them in GitHub. The former Laragon MySQL database `blossom_clinic_upgrade_test` is retained as a recovery source, and SQLyog can still inspect that old MySQL copy. Use the Supabase Table Editor or a PostgreSQL client to inspect the new database.
+The local website uses the Supabase PostgreSQL project through the Session pooler. Actual credentials live only in the ignored `.env` file; do not put them in GitHub. The former Laragon MySQL database `blossom_clinic_upgrade_test` is retained as a recovery source, and SQLyog can still inspect that old MySQL copy. Normal website use and automated tests no longer connect to MySQL. Use the Supabase Table Editor or a PostgreSQL client to inspect the live database.
 
 GitHub stores the Laravel source code, while Supabase stores clinic records. A public website still needs a PHP 8.3 host. See [the migration and deployment record](docs/supabase-deployment.md) for completed checks and remaining hosting steps.
 
 ## Run In VSCode
 
-Open this project folder in VS Code and press **Ctrl+Shift+B**. The build task starts Laravel with Laragon PHP 8.3.36, or reuses an existing server on port 8000. Do not run the demo seeder or `migrate:fresh` on the Supabase database containing patient records.
+Open this project folder in VS Code and press **Ctrl+Shift+B**. The build task starts Laravel with the standalone PHP 8.3 copy in `.runtime/php-8.3.36`, or reuses an existing server on port 8000. Laragon and SQLyog do not need to be opened. The local PHP process still has to run while you view the site on this computer. Do not run the demo seeder or `migrate:fresh` on the Supabase database containing patient records.
+
+The `.runtime` directory is intentionally not in GitHub. A fresh clone needs PHP 8.3 with `pdo_pgsql`, `pdo_sqlite`, `sqlite3`, `mbstring`, and `openssl` plus `composer install` before the build task works. Copy a compatible PHP runtime into `.runtime/php-8.3.36`, set its `php.ini` extension directory and certificate path for that computer, and keep the database password in a local `.env` file. The tracked `.vscode` files preserve the launch shortcut for other computers.
 
 Then open:
 
@@ -61,8 +63,8 @@ The homepage uses `public/videos/blossom-clinic-cinematic.mp4` for its optional 
 
 ## Tests
 
-The feature tests seed and modify demo records. `phpunit.xml` points them to the separate local MySQL database `blossom_clinic_test`. Never run them against the Supabase clinic database:
+The feature tests seed and modify demo records. `phpunit.xml` runs them in temporary SQLite memory; it does not touch Supabase or the old MySQL database:
 
 ```powershell
-C:\laragon\bin\php\php-8.3.36\php.exe artisan test
+.\.runtime\php-8.3.36\php.exe artisan test
 ```
