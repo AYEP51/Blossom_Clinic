@@ -18,6 +18,8 @@ The local website uses the Supabase PostgreSQL project through the Session poole
 
 GitHub stores the Laravel source code, while Supabase stores clinic records. A public website still needs a PHP 8.3 host. See [the migration and deployment record](docs/supabase-deployment.md) for completed checks and remaining hosting steps.
 
+For the optional Supabase Free project heartbeat while the website is local, follow [the cron-job.org setup guide](docs/cron-job-org-heartbeat.md). The heartbeat does not host the website or guarantee that a Free project will never pause.
+
 ## Run In VSCode
 
 Open this project folder in VS Code and press **Ctrl+Shift+B**. The build task starts Laravel with the standalone PHP 8.3 copy in `.runtime/php-8.3.36`, or reuses an existing server on port 8000. Laragon and SQLyog do not need to be opened. The local PHP process still has to run while you view the site on this computer. Do not run the demo seeder or `migrate:fresh` on the Supabase database containing patient records.

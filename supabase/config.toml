@@ -1,0 +1,2 @@
+[functions.blossom-db-heartbeat]
+verify_jwt = false
