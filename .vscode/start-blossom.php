@@ -19,6 +19,13 @@ if (! is_file($root . DIRECTORY_SEPARATOR . '.env')) {
     exit(1);
 }
 
+// Each worktree can choose its own local port without changing the main site.
+$envText = (string) file_get_contents($root . DIRECTORY_SEPARATOR . '.env');
+if (preg_match('/^BLOSSOM_LOCAL_PORT=(\d{2,5})\s*$/m', $envText, $matches)) {
+    $port = (int) $matches[1];
+    $url = sprintf('http://127.0.0.1:%d/', $port);
+}
+
 function portIsOpen(string $host, int $port): bool
 {
     $socket = @fsockopen($host, $port, $errorCode, $errorMessage, 0.5);
