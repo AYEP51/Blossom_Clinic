@@ -21,6 +21,8 @@ class BlossomClinicFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Page flow tests run many steps instantly; rate limits have a dedicated test.
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
 
         Artisan::call('db:seed');
     }

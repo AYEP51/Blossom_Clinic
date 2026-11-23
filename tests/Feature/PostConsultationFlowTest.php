@@ -76,6 +76,8 @@ class PostConsultationFlowTest extends TestCase {
   $this->travelBack();
  }
  public function test_booking_qr_consultation_invoice_and_settlement(): void {
+  // This scripted end-to-end flow sends many requests without human pauses.
+  $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
   $this->travelTo(\Carbon\Carbon::parse('2031-02-04 08:00:00'));
   config(['services.clinic_scanner.token'=>'test-scanner']);
   $user=User::factory()->create(['password'=>'Test-login@123','role'=>'patient']);

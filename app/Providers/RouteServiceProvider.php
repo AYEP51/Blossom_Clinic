@@ -41,6 +41,32 @@ class RouteServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
+        // Limit bursts per account, plus sustained traffic across all web pages.
+        // Payment and OAuth callbacks come from external services, not browsers.
+        RateLimiter::for('clinic-browser', function (Request $request) {
+            if ($request->is(
+                'payment-gateway/billplz/callback',
+                'auth/google/callback',
+                'auth/gmail-sender/callback'
+            )) {
+                return Limit::none();
+            }
+
+            $user = $request->user();
+            $identity = $user
+                ? 'user:'.$user->getAuthIdentifier()
+                : 'ip:'.($request->ip() ?: 'unknown');
+
+            return [
+                Limit::perSecond(5)->by('burst:'.$identity),
+                Limit::perMinute($user ? 60 : 120)->by('minute:'.$identity),
+            ];
+        });
+
+        // Login attempts need a tighter limit than ordinary page views.
+        RateLimiter::for('clinic-login', function (Request $request) {
+            return Limit::perMinute(5)->by('login-ip:'.($request->ip() ?: 'unknown'));
+        });
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
