@@ -115,16 +115,27 @@ void setup() {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print('.'); }
+    const unsigned long wifiStart = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < 20000) { delay(500); Serial.print('.'); }
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("\nWi-Fi connection timed out. Check the 2.4 GHz SSID and password.");
+        return;
+    }
     Serial.printf("\nESP32-CAM IP: %s\n", WiFi.localIP().toString().c_str());
     if (MDNS.begin("blossom-cam")) MDNS.addService("http", "tcp", 81);
     startServer();
 }
 
 void loop() {
+    static unsigned long lastIpAnnouncement = 0;
+    if (WiFi.status() == WL_CONNECTED && millis() - lastIpAnnouncement >= 5000) {
+        Serial.printf("ESP32-CAM IP: %s\n", WiFi.localIP().toString().c_str());
+        lastIpAnnouncement = millis();
+    }
     if (strlen(WIFI_SSID) > 0 && WiFi.status() != WL_CONNECTED) {
         WiFi.reconnect();
         delay(1000);
     }
+    if (WiFi.status() == WL_CONNECTED && server == nullptr) startServer();
     delay(1000);
 }

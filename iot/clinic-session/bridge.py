@@ -15,6 +15,7 @@ import serial
 from serial.tools import list_ports
 
 from measurement import MeasurementGate
+from camera_discovery import camera_ip_from_serial, stream_url_with_ip
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,6 +44,8 @@ last_sensor_at = 0.0
 preview_condition = threading.Condition()
 preview_frame = b''
 preview_sequence = 0
+camera_stream_url = CAMERA_URL
+camera_port = None
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -101,16 +104,25 @@ def candidate_ports():
 
 
 def serial_worker():
-    global latest_sensor, last_sensor_at
+    global latest_sensor, last_sensor_at, camera_stream_url, camera_port
     while True:
         for port in candidate_ports():
+            if port == camera_port:
+                continue
             try:
-                print(f'Sensor USB: trying {port}', flush=True)
+                print(f'IoT USB: checking {port}', flush=True)
                 with serial.Serial(port, 115200, timeout=0.5) as device:
-                    deadline = time.monotonic() + 35
+                    deadline = time.monotonic() + 12
                     ready = False
                     while time.monotonic() < deadline:
                         line = device.readline().decode('utf-8', errors='replace').strip()
+                        camera_ip = camera_ip_from_serial(line)
+                        if camera_ip:
+                            with lock:
+                                camera_stream_url = stream_url_with_ip(CAMERA_URL, camera_ip)
+                                camera_port = port
+                            print(f'ESP32-CAM found on {port} at {camera_ip}.', flush=True)
+                            break
                         if line == 'BC-IOT-READY':
                             ready = True
                             print(f'Sensor USB connected: {port}', flush=True)
@@ -132,7 +144,7 @@ def serial_worker():
                                     latest_sensor = reading
                                     last_sensor_at = time.monotonic()
             except (OSError, serial.SerialException, ValueError, json.JSONDecodeError) as error:
-                print(f'Sensor USB disconnected: {error}', flush=True)
+                print(f'IoT USB unavailable: {error}', flush=True)
         time.sleep(3)
 
 
@@ -142,6 +154,7 @@ def run():
     threading.Thread(target=preview_worker, daemon=True).start()
     detector = cv2.QRCodeDetector()
     camera = None
+    opened_camera_url = None
     last_camera_attempt = 0
     last_frame_at = 0
     last_preview_at = 0
@@ -165,17 +178,24 @@ def run():
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'Clinic API unavailable: {error}', flush=True)
             last_status = now
+        with lock:
+            target_camera_url = camera_stream_url
+        if camera is not None and opened_camera_url != target_camera_url:
+            camera.release()
+            camera = None
+            opened_camera_url = None
         should_capture = station.get('camera_active') or station.get('status') == 'ready'
         if not should_capture and camera is not None:
             camera.release()
             camera = None
         if should_capture and camera is None and now - last_camera_attempt >= 3:
             last_camera_attempt = now
-            camera = cv2.VideoCapture(CAMERA_URL)
+            camera = cv2.VideoCapture(target_camera_url)
             if not camera.isOpened():
                 camera.release()
                 camera = None
             else:
+                opened_camera_url = target_camera_url
                 print('ESP32-CAM stream connected.', flush=True)
         decoded = ''
         if camera is not None:

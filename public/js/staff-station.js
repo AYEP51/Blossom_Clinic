@@ -3,29 +3,47 @@ document.addEventListener('DOMContentLoaded', () => {
   const el = id => document.getElementById(id);
   const message = text => { el('station-message').textContent = text; };
   const value = (id, data) => { el(id).textContent = data ?? '—'; };
-  let previewVisible = false;
+  let previewVisible = false, previewFailed = false, retryTimer = null;
+  function previewUrl() {
+    const url = new URL(el('camera-toggle').dataset.previewUrl);
+    url.searchParams.set('retry', String(Date.now()));
+    return url.href;
+  }
   function openPreview() {
     if (!el('camera-toggle').dataset.previewUrl) return;
     previewVisible = true;
+    previewFailed = false;
     el('camera-stream').hidden = false;
     el('camera-placeholder').hidden = true;
     el('scan-corners').hidden = false;
-    el('camera-stream').src = el('camera-toggle').dataset.previewUrl;
+    el('camera-stream').src = previewUrl();
     el('camera-toggle').textContent = 'Close camera';
   }
   function closePreview() {
     previewVisible = false;
+    clearTimeout(retryTimer);
     el('camera-stream').removeAttribute('src');
     el('camera-stream').hidden = true;
     el('camera-placeholder').hidden = false;
     el('scan-corners').hidden = true;
     el('camera-toggle').textContent = 'Start camera & QR scan';
   }
-  el('camera-stream').addEventListener('error', () => {
+  el('camera-stream').addEventListener('load', () => {
+    previewFailed = false;
     if (previewVisible) {
-      message('Camera preview unavailable. Check the IoT bridge and ESP32-CAM connection.');
-      setTimeout(() => { if (previewVisible) el('camera-stream').src = el('camera-toggle').dataset.previewUrl + '&retry=' + Date.now(); }, 5000);
+      el('camera-stream').hidden = false;
+      el('camera-placeholder').hidden = true;
     }
+  });
+  el('camera-stream').addEventListener('error', () => {
+    if (!previewVisible) return;
+    previewFailed = true;
+    el('camera-stream').hidden = true;
+    el('camera-placeholder').hidden = false;
+    el('camera-placeholder').querySelector('small').textContent = 'No video from the local camera bridge. Start the bridge and check the ESP32-CAM Wi-Fi connection.';
+    message('Camera preview unavailable. Check the IoT bridge, USB driver, and ESP32-CAM Wi-Fi/IP.');
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { if (previewVisible) el('camera-stream').src = previewUrl(); }, 5000);
   });
   async function refresh() {
     try {
@@ -38,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el('camera-frame').classList.toggle('is-idle', !!data.camera_active && !data.qr_visible);
       el('camera-idle').hidden = !data.camera_active || !!data.qr_visible;
       el('scan-corners').hidden = !data.camera_active || !previewVisible;
-      el('scan-status').textContent = data.camera_active ? 'Scanning booking QR live' : patient ? 'QR accepted · queue ' + (patient.queue_number || 'pending') : previewVisible ? 'Live view · scan paused' : 'Camera closed';
+      el('scan-status').textContent = data.camera_active && !data.camera_online ? 'Camera offline' : data.camera_active ? 'Scanning booking QR live' : patient ? 'QR accepted · queue ' + (patient.queue_number || 'pending') : previewVisible ? 'Live view · scan paused' : 'Camera closed';
       el('sensor-status').textContent = data.sensor_online ? 'ESP32 connected' : 'ESP32 offline';
       el('height-ready').textContent = data.sensor_online ? (data.height_prototype_mode ? 'HC-SR04: object prototype' : data.height_calibrated ? 'HC-SR04: calibrated' : 'HC-SR04: calibrate height') : 'HC-SR04: offline';
       el('measurement-help').textContent = data.height_prototype_mode
@@ -67,7 +85,9 @@ document.addEventListener('DOMContentLoaded', () => {
         value('height', patient.height_cm); value('weight', patient.weight_kg); value('bmi', patient.bmi);
       } else { ['height','weight','bmi'].forEach(id => value(id, null)); }
       el('activate-sensors').disabled = !patient || !data.sensor_online || !data.height_calibrated || data.sensor_active || data.status === 'done';
-      if (data.status === 'measuring') message('Sensors active. Ask the patient to step away, then stand still under the height sensor.');
+      if (previewFailed) message('Camera preview unavailable. Check the IoT bridge, USB driver, and ESP32-CAM Wi-Fi/IP.');
+      else if (data.camera_active && !data.camera_online) message('ESP32-CAM offline. Start the IoT bridge and check the camera Wi-Fi/IP.');
+      else if (data.status === 'measuring') message('Sensors active. Ask the patient to step away, then stand still under the height sensor.');
       else if (data.status === 'done') message('Measurements saved and shared with doctor, admin and patient.');
       else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Object prototype mode is active; no patient height will be saved.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
       else message('Waiting for a booking QR scan.');
