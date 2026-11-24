@@ -54,6 +54,19 @@ class BlossomClinicFlowTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_existing_doctor_with_non_gmail_email_can_sign_in(): void
+    {
+        $doctor = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
+        $doctor->forceFill(['email' => 'doctor@example.org'])->save();
+
+        $this->post(route('login.store'), [
+            'email' => 'DOCTOR@EXAMPLE.ORG',
+            'password' => 'password',
+        ])->assertRedirect(route('doctor.dashboard'));
+
+        $this->assertAuthenticatedAs($doctor);
+    }
+
     public function test_patient_pages_render_as_separate_interfaces(): void
     {
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
@@ -66,7 +79,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.records.index'))->assertOk()->assertSee('Consultation Records');
         $this->actingAs($user)->get(route('patient.menu'))->assertOk()->assertSee('Clinic Services');
         $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertRedirect(route('patient.queue.index'));
-        $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully');
+        $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully')->assertSee('data:image/svg+xml;base64,', false);
         $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Official Payment Receipt');
     }
 

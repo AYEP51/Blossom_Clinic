@@ -113,6 +113,17 @@ void setup() {
         return;
     }
     WiFi.mode(WIFI_STA);
+    const int nearby = WiFi.scanNetworks(false, true);
+    bool hotspotVisible = false;
+    for (int i = 0; i < nearby; ++i) {
+        if (WiFi.SSID(i) == String(WIFI_SSID)) {
+            hotspotVisible = true;
+            Serial.printf("Configured hotspot visible on channel %d, auth mode %d.\n", (int)WiFi.channel(i), (int)WiFi.encryptionType(i));
+            break;
+        }
+    }
+    if (!hotspotVisible) Serial.println("Configured hotspot not visible to 2.4 GHz camera.");
+    WiFi.scanDelete();
     WiFi.setAutoReconnect(true);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     const unsigned long wifiStart = millis();

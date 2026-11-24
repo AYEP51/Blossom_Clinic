@@ -18,6 +18,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment('testing') && ! config('clinic.allow_demo_seeding')) {
+            throw new \LogicException('Demo seeding is disabled for this database. Set BLOSSOM_ALLOW_DEMO_SEEDING=true only in an isolated test environment.');
+        }
+
         // Demo login emails use Gmail format because login/register validation requires @gmail.com.
         $this->upgradeDemoEmails();
 

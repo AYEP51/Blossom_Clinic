@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'allow_demo_seeding' => env('BLOSSOM_ALLOW_DEMO_SEEDING', false),
     'name' => env('BLOSSOM_CLINIC_NAME', 'Blossom Clinic'),
     'tagline' => env('BLOSSOM_CLINIC_TAGLINE', 'Bloom with love, Heal with heart'),
     'phone' => env('BLOSSOM_CLINIC_PHONE', '03-7788 1200'),

@@ -132,7 +132,7 @@ class AuthController extends Controller
         }
 
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'max:255', $this->emailFormatRule()],
+            'email' => ['required', 'string', 'max:255', 'email:rfc', 'not_regex:/[\x00-\x1F\x7F]/'],
             'password' => ['required'],
         ], $this->validationMessages());
 
@@ -171,7 +171,7 @@ class AuthController extends Controller
     $request->merge(['email'=>strtolower(trim((string)$request->input('email')))]);
     // Forgot password code: creates a 6-digit reset code for the registered email.
     $validated = $request->validate([
-        'email' => ['required', 'string', $this->emailFormatRule(), 'exists:users,email'],
+        'email' => ['required', 'string', 'email:rfc', 'not_regex:/[\x00-\x1F\x7F]/', 'exists:users,email'],
     ], $this->validationMessages());
 
     $code = (string) random_int(100000, 999999);
@@ -296,7 +296,7 @@ class AuthController extends Controller
             'name' => ['required', ...ClinicInputRules::fullName()],
             'ic_number' => ['required', ...ClinicInputRules::myKad(), 'unique:patients,ic_number'],
             'phone_number' => ['required', ...ClinicInputRules::phone()],
-            'email' => ['required', 'string', 'max:255', $this->emailFormatRule(), 'unique:users,email', 'unique:patients,email'],
+            'email' => ['required', 'string', 'max:255', $this->emailFormatRule(), 'not_regex:/[\x00-\x1F\x7F]/', 'unique:users,email', 'unique:patients,email'],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
@@ -466,6 +466,7 @@ class AuthController extends Controller
     private function validationMessages(): array
     {
         return [
+            'email.email' => 'Please insert a valid email address.',
             'email.regex' => 'Please insert a valid Gmail address, for example haziq@gmail.com.',
             'email.exists' => 'This email is not registered in Blossom Clinic.',
             ...ClinicInputRules::messages(),

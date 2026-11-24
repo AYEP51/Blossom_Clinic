@@ -6,6 +6,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "bacon/bacon-qr-code": "^3.0",
         "google/apiclient": "*",
         "guzzlehttp/guzzle": "^7.2",
         "laravel/framework": "^11.0",

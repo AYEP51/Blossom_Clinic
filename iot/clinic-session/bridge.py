@@ -103,50 +103,63 @@ def candidate_ports():
                                      for word in ('esp32', 'cp210', 'ch340', 'usb serial'))]
 
 
-def serial_worker():
+def serial_port_worker(port):
     global latest_sensor, last_sensor_at, camera_stream_url, camera_port
+
+    try:
+        print(f'IoT USB: checking {port}', flush=True)
+        with serial.Serial(port, 115200, timeout=0.5, dsrdtr=False, rtscts=False) as device:
+            # USB programmer boards hold ESP32-CAM in reset when these lines remain asserted.
+            device.dtr = False
+            device.rts = False
+            deadline = time.monotonic() + 35
+            ready = False
+            while time.monotonic() < deadline:
+                line = device.readline().decode('utf-8', errors='replace').strip()
+                camera_ip = camera_ip_from_serial(line)
+                if camera_ip:
+                    with lock:
+                        camera_stream_url = stream_url_with_ip(CAMERA_URL, camera_ip)
+                        camera_port = port
+                    print(f'ESP32-CAM found on {port} at {camera_ip}.', flush=True)
+                    return
+                if line == 'BC-IOT-READY':
+                    ready = True
+                    print(f'Sensor USB connected: {port}', flush=True)
+                    break
+            if not ready:
+                return
+            last_line = time.monotonic()
+            while True:
+                line = device.readline().decode('utf-8', errors='replace').strip()
+                if not line:
+                    if time.monotonic() - last_line > 10:
+                        return
+                    continue
+                last_line = time.monotonic()
+                if line.startswith('{'):
+                    reading = json.loads(line)
+                    if reading.get('type') == 'vitals':
+                        with lock:
+                            latest_sensor = reading
+                            last_sensor_at = time.monotonic()
+    except (OSError, serial.SerialException, ValueError, json.JSONDecodeError) as error:
+        print(f'IoT USB unavailable on {port}: {error}', flush=True)
+
+
+def serial_worker():
+    # A sensor can stream continuously; give each USB device its own reader.
+    active_ports = {}
     while True:
         for port in candidate_ports():
             if port == camera_port:
                 continue
-            try:
-                print(f'IoT USB: checking {port}', flush=True)
-                with serial.Serial(port, 115200, timeout=0.5) as device:
-                    deadline = time.monotonic() + 12
-                    ready = False
-                    while time.monotonic() < deadline:
-                        line = device.readline().decode('utf-8', errors='replace').strip()
-                        camera_ip = camera_ip_from_serial(line)
-                        if camera_ip:
-                            with lock:
-                                camera_stream_url = stream_url_with_ip(CAMERA_URL, camera_ip)
-                                camera_port = port
-                            print(f'ESP32-CAM found on {port} at {camera_ip}.', flush=True)
-                            break
-                        if line == 'BC-IOT-READY':
-                            ready = True
-                            print(f'Sensor USB connected: {port}', flush=True)
-                            break
-                    if not ready:
-                        continue
-                    last_line = time.monotonic()
-                    while True:
-                        line = device.readline().decode('utf-8', errors='replace').strip()
-                        if not line:
-                            if time.monotonic() - last_line > 10:
-                                break
-                            continue
-                        last_line = time.monotonic()
-                        if line.startswith('{'):
-                            reading = json.loads(line)
-                            if reading.get('type') == 'vitals':
-                                with lock:
-                                    latest_sensor = reading
-                                    last_sensor_at = time.monotonic()
-            except (OSError, serial.SerialException, ValueError, json.JSONDecodeError) as error:
-                print(f'IoT USB unavailable: {error}', flush=True)
+            worker = active_ports.get(port)
+            if worker is None or not worker.is_alive():
+                worker = threading.Thread(target=serial_port_worker, args=(port,), daemon=True)
+                active_ports[port] = worker
+                worker.start()
         time.sleep(3)
-
 
 def run():
     global preview_frame, preview_sequence
