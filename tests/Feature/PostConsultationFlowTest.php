@@ -5,6 +5,41 @@ use App\Models\User;
 use App\Models\Appointment;
 use App\Models\Doctor;
 class PostConsultationFlowTest extends TestCase {
+ public function test_today_only_qr_arrivals_and_patients_ahead_update_when_doctor_calls_next(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $doctorUser=User::factory()->create(['role'=>'doctor','password'=>'Test-login@123']);
+  $doctorUser->doctor()->create(['doctor_name'=>'Dr Queue','specialization'=>'General','phone_number'=>'0123456789','email'=>$doctorUser->email,'room'=>'Room 2']);
+  $bookings=[];
+  foreach (['09:00','09:30'] as $slot) {
+   $user=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+   $user->patient()->create(['patient_name'=>'Queue Test Patient','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$user->email,'gender'=>'Other']);
+   $this->actingAs($user)->post(route('patient.appointments.store'),['appointment_time'=>$slot,'symptom_details'=>['Fever']])->assertRedirect();
+   $bookings[]=$user->patient->appointments()->latest('id')->firstOrFail();
+  }
+  [$first,$second]=$bookings;
+  $this->assertMatchesRegularExpression('/^BC-[A-Z0-9]{24}$/',$second->qrCode->qr_code);
+  $old=Appointment::create(['patient_id'=>$first->patient_id,'appointment_date'=>today()->subDay(),'appointment_time'=>'08:30','appointment_status'=>'completed','symptom_details'=>['Fever'],'reason'=>'Old visit']);
+  $old->queue()->create(['queue_number'=>'A 099','queue_status'=>'completed','check_in_time'=>now()->subDay(),'room'=>'Room 2']);
+  $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
+  $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
+  foreach ($bookings as $index=>$booking) {
+   if ($index) {
+    $this->post(route('staff.station.reset'))->assertOk();
+    $this->post(route('staff.station.camera.start'))->assertOk();
+   }
+   $this->postJson('/api/clinic/check-in',['qr_code'=>$booking->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  }
+  $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
+   ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',1)->assertJsonPath('patients_ahead',1);
+  $this->get(route('patient.dashboard'))->assertOk()->assertSee('QR check-ins today')->assertDontSee('Upcoming Appointment');
+  $this->get(route('patient.queue.status',$second))->assertOk()->assertSee('Total ahead, including consultation')->assertSee('width="640"',false);
+  $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))->assertRedirect();
+  $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
+   ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',0)
+   ->assertJsonPath('patients_ahead',1)->assertJsonPath('now_serving',$first->queue->fresh()->queue_number);
+  $this->travelBack();
+ }
  public function test_admin_creates_staff_login_with_limited_dashboard(): void {
   $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
   $this->actingAs($admin)->post(route('admin.staff.store'),[

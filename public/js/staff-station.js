@@ -108,5 +108,5 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   el('activate-sensors').addEventListener('click', () => action(root.dataset.activateUrl));
   el('reset-station').addEventListener('click', () => action(root.dataset.resetUrl));
-  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 });

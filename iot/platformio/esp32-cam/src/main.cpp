@@ -16,8 +16,10 @@
 
 namespace {
 httpd_handle_t server = nullptr;
+volatile bool streamActive = false;
+volatile unsigned long lastStreamProgress = 0;
 
-// AI Thinker ESP32-CAM OV2640 pin map.
+// AI Thinker-compatible ESP32-CAM pin map; this board has a GC2145 sensor.
 void configurePins(camera_config_t &camera) {
     camera.pin_pwdn = 32; camera.pin_reset = -1; camera.pin_xclk = 0;
     camera.pin_sccb_sda = 26; camera.pin_sccb_scl = 27;
@@ -29,8 +31,9 @@ void configurePins(camera_config_t &camera) {
     camera.pixel_format = PIXFORMAT_JPEG;
     camera.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
     camera.jpeg_quality = 12;
-    camera.fb_count = 1;
-    camera.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+    // Two JPEG buffers allow capture to continue while the previous frame is sent.
+    camera.fb_count = psramFound() ? 2 : 1;
+    camera.grab_mode = psramFound() ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;
     camera.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
 }
 
@@ -45,6 +48,8 @@ bool authorized(httpd_req_t *request) {
 
 esp_err_t streamHandler(httpd_req_t *request) {
     if (!authorized(request)) return httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Camera key required");
+    streamActive = true;
+    lastStreamProgress = millis();
     httpd_resp_set_type(request, "multipart/x-mixed-replace;boundary=frame");
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     while (WiFi.status() == WL_CONNECTED) {
@@ -56,7 +61,7 @@ esp_err_t streamHandler(httpd_req_t *request) {
         if (nativeJpeg) {
             jpeg = frame->buf;
             jpegLength = frame->len;
-        } else if (!frame2jpg(frame, 70, &jpeg, &jpegLength)) {
+        } else if (!frame2jpg(frame, 50, &jpeg, &jpegLength)) {
             esp_camera_fb_return(frame);
             break;
         }
@@ -68,8 +73,10 @@ esp_err_t streamHandler(httpd_req_t *request) {
         esp_camera_fb_return(frame);
         if (result == ESP_OK) result = httpd_resp_send_chunk(request, "\r\n", 2);
         if (result != ESP_OK) break;
-        delay(80);
+        lastStreamProgress = millis();
+        delay(1);
     }
+    streamActive = false;
     return ESP_OK;
 }
 
@@ -77,6 +84,7 @@ void startServer() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = 81;
     config.max_open_sockets = 5;
+    config.send_wait_timeout = 2;
     if (httpd_start(&server, &config) != ESP_OK) {
         Serial.println("Camera HTTP server failed to start.");
         return;
@@ -97,8 +105,10 @@ void setup() {
         esp_camera_deinit();
         Serial.println("Native JPEG unavailable; trying RGB565 software JPEG mode.");
         camera.pixel_format = PIXFORMAT_RGB565;
-        camera.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
-        camera.fb_count = 1;
+        // Software JPEG on an ESP32 is too slow at VGA for a live staff view.
+        camera.frame_size = FRAMESIZE_QVGA;
+        camera.fb_count = psramFound() ? 2 : 1;
+        camera.grab_mode = psramFound() ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;
         if (esp_camera_init(&camera) != ESP_OK) {
             Serial.println("Camera init failed. Check sensor, AI Thinker pin map and power.");
             delay(5000);
@@ -139,6 +149,12 @@ void setup() {
 
 void loop() {
     static unsigned long lastIpAnnouncement = 0;
+    // The HTTP stream task can hold a dead socket after a hotspot interruption.
+    // Restart the camera so the PC bridge can reconnect without staff intervention.
+    if (streamActive && millis() - lastStreamProgress > 15000) {
+        Serial.println("Camera stream stalled; restarting for reconnection.");
+        ESP.restart();
+    }
     if (WiFi.status() == WL_CONNECTED && millis() - lastIpAnnouncement >= 5000) {
         Serial.printf("ESP32-CAM IP: %s\n", WiFi.localIP().toString().c_str());
         lastIpAnnouncement = millis();

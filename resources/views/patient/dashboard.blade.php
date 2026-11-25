@@ -27,7 +27,7 @@
         <section class="dashboard-grid">
             <div class="panel">
                 <div class="panel-title">
-                    <h2>Upcoming Appointment</h2>
+                    <h2>Today's booking and check-in</h2>
                     <span class="status-pill">{{ $activeAppointment?->appointment_status ? str_replace('_', ' ', $activeAppointment->appointment_status) : 'No active booking' }}</span>
                 </div>
 
@@ -50,7 +50,7 @@
                         </div>
                     </div>
                 @else
-                    <p class="muted">Book your next appointment and complete the symptom pre-check to receive a queue slot.</p>
+                    <p class="muted">Today's queue starts when patients show their Blossom Clinic QR at the clinic.</p>
                     <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book Appointment</a>
                 @endif
             </div>
@@ -74,31 +74,31 @@
 
         <section class="metric-grid">
             <div class="metric-card">
-                <span class="metric-icon"><i data-lucide="calendar-clock"></i></span>
+                <span class="metric-icon"><i data-lucide="scan-qr-code"></i></span>
                 <div>
-                    <div class="metric-value">{{ $upcomingCount }}</div>
-                    <span class="muted">Upcoming Appointments</span>
+                    <div class="metric-value" data-checked-in-today>{{ $checkedInToday }}</div>
+                    <span class="muted">QR check-ins today</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
+                <span class="metric-icon"><i data-lucide="users-round"></i></span>
                 <div>
-                    <div class="metric-value">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : '-') }}</div>
-                    <span class="muted">Queue Number</span>
+                    <div class="metric-value" data-waiting-ahead>{{ $activeQueue?->check_in_time?->isToday() ? ($journeyProgress['waitingAhead'] ?? 0) : '—' }}</div>
+                    <span class="muted">Still waiting ahead of you</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon"><i data-lucide="check-check"></i></span>
+                <span class="metric-icon"><i data-lucide="stethoscope"></i></span>
                 <div>
-                    <div class="metric-value">{{ $completedCount }}</div>
-                    <span class="muted">Completed Appointments</span>
+                    <div class="metric-value" data-now-consulting>{{ $nowServing }}</div>
+                    <span class="muted">Queue consulting now</span>
                 </div>
             </div>
             <div class="metric-card">
-                <span class="metric-icon"><i data-lucide="badge-dollar-sign"></i></span>
+                <span class="metric-icon"><i data-lucide="ticket-check"></i></span>
                 <div>
-                    <div class="metric-value">RM {{ number_format($outstandingPayment, 2) }}</div>
-                    <span class="muted">Outstanding Payment</span>
+                    <div class="metric-value" data-your-queue>{{ $activeQueue?->queue_number ?? '—' }}</div>
+                    <span class="muted">Your queue number</span>
                 </div>
             </div>
         </section>
@@ -114,7 +114,7 @@
                 <div class="queue-card">
                     <div>
                         <span class="muted">Now Serving</span>
-                        <span class="queue-number">{{ $nowServing }}</span>
+                        <span class="queue-number" data-now-serving>{{ $nowServing }}</span>
                         <span class="muted">{{ $activeQueue?->room ?? 'Waiting for room' }}</span>
                     </div>
                     <span class="queue-divider"></span>

@@ -31,6 +31,7 @@ class QueueProgress
             ->whereDate('called_at', today())
             ->latest('called_at')
             ->first(['id', 'queue_number', 'room', 'check_in_time', 'called_at']);
+        $checkedInToday = ClinicQueue::whereDate('check_in_time', today())->count();
 
         $aheadQueues = collect();
         if ($queue?->check_in_time && $queueStatus === 'waiting') {
@@ -99,6 +100,7 @@ class QueueProgress
             'paid' => $settled,
             'queueNumber' => $queue?->queue_number,
             'queueStatus' => $queueStatus,
+            'checkedInToday' => $checkedInToday,
             'patientsAhead' => $patientsAhead,
             'waitingAhead' => $waitingAhead,
             'consultingAhead' => $consultingAhead,

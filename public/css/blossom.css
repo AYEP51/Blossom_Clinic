@@ -164,8 +164,8 @@
     padding: 12px;
     border: 1px solid var(--line);
     border-radius: 14px;
-    background: #fff;
-    color: var(--muted);
+    background: #f7e2ec;
+    color: #583044;
     font-size: .78rem;
     font-weight: 700;
     cursor: zoom-in;
@@ -179,8 +179,10 @@
 
 .booking-pass-code .qr-svg {
     display: block;
-    width: min(220px, 38vw);
+    width: min(320px, 58vw);
     height: auto;
+    max-width: 100%;
+    background: #fff;
 }
 
 .qr-fullscreen {
@@ -211,8 +213,8 @@
 
 .qr-fullscreen .qr-svg {
     display: block;
-    width: min(82vw, 76vh, 540px);
-    width: min(82vw, 76dvh, 540px);
+    width: min(92vw, 84vh, 640px);
+    width: min(92vw, 84dvh, 640px);
     height: auto;
     padding: clamp(10px, 3vw, 22px);
     border-radius: 18px;
@@ -250,6 +252,27 @@
     border-color: #e5eaf0;
     background: linear-gradient(145deg, #fff 0%, #fcfdff 100%);
 }
+
+.queue-daily-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+    margin: 18px 0 8px;
+}
+
+.queue-daily-summary > div {
+    display: grid;
+    gap: 7px;
+    padding: 15px 17px;
+    border: 1px solid #d9a8bd;
+    border-radius: 16px;
+    background: #f7e4ed;
+    color: #4f293b;
+}
+
+.queue-daily-summary span { font-size: .82rem; font-weight: 700; }
+.queue-daily-summary strong { color: #8d2454; font-size: clamp(1.4rem, 3vw, 2rem); }
+.queue-daily-note { margin: 0 0 18px; color: #694a5a; font-size: .82rem; }
 
 .journey-heading {
     display: flex;
@@ -580,7 +603,7 @@
     .welcome-action { grid-column: 1 / -1; min-width: 0; padding: 13px 0 0; border-top: 1px solid rgba(158, 27, 90, .14); border-left: 0; }
     .booking-pass { grid-template-columns: 1fr; }
     .booking-pass-code { grid-row: 1; justify-self: center; }
-    .booking-pass-code .qr-svg { width: 190px; }
+    .booking-pass-code .qr-svg { width: min(72vw, 320px); }
     .journey-heading { flex-direction: column; }
     .journey-current { grid-template-columns: auto minmax(0, 1fr); }
     .journey-serving { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; align-items: center; padding: 10px 0 0; border-top: 1px solid #eadfe3; border-left: 0; text-align: left; }
@@ -607,7 +630,7 @@
     .journey-eta { grid-column: 2; grid-row: 4; justify-self: start; margin-top: 5px; }
     .journey-step { min-height: 112px; }
     .qr-fullscreen { padding: 16px; }
-    .qr-fullscreen .qr-svg { width: min(88vw, 68dvh, 480px); }
+    .qr-fullscreen .qr-svg { width: min(92vw, 78dvh, 640px); }
 }
 
 @media print {

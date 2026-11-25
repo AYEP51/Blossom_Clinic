@@ -22,6 +22,16 @@
         <span class="live-indicator"><span></span> Live updates · every 15 sec</span>
     </div>
 
+    @if ($appointment->queue?->check_in_time?->isToday())
+        <div class="queue-daily-summary" role="status" aria-label="Today's checked-in queue">
+            <div><span>QR check-ins today</span><strong data-checked-in-today>{{ $progress['checkedInToday'] }}</strong></div>
+            <div><span>Waiting ahead of you</span><strong data-waiting-ahead>{{ $progress['waitingAhead'] }}</strong></div>
+            <div><span>Total ahead, including consultation</span><strong data-patients-ahead>{{ $progress['patientsAhead'] }}</strong></div>
+            <div><span>Consulting now</span><strong data-now-consulting>{{ $progress['nowServing'] }}</strong></div>
+        </div>
+        <p class="queue-daily-note">Today's counts include only patients checked in by QR. Yesterday's queue is excluded.</p>
+    @endif
+
     @if ($progress['queueStatus'] === 'waiting')
         <div class="queue-position-card" role="status">
             <span><i data-lucide="users-round"></i> Before your turn</span>

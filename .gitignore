@@ -23,6 +23,7 @@ yarn-error.log
 /.vscode/*
 !/.vscode/settings.json
 !/.vscode/start-blossom.php
+!/.vscode/start-blossom.ps1
 !/.vscode/tasks.json
 /iot/platformio/clinic-station/include/secrets.h
 /iot/platformio/esp32-cam/include/secrets.h

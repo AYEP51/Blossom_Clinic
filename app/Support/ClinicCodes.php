@@ -16,7 +16,9 @@ class ClinicCodes
     public static function uniqueQrCode(string $prefix): string
     {
         do {
-            $code = $prefix . '-' . Str::upper(Str::random(10));
+            // The random value is a private booking token, not a patient ID.
+            // Existing shorter tokens remain valid until their bookings expire.
+            $code = $prefix . '-' . Str::upper(Str::random(24));
         } while (PatientQrCode::where('qr_code', $code)->exists());
 
         return $code;

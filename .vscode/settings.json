@@ -2,5 +2,20 @@
   "php.validate.executablePath": "${workspaceFolder}\\.runtime\\php-8.3.36\\php.exe",
   "terminal.integrated.env.windows": {
     "PATH": "${workspaceFolder}\\.runtime\\php-8.3.36;${env:PATH}"
+  },
+  "python.terminal.useEnvFile": true,
+  "python.analysis.exclude": [
+    "**/.venv/**",
+    "**/.pio/**",
+    "**/vendor/**",
+    "**/node_modules/**",
+    "**/.runtime/**"
+  ],
+  "files.watcherExclude": {
+    "**/.venv/**": true,
+    "**/.pio/**": true,
+    "**/vendor/**": true,
+    "**/node_modules/**": true,
+    "**/.runtime/**": true
   }
 }

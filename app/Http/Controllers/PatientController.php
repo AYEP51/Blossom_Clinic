@@ -50,7 +50,7 @@ class PatientController extends Controller
             'journeyAppointment' => $journeyAppointment,
             'journeyProgress' => $journeyProgress,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
-            'upcomingCount' => $appointments->filter(fn ($appointment) => $appointment->appointment_status !== 'cancelled' && $appointment->careStatus() !== 'Completed')->count(),
+            'checkedInToday' => $journeyProgress['checkedInToday'] ?? ClinicQueue::whereDate('check_in_time', today())->count(),
             'outstandingPayment' => $appointments
                 ->pluck('payment')
                 ->filter(fn ($payment) => $payment && $payment->payment_status === 'pending')
@@ -274,12 +274,16 @@ class PatientController extends Controller
     public function queueLive(Appointment $appointment)
     {
         $this->authorizePatientAppointment($appointment);
-        $appointment->load('queue');
+        $appointment->load(['queue', 'payment', 'medicalRecord']);
+        $progress = QueueProgress::build($appointment);
         return response()->json([
             'queue_number' => $appointment->queue?->queue_number,
             'queue_status' => $appointment->queue?->queue_status,
             'room' => $appointment->queue?->room,
-            'now_serving' => $this->nowServingQueueNumber(),
+            'now_serving' => $progress['nowServing'],
+            'checked_in_today' => $progress['checkedInToday'],
+            'waiting_ahead' => $appointment->queue?->check_in_time?->isToday() ? $progress['waitingAhead'] : null,
+            'patients_ahead' => $appointment->queue?->check_in_time?->isToday() ? $progress['patientsAhead'] : null,
         ]);
     }
 

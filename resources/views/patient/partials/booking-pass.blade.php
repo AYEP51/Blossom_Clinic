@@ -15,14 +15,14 @@
             </div>
         </div>
         <button class="booking-pass-code" type="button" data-qr-open aria-haspopup="dialog" aria-label="Tap to show your clinic booking QR code">
-            {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 240) !!}
+            {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 340) !!}
             <span>Tap to show clinic QR</span>
         </button>
     </section>
 
     <dialog class="qr-fullscreen" data-qr-dialog aria-label="Clinic booking QR code">
         <button class="qr-fullscreen-close" type="button" data-qr-close aria-label="Close QR code"><i data-lucide="x"></i></button>
-        {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 480) !!}
+        {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 640) !!}
     </dialog>
 
     @once
@@ -57,13 +57,18 @@
                         if (!response.ok) return;
                         const data = await response.json();
                         if (data.queue_number) pass.querySelector('[data-queue-number]').textContent = data.queue_number;
+                        document.querySelectorAll('[data-your-queue]').forEach((node) => { node.textContent = data.queue_number ?? '—'; });
+                        document.querySelectorAll('[data-checked-in-today]').forEach((node) => { node.textContent = data.checked_in_today ?? 0; });
+                        document.querySelectorAll('[data-waiting-ahead]').forEach((node) => { node.textContent = data.waiting_ahead ?? '—'; });
+                        document.querySelectorAll('[data-patients-ahead]').forEach((node) => { node.textContent = data.patients_ahead ?? '—'; });
+                        document.querySelectorAll('[data-now-consulting]').forEach((node) => { node.textContent = data.now_serving ?? '—'; });
                         const serving = document.querySelector('[data-now-serving]');
                         if (serving) serving.textContent = data.now_serving ?? '—';
                         const room = document.querySelector('[data-queue-room]');
                         if (room && data.room) room.textContent = data.room;
                     } catch (_) { /* Keep the last confirmed queue number while offline. */ }
                 };
-                window.setInterval(pollQueuePass, 5000);
+                window.setInterval(pollQueuePass, 12000);
             })();
         </script>
     @endonce
