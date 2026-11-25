@@ -20,7 +20,7 @@ IC submissions accept JPEG/PNG up to 5 MB and are encrypted outside the public w
 
 The current dedicated camera, staff login and sensor setup is documented in `iot/README.md`. Staff activates each visit's sensor session after the QR is scanned. Height can be recorded with HC-SR04 now; weight and BMI require the HX711/load cell and calibration.
 
-The ESP32-CAM stream is decoded by `iot/clinic-session/bridge.py` on the reception PC. The sensor ESP32 streams calibrated readings over USB. The bridge reconnects automatically and only posts vitals for the QR-bound visit after staff activation. The old `iot/camera/clinic_camera.py` remains an optional USB-webcam example; it is not the current ESP32-CAM route.
+The ESP32-CAM stream is decoded by `iot/clinic-session/bridge.py` on the reception PC. The sensor ESP32 streams calibrated readings over USB. The bridge reconnects automatically and only posts vitals for the QR-bound visit after staff activation. The unused USB-webcam prototype was removed so `iot/` contains only the active camera, sensor and bridge code.
 
 ## Payments
 

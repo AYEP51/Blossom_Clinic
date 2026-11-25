@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
-use App\Models\ClinicQueue;
 use App\Models\User;
+use App\Support\LocalCameraBridge;
+use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -17,36 +18,44 @@ class StaffStationController extends Controller
     public function dashboard(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        LocalCameraBridge::ensureRunning($request);
         return view('staff.dashboard', ['cameraUrl' => config('services.iot_camera.preview_url')]);
     }
 
     public function status(Request $request)
     {
         abort_unless(in_array($request->user()->role, ['staff', 'admin'], true), 403);
+        if ($request->user()->role === 'staff') LocalCameraBridge::ensureRunning($request);
         $station = DB::table('iot_stations')->find(1);
+        $todayBookings = Appointment::with(['patient', 'queue'])
+            ->whereDate('appointment_date', today())->orderBy('appointment_time')->orderBy('id')->get();
         $appointment = $station?->appointment_id
-            ? Appointment::with(['patient', 'queue'])->find($station->appointment_id) : null;
+            ? $todayBookings->firstWhere('id', (int) $station->appointment_id) : null;
+        $nowServing = $todayBookings->filter(fn ($visit) => $visit->queue?->called_at?->isToday()
+            && in_array($visit->queue->queue_status, ['called', 'in_consultation'], true))
+            ->sortByDesc(fn ($visit) => $visit->queue->called_at)->first()?->queue?->queue_number;
+        $latestQueue = $todayBookings->filter(fn ($visit) => $visit->queue?->check_in_time?->isToday()
+            && filled($visit->queue->queue_number))
+            ->sortByDesc(fn ($visit) => $visit->queue->check_in_time)->first()?->queue?->queue_number;
         return response()->json([
             'status' => $station->status,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $station->last_camera_seen_at && now()->diffInSeconds($station->last_camera_seen_at) < 20,
-            'sensor_online' => $station->last_sensor_seen_at && now()->diffInSeconds($station->last_sensor_seen_at) < 20,
+            'camera_online' => $station->last_camera_seen_at && now()->diffInSeconds($station->last_camera_seen_at) < 50,
+            'sensor_online' => $station->last_sensor_seen_at && now()->diffInSeconds($station->last_sensor_seen_at) < 50,
             'height_calibrated' => (bool) $station->height_calibrated,
             'height_prototype_mode' => (bool) $station->height_prototype_mode,
             'qr_visible' => (bool) $station->qr_visible,
             'weight_connected' => (bool) $station->weight_connected,
             'weight_calibrated' => (bool) $station->weight_calibrated,
             'live_height_cm' => $station->live_height_cm,
+            'prototype_demo_height_cm' => $station->height_prototype_mode && $station->last_sensor_seen_at
+                && now()->diffInSeconds($station->last_sensor_seen_at) < 50
+                    ? PrototypeHeight::demoCentimetres($station->live_height_cm) : null,
             'live_weight_kg' => $station->live_weight_kg,
-            'now_serving' => ClinicQueue::whereDate('called_at', today())
-                ->whereIn('queue_status', ['called', 'in_consultation'])
-                ->orderByDesc('called_at')->value('queue_number'),
-            'latest_queue_number' => ClinicQueue::whereDate('check_in_time', today())
-                ->whereNotNull('queue_number')->orderByDesc('check_in_time')->orderByDesc('id')
-                ->value('queue_number'),
-            'today_bookings' => Appointment::with(['patient', 'queue'])
-                ->whereDate('appointment_date', today())->orderBy('appointment_time')->orderBy('id')->get()
+            'now_serving' => $nowServing,
+            'latest_queue_number' => $latestQueue,
+            'today_bookings' => $todayBookings
                 ->map(fn ($visit) => [
                     'queue' => $visit->queue?->queue_number,
                     'name' => $visit->patient?->patient_name ?? 'Patient unavailable',
@@ -74,6 +83,8 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         return DB::transaction(function () {
             $station = DB::table('iot_stations')->lockForUpdate()->find(1);
+            abort_unless($station->height_calibrated || $station->height_prototype_mode, 409,
+                'Calibrate the height sensor before recording a real patient.');
             $appointment = $station?->appointment_id ? Appointment::with('queue')->find($station->appointment_id) : null;
             abort_unless($appointment && $appointment->appointment_date->isToday()
                 && in_array($appointment->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true), 409,
@@ -162,6 +173,7 @@ class StaffStationController extends Controller
     public function startCamera(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        LocalCameraBridge::ensureRunning($request);
         DB::transaction(function () {
             $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
             abort_if(in_array($station->status, ['scanned', 'measuring'], true), 409,

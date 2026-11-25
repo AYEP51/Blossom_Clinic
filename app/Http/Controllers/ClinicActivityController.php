@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,24 @@ class ClinicActivityController extends Controller
             $query->whereNotNull('vitals_recorded_at')->orderByDesc('vitals_recorded_at');
         }
         $appointment = $query->first();
+        $station = DB::table('iot_stations')->find(1);
+        $demoHeight = $station && $station->height_prototype_mode && $station->sensor_active
+            && $station->last_sensor_seen_at
+            && now()->diffInSeconds($station->last_sensor_seen_at) < 50
+                ? PrototypeHeight::demoCentimetres($station->live_height_cm) : null;
+        if ($demoHeight !== null && $station->appointment_id) {
+            $demoVisit = Appointment::with('patient')->find($station->appointment_id);
+            if ($demoVisit?->appointment_date?->isToday()
+                && ($user->role === 'admin'
+                    || ($user->role === 'patient' && $demoVisit->patient_id === $user->patient?->id)
+                    || ($user->role === 'doctor' && $demoVisit->doctor_id === $user->doctor?->id))) {
+                $appointment = $demoVisit;
+            } else {
+                $demoHeight = null;
+            }
+        } else {
+            $demoHeight = null;
+        }
         return response()->json(['appointment' => $appointment ? [
             'id' => $appointment->id,
             'patient_name' => $user->role === 'patient' ? null : $appointment->patient->patient_name,
@@ -31,6 +50,7 @@ class ClinicActivityController extends Controller
             'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
             'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
             'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
+            'prototype_demo_height_cm' => $demoHeight,
         ] : null]);
     }
 

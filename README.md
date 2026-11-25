@@ -1,5 +1,7 @@
 # Blossom Clinic
 
+For the current code map, role flows, Supabase, Google API, IoT wiring, startup, tests, and safe editing steps, read [Panduan Lengkap Blossom Clinic](docs/PANDUAN-LENGKAP-BLOSSOM-CLINIC.md).
+
 Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, FPX-style payment, automatic queue activation, and consultation record web application based on the ITT626 project proposal.
 
 ## Main Flow

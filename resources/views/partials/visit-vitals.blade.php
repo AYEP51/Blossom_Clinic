@@ -6,5 +6,5 @@
         <div class="detail-item"><span>Weight</span><strong data-vitals-weight>{{ $vitalsAppointment?->weight_kg ? $vitalsAppointment->weight_kg . ' kg' : 'Awaiting' }}</strong></div>
         <div class="detail-item"><span>BMI</span><strong data-vitals-bmi>{{ $vitalsAppointment?->bmi ?? 'Awaiting' }}</strong></div>
     </div>
-    <p class="muted">Updates automatically after the station saves stable readings. A clinician should interpret BMI with the patient’s history.</p>
+    <p class="muted" data-vitals-note>Updates automatically after the station saves stable readings. A clinician should interpret BMI with the patient’s history.</p>
 </section>

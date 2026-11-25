@@ -18,7 +18,7 @@
         <section class="station-grid">
             <article class="card camera-card">
                 <div class="card-heading"><div><span class="eyebrow">01 · CAMERA</span><h2>Live QR scanner</h2></div><span class="badge" id="camera-status">Connecting…</span></div>
-                <div class="camera-actions"><button id="camera-toggle" type="button" data-preview-url="{{ $cameraUrl }}" @disabled(! $cameraUrl)>Start camera & QR scan</button><span id="scan-status">Camera closed</span></div>
+                <div class="camera-actions"><button id="camera-toggle" type="button" data-preview-url="{{ $cameraUrl }}" @disabled(! $cameraUrl)>Show live camera</button><span id="scan-status">Connecting to camera…</span></div>
                 <div class="camera-frame" id="camera-frame">
                     <img id="camera-stream" alt="Live ESP32-CAM clinic view" hidden>
                     <div id="camera-idle" class="camera-idle" hidden><i aria-hidden="true">✿</i><strong>Waiting for a Blossom Clinic QR</strong><small>The camera scans locally while this preview rests.</small></div>
@@ -34,9 +34,9 @@
                     <div id="patient-empty" class="empty">Waiting for a booking QR scan.</div>
                 </article>
                 <article class="card sensor-card"><div class="card-heading"><div><span class="eyebrow">03 · MEASUREMENTS</span><h2>Height, weight & BMI</h2></div><span class="badge" id="sensor-status">Connecting…</span></div>
-                    <div class="measure-grid"><div><small>HEIGHT</small><strong id="height">—</strong><span>cm</span></div><div><small>WEIGHT</small><strong id="weight">—</strong><span>kg</span></div><div><small>BMI</small><strong id="bmi">—</strong><span>kg/m²</span></div></div>
+                    <div class="measure-grid"><div><small id="height-label">HEIGHT</small><strong id="height">—</strong><span>cm</span></div><div><small>WEIGHT</small><strong id="weight">—</strong><span>kg</span></div><div><small>BMI</small><strong id="bmi">—</strong><span>kg/m²</span></div></div>
                     <div class="sensor-readiness"><span id="height-ready">HC-SR04: checking…</span><span id="weight-ready">HX711: checking…</span></div>
-                    <p class="hint">Live reading: <strong id="live-height">—</strong> cm · <strong id="live-weight">—</strong> kg</p>
+                    <p class="hint"><span id="live-height-label">Live height</span>: <strong id="live-height">—</strong> cm · Weight: <strong id="live-weight">—</strong> kg</p>
                     <p class="hint" id="measurement-help">After activation, ask the patient to step away, then stand still under the height sensor. Height can be saved after calibration; BMI appears when weight is available.</p>
                     <div class="actions"><button id="activate-sensors" type="button" disabled>Activate sensors</button><button id="reset-station" class="secondary" type="button">Next patient / reset</button></div>
                 </article>

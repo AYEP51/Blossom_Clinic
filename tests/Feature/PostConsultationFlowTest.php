@@ -49,7 +49,7 @@ class PostConsultationFlowTest extends TestCase {
   $staff=User::where('role','staff')->where('name','Reception Staff')->firstOrFail();
   $this->post(route('logout'))->assertRedirect();
   $this->post(route('login.store'),['email'=>$staff->email,'password'=>'StaffAccess@2026'])->assertRedirect(route('staff.dashboard'));
-  $this->get(route('staff.dashboard'))->assertOk()->assertSee('Start camera & QR scan',false);
+  $this->get(route('staff.dashboard'))->assertOk()->assertSee('Show live camera',false);
   $this->get(route('admin.payments.index'))->assertRedirect(route('staff.dashboard'));
   $this->assertSame('images/avatars/bloom-3.svg',$staff->fresh()->avatar);
   $this->put(route('staff.profile.update'),['name'=>'Reception Staff','avatar_choice'=>5])->assertRedirect();
@@ -97,13 +97,28 @@ class PostConsultationFlowTest extends TestCase {
   $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],$headers)->assertOk();
   $this->postJson('/api/clinic/station/heartbeat',[
    'camera'=>true,'sensor'=>true,'height_calibrated'=>true,'height_prototype_mode'=>true,
-   'live_height_cm'=>25.0,'qr_visible'=>false,
+   'live_height_cm'=>10.0,'qr_visible'=>false,
   ],$headers)->assertOk();
   $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
   $stationStatus = $this->actingAs($staff)->get(route('staff.station.status'));
   $stationStatus->assertOk()->assertJsonPath('height_prototype_mode',true);
-  $this->assertEquals(25.0, $stationStatus->json('live_height_cm'));
+  $this->assertEquals(10.0, $stationStatus->json('live_height_cm'));
+  $stationStatus->assertJsonPath('prototype_demo_height_cm', 100);
   $this->post(route('staff.station.activate'))->assertOk();
+  $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.height_cm', null)
+   ->assertJsonPath('appointment.bmi', null);
+  $doctorUser=User::factory()->create(['role'=>'doctor','password'=>'Test-login@123']);
+  $doctor=$doctorUser->doctor()->create(['doctor_name'=>'Dr Prototype','specialization'=>'General','phone_number'=>'0123456789','email'=>$doctorUser->email,'room'=>'Room 3']);
+  $appointment->update(['doctor_id'=>$doctor->id]);
+  $this->actingAs($doctorUser)->get(route('clinic.vitals.latest'))->assertOk()
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.height_cm', null);
+  $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
+  $this->actingAs($admin)->get(route('clinic.vitals.latest'))->assertOk()
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.bmi', null);
   $this->postJson('/api/clinic/vitals',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>120,
   ],$headers)->assertStatus(409);
@@ -140,6 +155,11 @@ class PostConsultationFlowTest extends TestCase {
   $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertJsonPath('queue_number',$number);
   $this->assertSame($queueNoticeCount,\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$user->id)->where('message','like','%'.$number.'%')->count());
   $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
+  $this->postJson('/api/clinic/station/heartbeat',[
+   'camera'=>true,'sensor'=>true,'height_calibrated'=>true,
+   'weight_connected'=>true,'weight_calibrated'=>true,
+   'height_prototype_mode'=>false,'live_height_cm'=>170,'live_weight_kg'=>65,
+  ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
   $this->post(route('staff.station.activate'))->assertOk();
   $this->postJson('/api/clinic/vitals',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'height_cm'=>170,'weight_kg'=>65],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',22.49);
   $this->assertEquals(22.49,$a->fresh()->bmi);

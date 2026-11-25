@@ -38,5 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // Keep the last successful snapshot if the clinic connection pauses.
         }
     };
-    window.setInterval(update, 15000);
+    const poll = async () => {
+        await update();
+        window.setTimeout(poll, 15000);
+    };
+    poll();
 });

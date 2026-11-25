@@ -45,9 +45,11 @@ last_sensor_at = 0.0
 preview_condition = threading.Condition()
 preview_frame = b''
 preview_sequence = 0
+preview_at = 0.0
 camera_stream_url = CAMERA_URL
 camera_port = None
 camera_discovered = threading.Event()
+camera_reset_requested = threading.Event()
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -58,15 +60,25 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if request.path != '/preview' or not CAMERA_KEY or not hmac.compare_digest(supplied, CAMERA_KEY):
             self.send_error(403)
             return
+        with preview_condition:
+            available = bool(preview_frame) and time.monotonic() - preview_at <= 4
+        if not available:
+            self.send_error(503, 'Camera stream is starting')
+            return
         self.send_response(200)
         self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
         self.send_header('Cache-Control', 'no-store')
+        origin = self.headers.get('Origin', '')
+        if origin and origin == setting('APP_URL').rstrip('/'):
+            self.send_header('Access-Control-Allow-Origin', origin)
         self.end_headers()
         seen = 0
         try:
             while True:
                 with preview_condition:
                     preview_condition.wait_for(lambda: preview_sequence != seen, timeout=5)
+                    if preview_sequence == seen and time.monotonic() - preview_at > 6:
+                        return
                     if preview_sequence == seen or not preview_frame:
                         continue
                     seen, frame = preview_sequence, preview_frame
@@ -80,11 +92,18 @@ class PreviewHandler(BaseHTTPRequestHandler):
         pass
 
 
-def preview_worker():
-    try:
-        ThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler).serve_forever()
-    except OSError as error:
-        print(f'Local camera preview unavailable: {error}', flush=True)
+def preview_worker(server):
+    server.serve_forever()
+
+
+def reset_camera_usb():
+    """Ask the serial worker to pulse reset without fighting it for COM access."""
+    with lock:
+        port = camera_port
+    if not port:
+        return False
+    camera_reset_requested.set()
+    return True
 
 
 def api(method, path, **kwargs):
@@ -99,11 +118,12 @@ def api(method, path, **kwargs):
 def candidate_ports():
     known = {0x10C4, 0x1A86, 0x303A, 0x0403, 0x067B}
     override = setting('IOT_SENSOR_PORT')
-    if override:
-        return [override]
-    return [port.device for port in list_ports.comports()
-            if port.vid in known or any(word in (port.description or '').lower()
-                                     for word in ('esp32', 'cp210', 'ch340', 'usb serial'))]
+    ports = [port.device for port in list_ports.comports()
+             if port.vid in known or any(word in (port.description or '').lower()
+                                      for word in ('esp32', 'cp210', 'ch340', 'usb serial'))]
+    if override and override not in ports:
+        ports.insert(0, override)
+    return ports
 
 
 def serial_port_worker(port):
@@ -126,7 +146,8 @@ def serial_port_worker(port):
                         camera_port = port
                     camera_discovered.set()
                     print(f'ESP32-CAM found on {port} at {camera_ip}.', flush=True)
-                    return
+                    ready = True
+                    break
                 if line == 'BC-IOT-READY':
                     ready = True
                     print(f'Sensor USB connected: {port}', flush=True)
@@ -135,12 +156,31 @@ def serial_port_worker(port):
                 return
             last_line = time.monotonic()
             while True:
+                if port == camera_port and camera_reset_requested.is_set():
+                    device.dtr = False
+                    device.rts = True
+                    time.sleep(0.15)
+                    device.rts = False
+                    camera_reset_requested.clear()
+                    camera_discovered.clear()
+                    print(f'ESP32-CAM reset on {port}; waiting for Wi-Fi reconnect.', flush=True)
                 line = device.readline().decode('utf-8', errors='replace').strip()
                 if not line:
-                    if time.monotonic() - last_line > 10:
+                    if port != camera_port and time.monotonic() - last_line > 10:
                         return
                     continue
                 last_line = time.monotonic()
+                camera_ip = camera_ip_from_serial(line)
+                if camera_ip:
+                    discovered_url = stream_url_with_ip(CAMERA_URL, camera_ip)
+                    with lock:
+                        changed = discovered_url != camera_stream_url
+                        camera_stream_url = discovered_url
+                        camera_port = port
+                    camera_discovered.set()
+                    if changed:
+                        print(f'ESP32-CAM Wi-Fi IP changed to {camera_ip}; reconnecting video.', flush=True)
+                    continue
                 if line.startswith('{'):
                     reading = json.loads(line)
                     if reading.get('type') == 'vitals':
@@ -156,8 +196,6 @@ def serial_worker():
     active_ports = {}
     while True:
         for port in candidate_ports():
-            if port == camera_port:
-                continue
             worker = active_ports.get(port)
             if worker is None or not worker.is_alive():
                 worker = threading.Thread(target=serial_port_worker, args=(port,), daemon=True)
@@ -166,9 +204,14 @@ def serial_worker():
         time.sleep(3)
 
 def run():
-    global preview_frame, preview_sequence
+    global preview_frame, preview_sequence, preview_at
+    try:
+        preview_server = ThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler)
+    except OSError as error:
+        print(f'Local camera preview already occupied: {error}', flush=True)
+        return
     threading.Thread(target=serial_worker, daemon=True).start()
-    threading.Thread(target=preview_worker, daemon=True).start()
+    threading.Thread(target=preview_worker, args=(preview_server,), daemon=True).start()
     # The .local hostname can stall OpenCV on Windows. Prefer the camera IP
     # announced over USB before opening the first stream.
     camera_discovered.wait(timeout=8)
@@ -177,18 +220,20 @@ def run():
     opened_camera_url = None
     last_camera_attempt = 0
     last_frame_at = 0
+    started_at = time.monotonic()
+    last_usb_reset = started_at
     last_preview_at = 0
     last_decode_at = 0
     last_qr_seen_at = 0
     last_decoded_code = ''
     last_scan = {}
     gate = MeasurementGate()
-    last_status = time.monotonic()
+    last_status = 0
     last_heartbeat = time.monotonic()
     last_upload_attempt = 0
     last_arm_attempt = 0
     last_processed_sensor_at = 0
-    api_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix='clinic-api')
+    api_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix='clinic-api')
     status_future = None
     heartbeat_future = None
     arm_future = None
@@ -197,17 +242,21 @@ def run():
     # Open the USB-discovered stream while Laravel finishes its first request.
     # QR check-in remains disabled until the clinic confirms camera_active.
     station = {'status': 'ready', 'camera_active': False}
+    station_fresh = False
     print('Clinic IoT bridge running. Waiting for ESP32-CAM and USB sensor station.', flush=True)
     while True:
         now = time.monotonic()
         if status_future is not None and status_future.done():
             try:
                 station = status_future.result()
+                station_fresh = True
                 gate.select(station['appointment_id'] if station['sensor_active'] else None)
             except (requests.RequestException, RuntimeError, ValueError) as error:
+                station_fresh = False
                 print(f'Clinic API unavailable: {error}', flush=True)
             status_future = None
-        if status_future is None and now - last_status >= 10:
+            last_status = now
+        if status_future is None and now - last_status >= 20:
             status_future = api_workers.submit(api, 'GET', '/station/status')
             last_status = now
         if arm_future is not None and arm_future.done():
@@ -217,9 +266,11 @@ def run():
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'Camera activation: {error}', flush=True)
             arm_future = None
-        if (camera is not None and station.get('status') == 'ready'
+            last_arm_attempt = now
+        if (station_fresh and camera is not None and station.get('status') in ('ready', 'paused')
                 and not station.get('camera_active') and arm_future is None
-                and now - last_arm_attempt >= 10):
+                and not station.get('appointment_id')
+                and now - last_arm_attempt >= 30):
             arm_future = api_workers.submit(api, 'POST', '/station/arm-camera')
             last_arm_attempt = now
         with lock:
@@ -228,11 +279,9 @@ def run():
             camera.release()
             camera = None
             opened_camera_url = None
-        should_capture = station.get('camera_active') or station.get('status') == 'ready'
-        if not should_capture and camera is not None:
-            camera.release()
-            camera = None
-        if should_capture and camera is None and now - last_camera_attempt >= 3:
+        # Keep one video connection open independently of staff login and the
+        # site's scan switch. Only QR decoding/check-in is gated by camera_active.
+        if camera is None and now - last_camera_attempt >= 3:
             last_camera_attempt = now
             camera = cv2.VideoCapture(target_camera_url, cv2.CAP_FFMPEG, [
                 cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000,
@@ -247,7 +296,7 @@ def run():
         if camera is not None:
             ok, frame = camera.read()
             if ok:
-                last_frame_at = now
+                last_frame_at = time.monotonic()
                 if station.get('camera_active') and now - last_decode_at >= 0.25:
                     decoded, _, _ = detector.detectAndDecode(frame)
                     last_decode_at = now
@@ -255,17 +304,30 @@ def run():
                         last_decoded_code = decoded
                         last_qr_seen_at = now
                 if now - last_preview_at >= 0.08:
-                    encoded, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                    preview = frame.copy()
+                    cv2.rectangle(preview, (0, 0), (128, 24), (30, 20, 45), -1)
+                    cv2.putText(preview, time.strftime('LIVE %H:%M:%S'), (5, 17),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.43, (255, 255, 255), 1, cv2.LINE_AA)
+                    encoded, jpeg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 70])
                     if encoded:
                         with preview_condition:
                             preview_frame = jpeg.tobytes()
                             preview_sequence += 1
+                            preview_at = time.monotonic()
                             preview_condition.notify_all()
                     last_preview_at = now
             else:
                 camera.release()
                 camera = None
+                with preview_condition:
+                    preview_frame = b''
+                    preview_condition.notify_all()
                 print('ESP32-CAM stream lost. Reconnecting…', flush=True)
+        if (camera is None and now - max(last_frame_at, started_at) > 40
+                and now - last_usb_reset > 60):
+            last_usb_reset = now
+            if reset_camera_usb():
+                last_camera_attempt = now + 12
         blossom_qr_visible = bool(station.get('camera_active') and now - last_qr_seen_at < 1)
         if scan_future is not None and scan_future.done():
             try:
@@ -309,7 +371,8 @@ def run():
             except (requests.RequestException, RuntimeError, ValueError):
                 pass
             heartbeat_future = None
-        if heartbeat_future is None and now - last_heartbeat > 15:
+            last_heartbeat = now
+        if heartbeat_future is None and now - last_heartbeat > 20:
             heartbeat = {'camera': now - last_frame_at < 10, 'sensor': sensor_recent, 'qr_visible': blossom_qr_visible}
             if sensor_recent and reading:
                 heartbeat.update({
