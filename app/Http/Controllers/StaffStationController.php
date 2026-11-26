@@ -47,7 +47,7 @@ class StaffStationController extends Controller
             'status' => $station->status,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $station->last_camera_seen_at && now()->diffInSeconds($station->last_camera_seen_at) < 50,
+            'camera_online' => $station->last_camera_seen_at && now()->diffInSeconds($station->last_camera_seen_at) < 90,
             'sensor_online' => $station->last_sensor_seen_at && now()->diffInSeconds($station->last_sensor_seen_at) < 50,
             'height_calibrated' => (bool) $station->height_calibrated,
             'height_prototype_mode' => (bool) $station->height_prototype_mode,

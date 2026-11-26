@@ -246,7 +246,9 @@ def run():
     last_heartbeat = time.monotonic()
     last_upload_attempt = 0
     last_processed_sensor_at = 0
-    api_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix='clinic-api')
+    # Telemetry is low priority and the local PHP server handles one request at a time.
+    # Keep it serial; QR check-ins use scan_workers so they are never queued behind telemetry here.
+    api_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='clinic-api')
     scan_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='clinic-scan')
     status_future = None
     heartbeat_future = None
@@ -266,7 +268,7 @@ def run():
                 print(f'Clinic API unavailable: {error}', flush=True)
             status_future = None
             last_status = now
-        if status_future is None and now - last_status >= 20:
+        if status_future is None and now - last_status >= 30:
             status_future = api_workers.submit(api, 'GET', '/station/status')
             last_status = now
         with lock:
@@ -372,7 +374,7 @@ def run():
                 pass
             heartbeat_future = None
             last_heartbeat = now
-        if heartbeat_future is None and now - last_heartbeat > 20:
+        if heartbeat_future is None and now - last_heartbeat > 25:
             heartbeat = {'camera': now - last_frame_at < 10, 'sensor': sensor_recent, 'qr_visible': blossom_qr_visible}
             if sensor_recent and reading:
                 heartbeat.update({
