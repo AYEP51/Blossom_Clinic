@@ -1483,6 +1483,10 @@ textarea {
     padding: 32px;
 }
 
+.check-in-reminder{border-color:#df8eae;background:#f8dce9;color:#562b43}
+.check-in-reminder h2{color:#762c52}
+.check-in-reminder p{max-width:72ch}
+
 .table-wrap {
     width: 100%;
     overflow-x: auto;

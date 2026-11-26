@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentStatus = data.status;
       scanActive = !!data.camera_active;
       if (!previewVisible && !previewHiddenByStaff) openPreview();
-      const scanningLive = scanActive && (previewReady || !!data.camera_online);
+      const scanningLive = !patient && (previewReady || !!data.camera_online);
       el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : 'Camera reconnecting…';
       el('camera-frame').classList.toggle('is-idle', previewVisible && scanningLive && !data.qr_visible);
       el('camera-idle').hidden = !previewVisible || !scanningLive || !!data.qr_visible;

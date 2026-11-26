@@ -11,7 +11,7 @@ class Appointment extends Model
 
     // Appointment table: stores booking slot, symptoms, status, patient, and doctor.
     protected $fillable = [
-        'height_cm', 'weight_kg', 'bmi', 'vitals_recorded_at',
+        'height_cm', 'weight_kg', 'bmi', 'vitals_recorded_at', 'missed_check_in_at',
         'patient_id',
         'doctor_id',
         'appointment_date',
@@ -27,11 +27,16 @@ class Appointment extends Model
         'appointment_time' => 'datetime:H:i',
         'symptom_details' => 'array',
         'vitals_recorded_at' => 'datetime',
+        'missed_check_in_at' => 'datetime',
         'bmi' => 'decimal:2',
     ];
 
     public function careStatus(): string
     {
+        if ($this->missed_check_in_at) {
+            return 'Cancelled · missed check-in';
+        }
+
         return ucwords(str_replace('_', ' ', $this->appointment_status));
     }
 

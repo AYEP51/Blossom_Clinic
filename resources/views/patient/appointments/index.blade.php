@@ -73,14 +73,14 @@
                                 <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'After consultation' }}</span></td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
                                 <td>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : '—' }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
-                                <td>{{ $appointment->careStatus() }}</td>
+                                <td><span class="status-pill {{ $appointment->missed_check_in_at ? 'warning' : '' }}">{{ $appointment->careStatus() }}</span></td>
                                 <td class="action-bar">
                                     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
                                     @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Booking QR &amp; status</a>
                                     @elseif ($appointment->qrCode?->status === 'revoked')
-                                        <span class="status-pill warning">QR revoked</span>
+                                        <span class="status-pill warning">{{ $appointment->missed_check_in_at ? 'Missed check-in · book again' : 'QR revoked' }}</span>
                                     @else
                                         <span class="status-pill warning">{{ $appointment->payment?->payment_status ?? 'cancelled' }}</span>
                                     @endif

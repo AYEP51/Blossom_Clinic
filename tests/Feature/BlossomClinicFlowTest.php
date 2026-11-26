@@ -79,7 +79,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.records.index'))->assertOk()->assertSee('Consultation Records');
         $this->actingAs($user)->get(route('patient.menu'))->assertOk()->assertSee('Clinic Services');
         $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertRedirect(route('patient.queue.index'));
-        $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully')->assertSee('data:image/svg+xml;base64,', false);
+        $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully')->assertDontSee('data:image/svg+xml;base64,', false);
         $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Official Payment Receipt');
     }
 
@@ -212,6 +212,7 @@ class BlossomClinicFlowTest extends TestCase
 
     public function test_clinic_scanner_checks_in_a_unique_booking_qr_once(): void
     {
+        $this->travelTo(today()->setTime(8, 0));
         $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
         $doctor = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail()->doctor;
         $date = today()->toDateString();
@@ -274,7 +275,9 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->postJson(route('api.clinic.check-in'), ['qr_code' => $qrCode->qr_code], [
             'X-Clinic-Scanner-Key' => 'test-camera-secret',
-        ])->assertOk()->assertJsonPath('already_checked_in', true)->assertJsonPath('queue_number', $queueNumber);
+        ])->assertStatus(409)->assertJsonPath('message', 'This booking QR has already been used for check-in.');
+        $this->assertSame($queueNumber, $appointment->queue()->firstOrFail()->queue_number);
+        $this->travelBack();
     }
 
     public function test_doctor_pages_render_as_separate_interfaces(): void
@@ -407,7 +410,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_dropdown_only_shows_remaining_slots_before_ten_pm(): void
+    public function test_dropdown_only_shows_remaining_slots_before_eleven_thirty_pm(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2031-02-10 21:00:00'));
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
@@ -416,14 +419,16 @@ class BlossomClinicFlowTest extends TestCase
             ->assertOk()
             ->assertSee('<select id="appointment_time"', false)
             ->assertSee('value="21:30"', false)
-            ->assertDontSee('value="22:00"', false)
+            ->assertSee('value="22:00"', false)
+            ->assertSee('value="23:00"', false)
+            ->assertDontSee('value="23:30"', false)
             ->assertDontSee('value="20:30"', false);
         $this->post(route('patient.appointments.store'), [
             'appointment_time' => '20:30',
             'symptom_details' => ['Headache'],
         ])->assertSessionHasErrors('appointment_time');
 
-        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 22:00:00'));
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 23:20:00'));
         $this->get(route('patient.appointments.create'))
             ->assertOk()->assertSee('No booking slots left today');
         $this->post(route('patient.appointments.store'), [

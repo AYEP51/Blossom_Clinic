@@ -2,6 +2,8 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+use App\Services\ClinicNoShowService;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,3 +19,9 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('clinic:expire-missed-check-ins', function (ClinicNoShowService $service) {
+    $this->info('Missed check-ins cancelled: ' . $service->expireDue());
+})->purpose('Cancel bookings whose QR was not scanned before the appointment time');
+
+Schedule::command('clinic:expire-missed-check-ins')->everyMinute()->withoutOverlapping();

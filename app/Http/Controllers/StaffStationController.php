@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\User;
+use App\Services\ClinicNoShowService;
+use App\Services\ClinicStationMaintenance;
 use App\Support\LocalCameraBridge;
 use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
@@ -25,8 +27,12 @@ class StaffStationController extends Controller
     public function status(Request $request)
     {
         abort_unless(in_array($request->user()->role, ['staff', 'admin'], true), 403);
+        app(ClinicNoShowService::class)->expireDue();
         if ($request->user()->role === 'staff') LocalCameraBridge::ensureRunning($request);
         $station = DB::table('iot_stations')->find(1);
+        if (app(ClinicStationMaintenance::class)->resetPreviousDay($station)) {
+            $station = DB::table('iot_stations')->find(1);
+        }
         $todayBookings = Appointment::with(['patient', 'queue'])
             ->whereDate('appointment_date', today())->orderBy('appointment_time')->orderBy('id')->get();
         $appointment = $station?->appointment_id
@@ -64,7 +70,7 @@ class StaffStationController extends Controller
                     'height_cm' => $visit->height_cm,
                     'weight_kg' => $visit->weight_kg,
                     'bmi' => $visit->bmi,
-                    'scan_status' => $visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR'),
+                    'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
                     'sensor_status' => $visit->vitals_recorded_at ? 'Recorded' : 'Awaiting sensor',
                 ])->values(),
             'patient' => $appointment ? [
@@ -109,6 +115,9 @@ class StaffStationController extends Controller
     public function deviceStatus()
     {
         $station = DB::table('iot_stations')->find(1);
+        if (app(ClinicStationMaintenance::class)->resetPreviousDay($station)) {
+            $station = DB::table('iot_stations')->find(1);
+        }
         $appointment = $station?->sensor_active && $station->appointment_id
             ? Appointment::with('qrCode')->find($station->appointment_id) : null;
         return response()->json([

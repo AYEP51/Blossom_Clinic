@@ -7,6 +7,21 @@
 @section('content')
     {{-- Patient dashboard: quick overview for appointment, payment, queue, and records. --}}
     <div class="grid">
+        @if ($activeAppointment?->appointment_status === 'awaiting_qr_scan')
+            <section class="panel check-in-reminder" role="status">
+                <span class="status-pill warning">Check-in deadline</span>
+                <h2>Arrive and scan before {{ $activeAppointment->appointment_time->format('h:i A') }}</h2>
+                <p>Your booking QR must be scanned at the clinic before your selected time. If you miss it, this booking and QR are cancelled automatically. You can then choose another available slot.</p>
+            </section>
+        @endif
+        @if ($missedAppointment)
+            <section class="panel check-in-reminder" role="status">
+                <span class="status-pill warning">Cancelled · missed check-in</span>
+                <h2>Your earlier booking was cancelled</h2>
+                <p>The QR was not scanned before {{ $missedAppointment->appointment_time->format('h:i A') }}. Choose a new available time; slots already booked by other patients remain unavailable.</p>
+                <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Choose another slot</a>
+            </section>
+        @endif
         @include('partials.visit-vitals', ['vitalsAppointment' => $journeyAppointment, 'vitalsTitle' => 'Your clinic measurements'])
         <section class="patient-welcome">
             <div class="welcome-icon"><i data-lucide="heart-pulse"></i></div>
@@ -131,7 +146,7 @@
                     <h2>Clinic Announcements</h2>
                 </div>
                 <strong>Reminder</strong>
-                <p>Please arrive before your selected time slot. After booking, show your saved QR code to the clinic camera to receive a queue number.</p>
+                <p>Please arrive and scan your booking QR before your selected time slot. Unscanned bookings are cancelled when the slot begins; scanned visits keep their queue number.</p>
             </div>
         </section>
 

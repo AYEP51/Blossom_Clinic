@@ -7,7 +7,7 @@
 @section('content')
     {{-- Booking page: patient chooses an available time slot today. --}}
     @if (empty($timeSlots))
-        <section class="panel"><h2>No booking slots left today</h2><p class="muted">Please return on the next clinic day for available same-day slots. Blossom Clinic accepts bookings Monday to Saturday, 08:00–22:00.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}">View my appointments</a></section>
+        <section class="panel"><h2>No booking slots left today</h2><p class="muted">Please return on the next clinic day for available same-day slots. Blossom Clinic accepts bookings Monday to Saturday, 08:00–23:30.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}">View my appointments</a></section>
     @else
     <form class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
@@ -70,7 +70,7 @@
                                         <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
                                     @endforeach
                                 </select>
-                                <p class="muted" id="slotHelp">08:00–22:00. Last appointment: 21:30. Past and booked times are unavailable.</p>
+                                <p class="muted" id="slotHelp">08:00–23:30. Last appointment: 23:00. Arrive and scan your QR before the chosen time; otherwise the booking is cancelled. Past and booked times are unavailable.</p>
                             </div>
                         </div>
                     </div>

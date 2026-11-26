@@ -10,6 +10,7 @@ use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\AppointmentPaymentService;
+use App\Services\ClinicNoShowService;
 use App\Support\ClinicCodes;
 use App\Support\ClinicInputRules;
 use Illuminate\Http\Request;
@@ -34,11 +35,13 @@ class AdminController extends Controller
     public function dashboard()
     {
         // Admin dashboard: shows income, queue, patient, doctor, and graph summary.
+        app(ClinicNoShowService::class)->expireDue();
         return view('admin.dashboard', $this->adminSummaryData());
     }
 
     public function flowSnapshot()
     {
+        app(ClinicNoShowService::class)->expireDue();
         $today = today();
         $todayQueues = ClinicQueue::whereHas('appointment', fn ($query) => $query->whereDate('appointment_date', $today));
         $consulting = (clone $todayQueues)->whereIn('queue_status', ['called', 'in_consultation'])

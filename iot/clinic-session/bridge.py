@@ -96,6 +96,20 @@ def preview_worker(server):
     server.serve_forever()
 
 
+def play_check_in_sound():
+    """Play a short confirmation on the reception PC after a saved check-in."""
+    try:
+        import winsound
+        winsound.Beep(1046, 110)
+        winsound.Beep(1318, 130)
+    except (ImportError, RuntimeError, OSError):
+        try:
+            import winsound
+            winsound.MessageBeep()
+        except (ImportError, RuntimeError, OSError):
+            pass
+
+
 def reset_camera_usb():
     """Ask the serial worker to pulse reset without fighting it for COM access."""
     with lock:
@@ -231,56 +245,37 @@ def run():
     last_status = 0
     last_heartbeat = time.monotonic()
     last_upload_attempt = 0
-    last_arm_attempt = 0
     last_processed_sensor_at = 0
     api_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix='clinic-api')
+    scan_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='clinic-scan')
     status_future = None
     heartbeat_future = None
-    arm_future = None
     scan_future = None
     vitals_future = None
-    # Open the USB-discovered stream while Laravel finishes its first request.
-    # QR check-in remains disabled until the clinic confirms camera_active.
+    # The preview and QR detection run regardless of whether staff opened the page.
+    # The authenticated API validates each Blossom booking before allocating a queue.
     station = {'status': 'ready', 'camera_active': False}
-    station_fresh = False
     print('Clinic IoT bridge running. Waiting for ESP32-CAM and USB sensor station.', flush=True)
     while True:
         now = time.monotonic()
         if status_future is not None and status_future.done():
             try:
                 station = status_future.result()
-                station_fresh = True
                 gate.select(station['appointment_id'] if station['sensor_active'] else None)
             except (requests.RequestException, RuntimeError, ValueError) as error:
-                station_fresh = False
                 print(f'Clinic API unavailable: {error}', flush=True)
             status_future = None
             last_status = now
         if status_future is None and now - last_status >= 20:
             status_future = api_workers.submit(api, 'GET', '/station/status')
             last_status = now
-        if arm_future is not None and arm_future.done():
-            try:
-                arm_future.result()
-                station['camera_active'] = True
-            except (requests.RequestException, RuntimeError, ValueError) as error:
-                print(f'Camera activation: {error}', flush=True)
-            arm_future = None
-            last_arm_attempt = now
-        if (station_fresh and camera is not None and station.get('status') in ('ready', 'paused')
-                and not station.get('camera_active') and arm_future is None
-                and not station.get('appointment_id')
-                and now - last_arm_attempt >= 30):
-            arm_future = api_workers.submit(api, 'POST', '/station/arm-camera')
-            last_arm_attempt = now
         with lock:
             target_camera_url = camera_stream_url
         if camera is not None and opened_camera_url != target_camera_url:
             camera.release()
             camera = None
             opened_camera_url = None
-        # Keep one video connection open independently of staff login and the
-        # site's scan switch. Only QR decoding/check-in is gated by camera_active.
+        # Keep one video connection open independently of staff login and preview.
         if camera is None and now - last_camera_attempt >= 3:
             last_camera_attempt = now
             camera = cv2.VideoCapture(target_camera_url, cv2.CAP_FFMPEG, [
@@ -297,7 +292,7 @@ def run():
             ok, frame = camera.read()
             if ok:
                 last_frame_at = time.monotonic()
-                if station.get('camera_active') and now - last_decode_at >= 0.25:
+                if station.get('status') in ('ready', 'paused') and now - last_decode_at >= 0.25:
                     decoded, _, _ = detector.detectAndDecode(frame)
                     last_decode_at = now
                     if decoded and re.fullmatch(r'BC-[A-Z0-9-]{1,39}', decoded, re.IGNORECASE):
@@ -328,17 +323,22 @@ def run():
             last_usb_reset = now
             if reset_camera_usb():
                 last_camera_attempt = now + 12
-        blossom_qr_visible = bool(station.get('camera_active') and now - last_qr_seen_at < 1)
+        blossom_qr_visible = bool(now - last_qr_seen_at < 1)
         if scan_future is not None and scan_future.done():
             try:
                 result = scan_future.result()
                 print('Checked in queue ' + str(result.get('queue_number', '')), flush=True)
+                if not result.get('already_checked_in'):
+                    station['status'] = 'scanned'
+                    station['camera_active'] = False
+                    threading.Thread(target=play_check_in_sound, daemon=True).start()
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'QR check-in: {error}', flush=True)
+                last_scan[last_decoded_code] = time.monotonic() - 12
             scan_future = None
         if blossom_qr_visible and scan_future is None and now - last_scan.get(last_decoded_code, 0) > 15:
             last_scan[last_decoded_code] = now
-            scan_future = api_workers.submit(api, 'POST', '/check-in', json={
+            scan_future = scan_workers.submit(api, 'POST', '/check-in', json={
                 'qr_code': last_decoded_code, 'station_id': 1,
             })
         now = time.monotonic()

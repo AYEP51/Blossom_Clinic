@@ -1,29 +1,35 @@
 @if ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
-    <section class="panel booking-pass" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}">
+    <section class="panel booking-pass" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}" data-qr-status="{{ $appointment->qrCode->status }}">
         <div class="booking-pass-copy">
             <span class="eyebrow">Your clinic check-in pass</span>
-            <h2>Show this QR at Blossom Clinic</h2>
-            <p class="muted">Your unique booking QR is saved to this account. The clinic camera will scan it and assign your queue number when you arrive.</p>
+            <h2>{{ $appointment->qrCode->status === 'active' ? 'Show this QR at Blossom Clinic' : 'Checked in · your queue is ready' }}</h2>
+            <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Your unique booking QR is saved to this account. Arrive and scan before your appointment time to receive a queue number.' : 'This QR has already been used and cannot check in again. Follow the queue number below.' }}</p>
             <div class="booking-pass-details">
                 <span><strong>Appointment</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
                 <span><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
                 <span><strong>QR reference</strong> #{{ $appointment->qrCode->id }}</span>
             </div>
+            @if ($appointment->qrCode->status === 'active')
             <div class="booking-pass-actions">
                 <button class="btn btn-primary" type="button" data-qr-open aria-haspopup="dialog"><i data-lucide="scan-qr-code"></i> Show clinic QR</button>
                 <button class="btn btn-secondary" type="button" onclick="window.print()"><i data-lucide="printer"></i> Print or save</button>
             </div>
+            @endif
         </div>
+        @if ($appointment->qrCode->status === 'active')
         <button class="booking-pass-code" type="button" data-qr-open aria-haspopup="dialog" aria-label="Tap to show your clinic booking QR code">
             {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 340) !!}
             <span>Tap to show clinic QR</span>
         </button>
+        @endif
     </section>
 
+    @if ($appointment->qrCode->status === 'active')
     <dialog class="qr-fullscreen" data-qr-dialog aria-label="Clinic booking QR code">
         <button class="qr-fullscreen-close" type="button" data-qr-close aria-label="Close QR code"><i data-lucide="x"></i></button>
         {!! \App\Support\QrCodeImage::render($appointment->qrCode->qr_code, 640) !!}
     </dialog>
+    @endif
 
     @once
         <script>
@@ -56,6 +62,10 @@
                         const response = await fetch(pass.dataset.queueLiveUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                         if (!response.ok) return;
                         const data = await response.json();
+                        if (data.missed_check_in || (pass.dataset.qrStatus === 'active' && data.queue_number)) {
+                            window.location.reload();
+                            return;
+                        }
                         if (data.queue_number) pass.querySelector('[data-queue-number]').textContent = data.queue_number;
                         document.querySelectorAll('[data-your-queue]').forEach((node) => { node.textContent = data.queue_number ?? '—'; });
                         document.querySelectorAll('[data-checked-in-today]').forEach((node) => { node.textContent = data.checked_in_today ?? 0; });

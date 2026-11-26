@@ -6,6 +6,8 @@ use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\PatientQrCode;
 use App\Support\ClinicCodes;
+use App\Services\ClinicNoShowService;
+use App\Services\ClinicStationMaintenance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +17,7 @@ class ClinicCheckInController extends Controller
 {
     public function checkIn(Request $request): JsonResponse
     {
+        app(ClinicStationMaintenance::class)->resetPreviousDay();
         $validated = $request->validate([
             'qr_code' => ['required', 'string', 'max:42'],
             'station_id' => ['sometimes', 'integer', 'in:1'],
@@ -46,9 +49,8 @@ class ClinicCheckInController extends Controller
                 if ($stationId && ! $station) {
                     return ['code' => 404, 'body' => ['message' => 'Clinic station was not found.']];
                 }
-                if ($station && ! $station->camera_active && (int) $station->appointment_id !== $appointment->id) {
-                    return ['code' => 409, 'body' => ['message' => 'Start the camera on the staff dashboard before scanning a QR.']];
-                }
+                // The authenticated clinic scanner may scan while the staff preview is hidden.
+                // A slow status/arm request must not prevent an otherwise valid check-in.
                 if ($station && $station->appointment_id && $station->appointment_id !== $appointment->id
                     && in_array($station->status, ['scanned', 'measuring'], true)) {
                     return ['code' => 409, 'body' => ['message' => 'Finish or reset the current patient at the staff station first.']];
@@ -63,37 +65,16 @@ class ClinicCheckInController extends Controller
                     return ['code' => 409, 'body' => ['message' => 'This booking has been cancelled.']];
                 }
 
-                if (in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
-                    if ($qrCode->status !== 'checked_in') {
-                        $qrCode->update([
-                            'status' => 'checked_in',
-                            'scanned_at' => $queue->check_in_time ?? now(),
-                            'revoked_at' => null,
-                        ]);
-                    }
-
-                    if ($station && $queue->queue_status !== 'completed'
-                        && (int) $station->appointment_id !== $appointment->id) {
-                        DB::table('iot_stations')->where('id', $stationId)->update([
-                            'appointment_id' => $appointment->id, 'sensor_active' => false,
-                            'camera_active' => false, 'qr_visible' => false,
-                            'status' => $appointment->vitals_recorded_at ? 'done' : 'scanned',
-                            'scanned_at' => now(), 'updated_at' => now(),
-                        ]);
-                    }
-
-                    return ['code' => 200, 'body' => [
-                        'message' => 'Patient is already checked in.',
-                        'already_checked_in' => true,
-                        'qr_reference' => $qrCode->id,
-                        'queue_number' => $queue->queue_number,
-                        'queue_status' => $queue->queue_status,
-                        'room' => $queue->room,
-                    ]];
+                if ($qrCode->status === 'checked_in' || in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
+                    return ['code' => 409, 'body' => ['message' => 'This booking QR has already been used for check-in.']];
                 }
 
                 if ($qrCode->status !== 'active') {
                     return ['code' => 409, 'body' => ['message' => 'This booking QR code is not active.']];
+                }
+
+                if (app(ClinicNoShowService::class)->expireLocked($appointment, $queue, $qrCode)) {
+                    return ['code' => 409, 'body' => ['message' => 'Check-in deadline passed. This booking was cancelled; please choose a new available slot.']];
                 }
 
                 if ($appointment->appointment_date->toDateString() !== today()->toDateString()) {

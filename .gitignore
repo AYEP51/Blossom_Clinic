@@ -26,6 +26,8 @@ yarn-error.log
 !/.vscode/start-blossom.ps1
 !/.vscode/start-bridge.ps1
 !/.vscode/start-iot-api.ps1
+!/.vscode/start-scheduler.ps1
+!/.vscode/schedule-worker.php
 !/.vscode/tasks.json
 /iot/platformio/clinic-station/include/secrets.h
 /iot/platformio/esp32-cam/include/secrets.h

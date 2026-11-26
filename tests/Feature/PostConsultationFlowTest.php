@@ -33,11 +33,14 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
    ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',1)->assertJsonPath('patients_ahead',1);
   $this->get(route('patient.dashboard'))->assertOk()->assertSee('QR check-ins today')->assertDontSee('Upcoming Appointment');
-  $this->get(route('patient.queue.status',$second))->assertOk()->assertSee('Total ahead, including consultation')->assertSee('width="640"',false);
+  $this->get(route('patient.queue.status',$second))->assertOk()->assertSee('Total ahead, including consultation');
   $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))->assertRedirect();
   $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
    ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',0)
    ->assertJsonPath('patients_ahead',1)->assertJsonPath('now_serving',$first->queue->fresh()->queue_number);
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-06 08:00:00'));
+  $this->getJson('/api/clinic/station/status',['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('status','ready');
+  $this->assertNull(\Illuminate\Support\Facades\DB::table('iot_stations')->where('id',1)->value('appointment_id'));
   $this->travelBack();
  }
  public function test_admin_creates_staff_login_with_limited_dashboard(): void {
@@ -73,7 +76,7 @@ class PostConsultationFlowTest extends TestCase {
   $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
   $this->postJson('/api/clinic/station/heartbeat',['camera'=>true,'sensor'=>true,'height_calibrated'=>true,'weight_connected'=>false,'weight_calibrated'=>false,'live_height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
   $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
   $this->get(route('staff.station.status'))->assertJsonPath('sensor_active',true)->assertJsonPath('height_calibrated',true)->assertJsonPath('weight_connected',false);
   $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',null);
   $this->assertEquals(168.4,$appointment->fresh()->height_cm);
@@ -92,7 +95,8 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($patient)->post(route('patient.appointments.store'),['appointment_time'=>'09:30','symptom_details'=>['Fever']])->assertRedirect();
   $appointment=$patient->patient->appointments()->latest('id')->firstOrFail();
   $headers=['X-Clinic-Scanner-Key'=>'test-scanner'];
-  $this->postJson('/api/clinic/station/arm-camera',[],$headers)->assertOk()->assertJsonPath('camera_active',true);
+  // A valid authenticated scanner still checks in when the staff preview is hidden.
+  $this->assertFalse((bool) \Illuminate\Support\Facades\DB::table('iot_stations')->where('id',1)->value('camera_active'));
   $this->postJson('/api/clinic/check-in',['qr_code'=>'TNG-BANK-PAYMENT','station_id'=>1],$headers)->assertNotFound();
   $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],$headers)->assertOk();
   $this->postJson('/api/clinic/station/heartbeat',[
@@ -150,9 +154,12 @@ class PostConsultationFlowTest extends TestCase {
   foreach([$user,$doctorUser,$admin] as $recipient) $this->assertFalse(\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$recipient->id)->where('message','like','%'.$number.'%')->exists());
   $this->actingAs($user)->get(route('patient.queue.status',$a))->assertOk()->assertSee($number);
   $this->get(route('patient.queue.live',$a))->assertOk()->assertJsonPath('queue_number',$number);
+  $this->get(route('patient.queue.status',$a))->assertDontSee('Show this QR at Blossom Clinic');
+  $this->actingAs($doctorUser)->get(route('doctor.dashboard'))->assertOk()->assertSee($number);
+  $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee($number);
   $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
   $queueNoticeCount=\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$user->id)->where('message','like','%'.$number.'%')->count();
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertJsonPath('queue_number',$number);
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
   $this->assertSame($queueNoticeCount,\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$user->id)->where('message','like','%'.$number.'%')->count());
   $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
   $this->postJson('/api/clinic/station/heartbeat',[
@@ -193,6 +200,33 @@ class PostConsultationFlowTest extends TestCase {
   $this->get(route('account.settings'))->assertOk();
   $this->actingAs($user)->put(route('patient.profile.update'),['patient_name'=>'Case Search Patient','ic_number'=>$user->patient->ic_number,'phone_number'=>'0123456789','email'=>$user->email,'gender'=>'Other','avatar_choice'=>3])->assertRedirect();
   $this->assertSame('images/avatars/bloom-3.svg',$user->patient->fresh()->avatar);
+  $this->travelBack();
+ }
+
+ public function test_missed_check_in_cancels_qr_and_keeps_another_patients_slot_reserved(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 16:40:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $patient=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+  $patient->patient()->create(['patient_name'=>'Late Arrival','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$patient->email,'gender'=>'Other']);
+  $other=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+  $other->patient()->create(['patient_name'=>'On Time','ic_number'=>'TEST'.random_int(100000,999999),'phone_number'=>'0123456789','email'=>$other->email,'gender'=>'Other']);
+
+  $this->actingAs($patient)->post(route('patient.appointments.store'),['appointment_time'=>'17:00','symptom_details'=>['Fever']])->assertRedirect();
+  $missed=$patient->patient->appointments()->latest('id')->firstOrFail();
+  $this->actingAs($other)->post(route('patient.appointments.store'),['appointment_time'=>'17:30','symptom_details'=>['Cough']])->assertRedirect();
+  $reserved=$other->patient->appointments()->latest('id')->firstOrFail();
+
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 17:00:00'));
+  $this->actingAs($patient)->get(route('patient.dashboard'))->assertOk()->assertSee('Cancelled · missed check-in');
+  $this->assertSame('cancelled',$missed->fresh()->appointment_status);
+  $this->assertNotNull($missed->fresh()->missed_check_in_at);
+  $this->assertNull($missed->fresh()->active_slot_key);
+  $this->assertSame('revoked',$missed->qrCode()->firstOrFail()->status);
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$missed->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
+  $this->actingAs($patient)->post(route('patient.appointments.store'),['appointment_time'=>'17:30','symptom_details'=>['Fever']])->assertSessionHasErrors('appointment_time');
+  $this->assertSame('awaiting_qr_scan',$reserved->fresh()->appointment_status);
+  $this->post(route('patient.appointments.store'),['appointment_time'=>'18:00','symptom_details'=>['Fever']])->assertRedirect();
+  $this->assertSame('active',$patient->patient->appointments()->latest('id')->firstOrFail()->qrCode->status);
   $this->travelBack();
  }
  public function test_notifications_are_unavailable_and_identity_documents_stay_private(): void {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\Doctor;
+use App\Services\ClinicNoShowService;
 use App\Support\ClinicInputRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ class DoctorController extends Controller
     public function dashboard()
     {
         // Doctor dashboard: focuses the doctor's active consultation and next checked-in patient.
+        app(ClinicNoShowService::class)->expireDue();
         $doctor = $this->doctor();
         $appointments = $doctor->appointments()
             ->with(['patient', 'payment', 'queue', 'medicalRecord'])

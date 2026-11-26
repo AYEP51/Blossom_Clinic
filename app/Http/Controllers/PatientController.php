@@ -8,6 +8,7 @@ use App\Models\Doctor;
 use App\Models\MedicalRecord;
 use App\Models\Payment;
 use App\Services\AppointmentPaymentService;
+use App\Services\ClinicNoShowService;
 use App\Services\HostedPaymentGateway;
 use App\Support\ClinicCodes;
 use App\Support\ClinicInputRules;
@@ -26,6 +27,7 @@ class PatientController extends Controller
     public function dashboard()
     {
         // Patient dashboard: shows active appointment, queue number, and payment summary.
+        app(ClinicNoShowService::class)->expireDue();
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $patient = $this->patient();
@@ -38,6 +40,7 @@ class PatientController extends Controller
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
+        $missedAppointment = $appointments->last(fn ($appointment) => $appointment->missed_check_in_at?->isToday());
         $journeyAppointment = $activeAppointment ?? $appointments->last(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status === 'completed');
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
@@ -47,6 +50,7 @@ class PatientController extends Controller
             'appointments' => $appointments,
             'activeAppointment' => $activeAppointment,
             'activeQueue' => $activeQueue,
+            'missedAppointment' => $missedAppointment,
             'journeyAppointment' => $journeyAppointment,
             'journeyProgress' => $journeyProgress,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
@@ -62,6 +66,7 @@ class PatientController extends Controller
     public function createAppointment()
     {
         // Booking page: shows today's available time slots and symptoms list.
+        app(ClinicNoShowService::class)->expireDue();
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $today = today()->toDateString();
@@ -84,6 +89,7 @@ class PatientController extends Controller
     public function appointments(Request $request)
     {
         // My appointment page: lists booking records with Pay or Queue action.
+        app(ClinicNoShowService::class)->expireDue();
         $patient = $this->patient();
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
@@ -262,6 +268,8 @@ class PatientController extends Controller
     {
         // Queue status page: shows patient queue number and patients ahead.
         $this->authorizePatientAppointment($appointment);
+        app(ClinicNoShowService::class)->expireDue();
+        $appointment->refresh();
         $appointment->load(['doctor', 'payment', 'queue', 'qrCode']);
         return view('patient.queue.status', [
             'patient' => $this->patient(),
@@ -274,10 +282,14 @@ class PatientController extends Controller
     public function queueLive(Appointment $appointment)
     {
         $this->authorizePatientAppointment($appointment);
+        app(ClinicNoShowService::class)->expireDue();
+        $appointment->refresh();
         $appointment->load(['queue', 'payment', 'medicalRecord']);
         $progress = QueueProgress::build($appointment);
         return response()->json([
             'queue_number' => $appointment->queue?->queue_number,
+            'appointment_status' => $appointment->appointment_status,
+            'missed_check_in' => (bool) $appointment->missed_check_in_at,
             'queue_status' => $appointment->queue?->queue_status,
             'room' => $appointment->queue?->room,
             'now_serving' => $progress['nowServing'],
@@ -301,6 +313,7 @@ class PatientController extends Controller
     public function queue(Request $request)
     {
         // My queue page: shows live queue progress for the patient.
+        app(ClinicNoShowService::class)->expireDue();
         $patient = $this->patient();
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
@@ -485,12 +498,13 @@ class PatientController extends Controller
     {
         // Keep the published clinic hours and reject past slots on the server too.
         if (! in_array(now()->dayOfWeekIso, config('clinic.booking_days'), true)) return [];
-        // 22:00 is the closing boundary; the last 30-minute booking is 21:30.
+        // 23:30 is the closing boundary; the last 30-minute booking is 23:00.
         $slots = [];
-        for ($hour = 8; $hour < 22; $hour++) {
+        for ($hour = 8; $hour < 23; $hour++) {
             $slots[] = sprintf('%02d:00', $hour);
             $slots[] = sprintf('%02d:30', $hour);
         }
+        $slots[] = '23:00';
         $earliest = now()->addMinutes(10);
         return array_values(array_filter($slots, fn ($slot) =>
             \Carbon\Carbon::createFromFormat('Y-m-d H:i', today()->toDateString() . ' ' . $slot)->greaterThan($earliest)
