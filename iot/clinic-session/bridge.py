@@ -84,8 +84,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
         self.send_header('Cache-Control', 'no-store')
         origin = self.headers.get('Origin', '')
-        if origin and origin == setting('APP_URL').rstrip('/'):
+        allowed_origins = {setting('APP_URL').rstrip('/'), setting('IOT_PREVIEW_ALLOWED_ORIGIN').rstrip('/')}
+        if origin and origin in allowed_origins:
             self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
         self.end_headers()
         seen = 0
         try:

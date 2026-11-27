@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.body, token = document.querySelector('meta[name="csrf-token"]').content;
+  const localWebsite = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
   const el = id => document.getElementById(id);
   const message = text => { el('station-message').textContent = text; };
   const value = (id, data) => { el(id).textContent = data ?? '—'; };
@@ -99,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json(), patient = data.patient;
       currentStatus = data.status;
       scanActive = !!data.camera_active;
-      if (!previewVisible && !previewHiddenByStaff) openPreview();
+      if (localWebsite && !previewVisible && !previewHiddenByStaff) openPreview();
       const scanningLive = !patient && (previewReady || !!data.camera_online);
       el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : 'Camera reconnecting…';
       el('camera-frame').classList.toggle('is-idle', previewVisible && scanningLive && !data.qr_visible);
