@@ -48,9 +48,9 @@ void setupHeightSensor()
 HeightReading readHeightSensor()
 {
     const float distance = distanceCm();
-    if (!isfinite(distance)) return {false, 0.0f};
+    if (!isfinite(distance)) return {false, 0.0f, NAN};
     const float height = HEIGHT_SENSOR_MOUNT_CM - distance;
     const float minimum = HEIGHT_PROTOTYPE_MODE ? 2.0f : 50.0f;
-    if (height < minimum || height > 230.0f) return {false, 0.0f};
-    return {true, height};
+    if (height < minimum || height > 230.0f) return {false, 0.0f, distance};
+    return {true, height, distance};
 }

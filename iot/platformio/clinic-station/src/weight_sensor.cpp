@@ -9,6 +9,9 @@
 #ifndef WEIGHT_CALIBRATION_FACTOR
 #define WEIGHT_CALIBRATION_FACTOR 1.0f
 #endif
+#ifndef WEIGHT_SENSOR_INSTALLED
+#define WEIGHT_SENSOR_INSTALLED false
+#endif
 
 namespace {
 constexpr int DOUT_PIN = 32;
@@ -19,6 +22,7 @@ bool loadCellReady = false;
 
 void setupWeightSensor()
 {
+    if (!WEIGHT_SENSOR_INSTALLED) return;
     loadCell.begin(DOUT_PIN, SCK_PIN);
     loadCellReady = loadCell.is_ready();
     if (loadCellReady) {
@@ -29,6 +33,7 @@ void setupWeightSensor()
 
 WeightReading readWeightSensor()
 {
+    if (!WEIGHT_SENSOR_INSTALLED) return {false, false, 0.0f};
     if (!loadCellReady && loadCell.is_ready()) {
         loadCellReady = true;
         loadCell.set_scale(WEIGHT_CALIBRATION_FACTOR);

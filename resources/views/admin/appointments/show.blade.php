@@ -23,6 +23,7 @@
             <div class="detail-item"><span>Height</span><strong>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : 'Not recorded' }}</strong></div>
             <div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div>
             <div class="detail-item"><span>BMI</span><strong>{{ $appointment->bmi ?? 'Not recorded' }}</strong></div>
+            @if($appointment->prototype_demo_height_cm)<div class="detail-item"><span>Prototype demo · not clinical</span><strong>{{ $appointment->prototype_demo_height_cm }} cm (object × 10)</strong></div>@endif
             <div class="detail-item"><span>Status</span><strong>{{ $appointment->careStatus() }}</strong></div>
             <div class="detail-item"><span>Symptoms</span><strong>{{ implode(', ', $appointment->symptom_details ?? []) }}</strong></div>
             <div class="detail-item"><span>Reason</span><strong>{{ $appointment->reason ?? '-' }}</strong></div>

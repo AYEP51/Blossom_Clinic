@@ -1,5 +1,6 @@
 import unittest
 from measurement import MeasurementGate
+from prototype_height import PrototypeHeightGate
 
 
 class MeasurementGateTest(unittest.TestCase):
@@ -32,6 +33,36 @@ class MeasurementGateTest(unittest.TestCase):
         for _ in range(4):
             result = gate.feed({**common, 'height_cm': 168.4})
         self.assertEqual(result, {'height_cm': 168.4})
+
+    def test_prototype_object_requires_qr_selection_empty_then_stable_samples(self):
+        gate = PrototypeHeightGate()
+        empty = {'prototype_mode': True, 'distance_cm': 25.0, 'height_cm': None}
+        object_reading = {'prototype_mode': True, 'distance_cm': 15.0, 'height_cm': None}
+        self.assertIsNone(gate.feed(object_reading))
+        gate.select(42)
+        for _ in range(4):
+            self.assertIsNone(gate.feed(empty))
+        for _ in range(4):
+            result = gate.feed(object_reading)
+        self.assertEqual(result, {'object_height_cm': 10.0})
+        self.assertEqual(gate.live_object_height_cm, 10.0)
+        gate.select(43)
+        self.assertIsNone(gate.feed(object_reading))
+
+    def test_low_mount_waits_until_bottle_is_removed_for_baseline(self):
+        gate = PrototypeHeightGate()
+        gate.select(42)
+        bottle = {'prototype_mode': True, 'distance_cm': 3.0}
+        empty = {'prototype_mode': True, 'distance_cm': 10.5}
+        for _ in range(5):
+            self.assertIsNone(gate.feed(bottle))
+        self.assertIsNone(gate.baseline_distance_cm)
+        for _ in range(4):
+            self.assertIsNone(gate.feed(empty))
+        self.assertEqual(gate.baseline_distance_cm, 10.5)
+        for _ in range(4):
+            result = gate.feed(bottle)
+        self.assertEqual(result, {'object_height_cm': 7.5})
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@
 
 
 <section class="panel patient-tracker" data-live-tracker data-progress-url="{{ route('patient.queue.progress', $appointment) }}">
-<section class="panel vitals-panel"><h3>Height, weight & BMI</h3><div class="detail-grid"><div class="detail-item"><span>Height</span><strong>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : 'Not recorded' }}</strong></div><div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div><div class="detail-item"><span>BMI</span><strong>{{ $appointment->bmi ?? 'Not recorded' }}</strong></div></div><p class="muted">Measurements appear after the clinic station records them. Your doctor will interpret them with your medical history.</p></section>
+<section class="panel vitals-panel"><h3>Height, weight & BMI</h3><div class="detail-grid"><div class="detail-item"><span>Height</span><strong>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : 'Not recorded' }}</strong></div><div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div><div class="detail-item"><span>BMI</span><strong>{{ $appointment->bmi ?? 'Not recorded' }}</strong></div>@if($appointment->prototype_demo_height_cm)<div class="detail-item"><span>Prototype demo · not a medical measurement</span><strong>{{ $appointment->prototype_demo_height_cm }} cm (object × 10)</strong></div>@endif</div><p class="muted">Measurements appear after the clinic station records them. Your doctor will interpret them with your medical history.</p></section>
     <div class="journey-heading">
         <div>
             <span class="eyebrow">Your visit, step by step</span>

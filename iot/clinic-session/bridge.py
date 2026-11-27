@@ -16,6 +16,7 @@ import serial
 from serial.tools import list_ports
 
 from measurement import MeasurementGate
+from prototype_height import PrototypeHeightGate
 from camera_discovery import camera_ip_from_serial, stream_url_with_ip
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -242,6 +243,7 @@ def run():
     last_decoded_code = ''
     last_scan = {}
     gate = MeasurementGate()
+    prototype_gate = PrototypeHeightGate()
     last_status = 0
     last_heartbeat = time.monotonic()
     last_upload_attempt = 0
@@ -264,6 +266,7 @@ def run():
             try:
                 station = status_future.result()
                 gate.select(station['appointment_id'] if station['sensor_active'] else None)
+                prototype_gate.select(station['appointment_id'] if station['sensor_active'] else None)
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'Clinic API unavailable: {error}', flush=True)
             status_future = None
@@ -351,20 +354,22 @@ def run():
         if vitals_future is not None and vitals_future.done():
             try:
                 result = vitals_future.result()
-                print('Vitals saved for visit #' + str(result['appointment_id']), flush=True)
+                print('Sensor result saved for visit #' + str(result['appointment_id']), flush=True)
                 gate.select(None)
+                prototype_gate.select(None)
                 station['sensor_active'] = False
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'Vitals upload: {error}', flush=True)
             vitals_future = None
         if (vitals_future is None and station.get('sensor_active') and station.get('qr_code')
-                and sensor_recent and reading and not reading.get('prototype_mode')
-                and sensor_time != last_processed_sensor_at):
+                and sensor_recent and reading and sensor_time != last_processed_sensor_at):
             last_processed_sensor_at = sensor_time
-            stable = gate.feed(reading)
+            prototype = bool(reading.get('prototype_mode'))
+            stable = prototype_gate.feed(reading) if prototype else gate.feed(reading)
             if stable and now - last_upload_attempt > 5:
                 last_upload_attempt = now
-                vitals_future = api_workers.submit(api, 'POST', '/vitals', json={
+                endpoint = '/prototype-height' if prototype else '/vitals'
+                vitals_future = api_workers.submit(api, 'POST', endpoint, json={
                     **stable, 'qr_code': station['qr_code'], 'station_id': 1,
                 })
         if heartbeat_future is not None and heartbeat_future.done():
@@ -382,7 +387,8 @@ def run():
                     'height_prototype_mode': bool(reading.get('prototype_mode')),
                     'weight_connected': bool(reading.get('weight_connected')),
                     'weight_calibrated': bool(reading.get('weight_calibrated')),
-                    'live_height_cm': reading.get('height_cm'),
+                    'live_height_cm': (prototype_gate.live_object_height_cm
+                                       if reading.get('prototype_mode') else reading.get('height_cm')),
                     'live_weight_kg': reading.get('weight_kg'),
                 })
             heartbeat_future = api_workers.submit(api, 'POST', '/station/heartbeat', json=heartbeat)

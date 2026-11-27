@@ -20,9 +20,12 @@ class ClinicActivityController extends Controller
             $query->where('patient_id', $user->patient->id)->orderByDesc('id');
         } elseif ($user->role === 'doctor') {
             abort_unless($user->doctor, 403);
-            $query->where('doctor_id', $user->doctor->id)->orderByDesc('vitals_recorded_at')->orderByDesc('id');
+            $query->where('doctor_id', $user->doctor->id)
+                ->where(fn ($visit) => $visit->whereNotNull('vitals_recorded_at')
+                    ->orWhereNotNull('prototype_recorded_at'))->orderByDesc('id');
         } else {
-            $query->whereNotNull('vitals_recorded_at')->orderByDesc('vitals_recorded_at');
+            $query->where(fn ($visit) => $visit->whereNotNull('vitals_recorded_at')
+                ->orWhereNotNull('prototype_recorded_at'))->orderByDesc('id');
         }
         $appointment = $query->first();
         $station = DB::table('iot_stations')->find(1);
@@ -50,7 +53,9 @@ class ClinicActivityController extends Controller
             'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
             'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
             'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
-            'prototype_demo_height_cm' => $demoHeight,
+            'prototype_demo_height_cm' => $demoHeight ?? ($appointment->prototype_demo_height_cm === null ? null : (float) $appointment->prototype_demo_height_cm),
+            'prototype_object_height_cm' => $appointment->prototype_object_height_cm === null ? null : (float) $appointment->prototype_object_height_cm,
+            'prototype_recorded_at' => $appointment->prototype_recorded_at?->toIso8601String(),
         ] : null]);
     }
 
@@ -106,6 +111,48 @@ class ClinicActivityController extends Controller
             return response()->json([
                 'message' => 'Measurements saved', 'appointment_id' => $appointment->id,
                 'height_cm' => $height, 'weight_kg' => $weight, 'bmi' => $bmi,
+            ]);
+        });
+    }
+
+    public function prototypeHeight(Request $request)
+    {
+        $data = $request->validate([
+            'qr_code' => ['required', 'string', 'max:42'],
+            'object_height_cm' => ['required', 'numeric', 'between:5,23'],
+            'station_id' => ['required', 'integer', 'in:1'],
+        ]);
+
+        return DB::transaction(function () use ($data) {
+            $appointment = Appointment::whereHas('qrCode', fn ($query) => $query
+                ->where('qr_code', strtoupper(trim($data['qr_code'])))
+                ->where('status', 'checked_in'))->lockForUpdate()->firstOrFail();
+            abort_unless($appointment->appointment_date->isToday()
+                && in_array($appointment->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true),
+                409, 'An active checked-in visit is required.');
+
+            $station = DB::table('iot_stations')->where('id', $data['station_id'])->lockForUpdate()->first();
+            abort_unless($station && (int) $station->appointment_id === $appointment->id
+                && $station->sensor_active && $station->height_prototype_mode,
+                409, 'Activate prototype height measurement after scanning this patient QR.');
+
+            $objectHeight = round((float) $data['object_height_cm'], 1);
+            $demoHeight = PrototypeHeight::demoCentimetres($objectHeight);
+            abort_unless($demoHeight !== null, 422, 'Object height is outside the prototype range.');
+            $appointment->update([
+                'prototype_object_height_cm' => $objectHeight,
+                'prototype_demo_height_cm' => $demoHeight,
+                'prototype_recorded_at' => now(),
+            ]);
+            DB::table('iot_stations')->where('id', $data['station_id'])->update([
+                'sensor_active' => false, 'status' => 'done',
+                'measured_at' => now(), 'updated_at' => now(),
+            ]);
+            return response()->json([
+                'message' => 'Prototype demonstration saved; no clinical measurement recorded.',
+                'appointment_id' => $appointment->id,
+                'prototype_object_height_cm' => $objectHeight,
+                'prototype_demo_height_cm' => $demoHeight,
             ]);
         });
     }

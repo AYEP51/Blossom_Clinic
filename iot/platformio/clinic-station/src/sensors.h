@@ -6,6 +6,7 @@ struct ClinicVitals {
     float weightKg;
     bool heightReady;
     float heightCm;
+    float distanceCm;
 };
 
 void setupClinicSensors();

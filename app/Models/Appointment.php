@@ -12,6 +12,7 @@ class Appointment extends Model
     // Appointment table: stores booking slot, symptoms, status, patient, and doctor.
     protected $fillable = [
         'height_cm', 'weight_kg', 'bmi', 'vitals_recorded_at', 'missed_check_in_at',
+        'prototype_object_height_cm', 'prototype_demo_height_cm', 'prototype_recorded_at',
         'patient_id',
         'doctor_id',
         'appointment_date',
@@ -27,6 +28,7 @@ class Appointment extends Model
         'appointment_time' => 'datetime:H:i',
         'symptom_details' => 'array',
         'vitals_recorded_at' => 'datetime',
+        'prototype_recorded_at' => 'datetime',
         'missed_check_in_at' => 'datetime',
         'bmi' => 'decimal:2',
     ];

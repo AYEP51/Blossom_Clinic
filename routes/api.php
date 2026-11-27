@@ -25,6 +25,7 @@ Route::post('/clinic/check-in', [ClinicCheckInController::class, 'checkIn'])
     ->name('api.clinic.check-in');
 
 Route::post('/clinic/vitals', [\App\Http\Controllers\ClinicActivityController::class, 'vitals'])->middleware(['clinic.scanner','throttle:30,1']);
+Route::post('/clinic/prototype-height', [\App\Http\Controllers\ClinicActivityController::class, 'prototypeHeight'])->middleware(['clinic.scanner','throttle:30,1']);
 Route::get('/clinic/station/status', [\App\Http\Controllers\StaffStationController::class, 'deviceStatus'])->middleware('clinic.scanner');
 Route::post('/clinic/station/arm-camera', [\App\Http\Controllers\StaffStationController::class, 'armCamera'])->middleware('clinic.scanner');
 Route::post('/clinic/station/heartbeat', [\App\Http\Controllers\StaffStationController::class, 'heartbeat'])->middleware(['clinic.scanner','throttle:60,1']);

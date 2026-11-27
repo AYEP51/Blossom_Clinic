@@ -127,6 +127,20 @@ class PostConsultationFlowTest extends TestCase {
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>120,
   ],$headers)->assertStatus(409);
   $this->assertNull($appointment->fresh()->height_cm);
+  $this->postJson('/api/clinic/prototype-height',[
+   'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'object_height_cm'=>10,
+  ],$headers)->assertOk()->assertJsonPath('prototype_demo_height_cm',100);
+  $appointment->refresh();
+  $this->assertEquals(10,$appointment->prototype_object_height_cm);
+  $this->assertEquals(100,$appointment->prototype_demo_height_cm);
+  $this->assertNull($appointment->height_cm);
+  $this->assertNull($appointment->bmi);
+  $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()
+   ->assertJsonPath('appointment.prototype_demo_height_cm',100)
+   ->assertJsonPath('appointment.height_cm',null);
+  $this->postJson('/api/clinic/prototype-height',[
+   'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'object_height_cm'=>10,
+  ],$headers)->assertStatus(409);
   $this->travelBack();
  }
  public function test_booking_qr_consultation_invoice_and_settlement(): void {

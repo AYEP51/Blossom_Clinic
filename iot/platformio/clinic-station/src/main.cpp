@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <math.h>
 #include "sensors.h"
 
 #if __has_include("secrets.h")
@@ -43,6 +44,8 @@ void loop()
     line += vitals.weightReady ? String(vitals.weightKg, 1) : "null";
     line += ",\"height_cm\":";
     line += vitals.heightReady ? String(vitals.heightCm, 1) : "null";
+    line += ",\"distance_cm\":";
+    line += isfinite(vitals.distanceCm) ? String(vitals.distanceCm, 1) : "null";
     line += "}";
     Serial.println(line);
 }

@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
         part('weight').textContent = demo ? 'No load cell yet' : visit?.weight_kg ? visit.weight_kg + ' kg' : 'Awaiting';
         part('bmi').textContent = demo ? 'Not calculated' : visit?.bmi ?? 'Awaiting';
         part('note').textContent = demo
-          ? 'Prototype display: object height × 10. This is not the patient’s real height and is not saved in the medical record.'
+          ? 'Prototype display: object height × 10, saved separately as a labelled demo. This is not the patient’s real height or BMI.'
           : 'Updates automatically after the station saves stable readings. A clinician should interpret BMI with the patient’s history.';
       } catch (_) { /* Keep the last confirmed values while offline. */ }
     }
