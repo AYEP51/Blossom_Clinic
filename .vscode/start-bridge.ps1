@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $python = Join-Path $project 'iot\clinic-session\.venv\Scripts\python.exe'
-$wrapper = Join-Path $project 'iot\clinic-session\start-background.ps1'
+$service = Join-Path $project 'iot\clinic-session\service.py'
 $settings = Get-Content -LiteralPath (Join-Path $project '.env') -Raw
 $previewPort = 8765
 if ($settings -match '(?m)^IOT_PREVIEW_PORT=(\d+)\s*$') {
@@ -27,6 +27,14 @@ if (-not (Test-Path -LiteralPath $python)) {
     exit 1
 }
 
-$arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $wrapper + '"'
-Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WorkingDirectory $project -WindowStyle Hidden
+$existing = Get-CimInstance Win32_Process | Where-Object {
+    $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like "*$service*"
+}
+if ($existing) {
+    Write-Output 'Clinic camera service is already starting or running.'
+    exit 0
+}
+
+$arguments = '-u "' + $service + '"'
+Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $project -WindowStyle Hidden
 Write-Output "Starting clinic camera bridge on local port $previewPort..."

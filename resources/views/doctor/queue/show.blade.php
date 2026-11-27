@@ -12,8 +12,7 @@
                 <h2>{{ $appointment->patient->patient_name }}</h2>
                 <a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.index') }}"><i data-lucide="arrow-left"></i> Back</a>
             </div>
-            <div class="detail-grid"><div class="detail-item"><span>Height</span><strong>{{ $appointment->height_cm ?? "Not recorded" }} {{ $appointment->height_cm ? "cm" : "" }}</strong></div><div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ?? "Not recorded" }} {{ $appointment->weight_kg ? "kg" : "" }}</strong></div><div class="detail-item"><span>BMI</span><strong>{{ $appointment->bmi ?? 'Not recorded' }}</strong></div>
-                @if($appointment->prototype_demo_height_cm)<div class="detail-item"><span>Prototype demo · not clinical</span><strong>{{ $appointment->prototype_demo_height_cm }} cm (object × 10)</strong></div>@endif
+            <div class="detail-grid"><div class="detail-item"><span>Height</span><strong>{{ $appointment->displayHeight() }}</strong></div><div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ?? "Not recorded" }} {{ $appointment->weight_kg ? "kg" : "" }}</strong></div><div class="detail-item"><span>BMI</span><strong>{{ $appointment->displayBmi() }}</strong></div>
                 <div class="detail-item"><span>Queue</span><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></div>
                 <div class="detail-item"><span>Patient ID</span><strong>#{{ $appointment->patient->id }}</strong></div>
                 <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $queue->queue_status) }}</strong></div>

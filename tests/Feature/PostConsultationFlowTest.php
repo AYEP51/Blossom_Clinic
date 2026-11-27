@@ -87,7 +87,7 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()->assertJsonPath('appointment.height_cm',168.4)->assertJsonPath('appointment.bmi',null);
   $this->travelBack();
  }
- public function test_automatic_camera_only_checks_in_a_real_booking_and_keeps_object_height_out_of_patient_record(): void {
+ public function test_automatic_camera_checks_in_a_real_booking_and_labels_scaled_height_in_patient_record(): void {
   $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00'));
   config(['services.clinic_scanner.token'=>'test-scanner']);
   $patient=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
@@ -107,21 +107,21 @@ class PostConsultationFlowTest extends TestCase {
   $stationStatus = $this->actingAs($staff)->get(route('staff.station.status'));
   $stationStatus->assertOk()->assertJsonPath('height_prototype_mode',true);
   $this->assertEquals(10.0, $stationStatus->json('live_height_cm'));
-  $stationStatus->assertJsonPath('prototype_demo_height_cm', 100);
+  $stationStatus->assertJsonPath('prototype_demo_height_cm', 175);
   $this->post(route('staff.station.activate'))->assertOk();
   $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()
-   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
    ->assertJsonPath('appointment.height_cm', null)
    ->assertJsonPath('appointment.bmi', null);
   $doctorUser=User::factory()->create(['role'=>'doctor','password'=>'Test-login@123']);
   $doctor=$doctorUser->doctor()->create(['doctor_name'=>'Dr Prototype','specialization'=>'General','phone_number'=>'0123456789','email'=>$doctorUser->email,'room'=>'Room 3']);
   $appointment->update(['doctor_id'=>$doctor->id]);
   $this->actingAs($doctorUser)->get(route('clinic.vitals.latest'))->assertOk()
-   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
    ->assertJsonPath('appointment.height_cm', null);
   $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
   $this->actingAs($admin)->get(route('clinic.vitals.latest'))->assertOk()
-   ->assertJsonPath('appointment.prototype_demo_height_cm', 100)
+   ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
    ->assertJsonPath('appointment.bmi', null);
   $this->postJson('/api/clinic/vitals',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>120,
@@ -129,15 +129,19 @@ class PostConsultationFlowTest extends TestCase {
   $this->assertNull($appointment->fresh()->height_cm);
   $this->postJson('/api/clinic/prototype-height',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'object_height_cm'=>10,
-  ],$headers)->assertOk()->assertJsonPath('prototype_demo_height_cm',100);
+  ],$headers)->assertOk()->assertJsonPath('prototype_demo_height_cm',175)
+   ->assertJsonPath('height_cm',175)->assertJsonPath('height_source','prototype_scaled');
   $appointment->refresh();
   $this->assertEquals(10,$appointment->prototype_object_height_cm);
-  $this->assertEquals(100,$appointment->prototype_demo_height_cm);
-  $this->assertNull($appointment->height_cm);
+  $this->assertEquals(175,$appointment->prototype_demo_height_cm);
+  $this->assertEquals(175,$appointment->height_cm);
+  $this->assertEquals('prototype_scaled',$appointment->height_source);
+  $this->assertNotNull($appointment->vitals_recorded_at);
   $this->assertNull($appointment->bmi);
   $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()
-   ->assertJsonPath('appointment.prototype_demo_height_cm',100)
-   ->assertJsonPath('appointment.height_cm',null);
+   ->assertJsonPath('appointment.prototype_demo_height_cm',175)
+   ->assertJsonPath('appointment.height_cm',175)
+   ->assertJsonPath('appointment.height_source','prototype_scaled');
   $this->postJson('/api/clinic/prototype-height',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'object_height_cm'=>10,
   ],$headers)->assertStatus(409);

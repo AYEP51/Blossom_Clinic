@@ -50,6 +50,7 @@ class ClinicActivityController extends Controller
             'id' => $appointment->id,
             'patient_name' => $user->role === 'patient' ? null : $appointment->patient->patient_name,
             'height_cm' => $appointment->height_cm === null ? null : (float) $appointment->height_cm,
+            'height_source' => $appointment->height_source,
             'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
             'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
             'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
@@ -101,7 +102,10 @@ class ClinicActivityController extends Controller
             $weight = isset($data['weight_kg']) ? (float) $data['weight_kg'] : null;
             $bmi = $weight === null ? null : round($weight / (($height / 100) ** 2), 2);
             $appointment->update([
-                'height_cm' => $height, 'weight_kg' => $weight, 'bmi' => $bmi,
+                'height_cm' => $height, 'height_source' => 'measured',
+                'weight_kg' => $weight, 'bmi' => $bmi,
+                'prototype_object_height_cm' => null, 'prototype_demo_height_cm' => null,
+                'prototype_recorded_at' => null,
                 'vitals_recorded_at' => now(),
             ]);
             DB::table('iot_stations')->where('id', $data['station_id'])->update([
@@ -139,18 +143,25 @@ class ClinicActivityController extends Controller
             $objectHeight = round((float) $data['object_height_cm'], 1);
             $demoHeight = PrototypeHeight::demoCentimetres($objectHeight);
             abort_unless($demoHeight !== null, 422, 'Object height is outside the prototype range.');
+            abort_if($appointment->height_source === 'measured', 409,
+                'A measured patient height already exists for this visit.');
             $appointment->update([
+                'height_cm' => $demoHeight,
+                'height_source' => 'prototype_scaled',
                 'prototype_object_height_cm' => $objectHeight,
                 'prototype_demo_height_cm' => $demoHeight,
                 'prototype_recorded_at' => now(),
+                'vitals_recorded_at' => now(),
             ]);
             DB::table('iot_stations')->where('id', $data['station_id'])->update([
                 'sensor_active' => false, 'status' => 'done',
                 'measured_at' => now(), 'updated_at' => now(),
             ]);
             return response()->json([
-                'message' => 'Prototype demonstration saved; no clinical measurement recorded.',
+                'message' => 'Prototype height estimate saved in patient height with source label.',
                 'appointment_id' => $appointment->id,
+                'height_cm' => $demoHeight,
+                'height_source' => 'prototype_scaled',
                 'prototype_object_height_cm' => $objectHeight,
                 'prototype_demo_height_cm' => $demoHeight,
             ]);

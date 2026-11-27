@@ -73,7 +73,7 @@
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                                             <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                            <td>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : '—' }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
+                                                            <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
                                                             <td>{{ $appointment->careStatus() }}</td>
                                                             <td class="action-bar">
                                                                 <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}">View</a>

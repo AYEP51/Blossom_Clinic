@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el('height-label').textContent = data.height_prototype_mode ? 'DEMO HEIGHT' : 'HEIGHT';
       el('live-height-label').textContent = data.height_prototype_mode ? 'Scaled prototype demo' : 'Live height';
       el('measurement-help').textContent = data.height_prototype_mode
-        ? `Prototype only: after activating, remove the test object briefly so the sensor reads the empty surface. Then place it back. Object height ${data.live_height_cm ?? '—'} cm × 10 = ${demoHeight ?? 'waiting for object'} cm (demo). No patient's medical height or BMI is recorded.`
+        ? `Prototype estimate: after activating, remove the test object briefly so the sensor reads the empty surface. Then place it back. 135 + 4 × ${data.live_height_cm ?? '—'} cm = ${demoHeight ?? 'waiting for object'} cm. This is stored as patient height with a prototype source label, not as a measured body height.`
         : 'After activation, ask the patient to step away, then stand still under the height sensor. Height can be saved after calibration; BMI appears when weight is available.';
       el('weight-ready').textContent = data.sensor_online && data.weight_connected ? (data.weight_calibrated ? 'HX711: calibrated' : 'HX711: calibrate weight') : 'HX711: not connected yet';
       value('live-height', data.height_prototype_mode ? liveDemoHeight : data.sensor_online ? data.live_height_cm : null);
@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = arrivalBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.textContent = 'No bookings today.';
       } else arrivals.forEach(visit => {
         const row = arrivalBody.insertRow();
-        [visit.slot, visit.name, visit.queue, visit.arrived_at, visit.scan_status, visit.sensor_status, visit.height_cm == null ? (visit.prototype_demo_height_cm == null ? '—' : visit.prototype_demo_height_cm + ' cm (demo)') : visit.height_cm + ' cm', visit.weight_kg == null ? '—' : visit.weight_kg + ' kg', visit.bmi ?? '—'].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.slot, visit.name, visit.queue, visit.arrived_at, visit.scan_status, visit.sensor_status, visit.height_cm == null ? '—' : visit.height_cm + ' cm' + (visit.height_source === 'prototype_scaled' ? ' (prototype estimate)' : ''), visit.weight_kg == null ? '—' : visit.weight_kg + ' kg', visit.bmi ?? '—'].forEach(item => { row.insertCell().textContent = item ?? '—'; });
       });
       el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
       if (patient) {
@@ -141,8 +141,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (previewFailed) message('Camera preview unavailable. Check the IoT bridge, USB driver, and ESP32-CAM Wi-Fi/IP.');
       else if (data.camera_active && !data.camera_online && !previewReady) message('ESP32-CAM offline. Start the IoT bridge and check the camera Wi-Fi/IP.');
       else if (data.status === 'measuring') message(data.height_prototype_mode ? 'Prototype active. Clear the sensor, then hold the test object steady under it.' : 'Sensors active. Ask the patient to step away, then stand still under the height sensor.');
-      else if (data.status === 'done') message(patient?.prototype_demo_height_cm != null && patient?.height_cm == null ? 'Prototype demo saved separately and visible to the patient, doctor and admin. No medical height or BMI was recorded.' : 'Measurements saved and shared with doctor, admin and patient.');
-      else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Object prototype mode is active; no patient height will be saved.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
+      else if (data.status === 'done') message(patient?.height_source === 'prototype_scaled' ? 'Prototype height estimate saved in the patient record and labelled for patient, doctor and admin. Weight and BMI remain pending.' : 'Measurements saved and shared with doctor, admin and patient.');
+      else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Activate the sensor to save a labelled prototype height estimate.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
       else message('Waiting for a booking QR scan.');
     } catch (error) { message(error.message); }
   }

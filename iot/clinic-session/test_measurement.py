@@ -64,6 +64,22 @@ class MeasurementGateTest(unittest.TestCase):
             result = gate.feed(bottle)
         self.assertEqual(result, {'object_height_cm': 7.5})
 
+    def test_reconnect_recalibrates_after_sensor_mount_moves(self):
+        gate = PrototypeHeightGate()
+        gate.select(42)
+        for _ in range(4):
+            gate.feed({'prototype_mode': True, 'distance_cm': 10.5})
+        self.assertEqual(gate.baseline_distance_cm, 10.5)
+        gate.select(None)
+        gate.select(42)
+        self.assertIsNone(gate.baseline_distance_cm)
+        for _ in range(4):
+            gate.feed({'prototype_mode': True, 'distance_cm': 25.0})
+        self.assertEqual(gate.baseline_distance_cm, 25.0)
+        for _ in range(4):
+            result = gate.feed({'prototype_mode': True, 'distance_cm': 17.5})
+        self.assertEqual(result, {'object_height_cm': 7.5})
+
 
 if __name__ == '__main__':
     unittest.main()

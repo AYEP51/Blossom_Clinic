@@ -29,7 +29,7 @@
                     <h3>Consultation Details</h3>
                     <p><strong>Consulting Physician</strong><br>{{ $record->doctor->doctor_name }}</p>
                     <p><strong>Consultation Date</strong><br>{{ $record->appointment->appointment_date->format('M d, Y') }}, {{ \Carbon\Carbon::parse($record->appointment->appointment_time)->format('h:i A') }}</p>
-                    <p><strong>Clinic measurements</strong><br>Height: {{ $record->appointment->height_cm ? $record->appointment->height_cm . ' cm' : 'Not recorded' }} · Weight: {{ $record->appointment->weight_kg ? $record->appointment->weight_kg . ' kg' : 'Not recorded' }} · BMI: {{ $record->appointment->bmi ?? 'Not available' }}</p>
+                    <p><strong>Clinic measurements</strong><br>Height: {{ $record->appointment->displayHeight() }} · Weight: {{ $record->appointment->weight_kg ? $record->appointment->weight_kg . ' kg' : 'Not recorded' }} · BMI: {{ $record->appointment->displayBmi() }}</p>
 
                     <h3>Physician&apos;s Notes</h3>
                     <p><strong>Chief Complaint</strong><br>{{ $record->notes }}</p>

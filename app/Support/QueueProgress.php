@@ -128,7 +128,8 @@ class QueueProgress
             'symptomDetail' => $symptomCount > 0 ? $symptomCount . ' item' . ($symptomCount === 1 ? '' : 's') . ' shared' : 'Pre-check needed',
             'vitalsState' => $vitalsState,
             'vitalsDetail' => match (true) {
-                (bool) $appointment->vitals_recorded_at => 'Height and weight recorded',
+                $appointment->hasPrototypeHeight() => 'Prototype height estimate recorded · weight pending',
+                (bool) $appointment->vitals_recorded_at => $appointment->weight_kg === null ? 'Height recorded · weight pending' : 'Height and weight recorded',
                 $inConsultation || $consultationComplete => 'Measurements are not recorded for this visit',
                 $checkedIn => 'Complete at the clinic station',
                 default => 'Complete when you arrive',

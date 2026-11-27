@@ -72,9 +72,9 @@
                                 <td>{{ $record->patient->patient_name }}</td>
                                 <td>{{ $record->diagnosis }}</td>
                                 <td>{{ $record->medicine ?: '-' }}</td>
-                                <td>{{ $record->appointment?->height_cm ? $record->appointment->height_cm . ' cm' : '—' }}</td>
+                                <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
                                 <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
-                                <td>{{ $record->appointment?->bmi ?? '—' }}</td>
+                                <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>
                                 <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill success">report generated</span></td>
                                 <td class="action-bar">

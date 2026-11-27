@@ -72,7 +72,7 @@
                                 <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                 <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'After consultation' }}</span></td>
                                 <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                <td>{{ $appointment->height_cm ? $appointment->height_cm . ' cm' : '—' }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
+                                <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
                                 <td><span class="status-pill {{ $appointment->missed_check_in_at ? 'warning' : '' }}">{{ $appointment->careStatus() }}</span></td>
                                 <td class="action-bar">
                                     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')

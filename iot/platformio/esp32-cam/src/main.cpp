@@ -18,6 +18,33 @@ namespace {
 httpd_handle_t server = nullptr;
 volatile bool streamActive = false;
 volatile unsigned long lastStreamProgress = 0;
+unsigned long lastSerialFrame = 0;
+bool forceUsb = false;
+
+void sendSerialFrame() {
+    if ((!forceUsb && WiFi.status() == WL_CONNECTED) || millis() - lastSerialFrame < 250) return;
+    lastSerialFrame = millis();
+    camera_fb_t *frame = esp_camera_fb_get();
+    if (!frame) return;
+    uint8_t *jpeg = nullptr;
+    size_t jpegLength = 0;
+    const bool nativeJpeg = frame->format == PIXFORMAT_JPEG;
+    if (nativeJpeg) {
+        jpeg = frame->buf;
+        jpegLength = frame->len;
+    } else if (!frame2jpg(frame, 45, &jpeg, &jpegLength)) {
+        esp_camera_fb_return(frame);
+        return;
+    }
+    if (jpegLength > 0 && jpegLength <= 100000) {
+        Serial.printf("BC-CAM-JPEG:%u\n", (unsigned) jpegLength);
+        Serial.write(jpeg, jpegLength);
+        Serial.write('\n');
+        Serial.flush();
+    }
+    if (!nativeJpeg) free(jpeg);
+    esp_camera_fb_return(frame);
+}
 
 // AI Thinker-compatible ESP32-CAM pin map; this board has a GC2145 sensor.
 void configurePins(camera_config_t &camera) {
@@ -98,7 +125,7 @@ void startServer() {
 }
 
 void setup() {
-    Serial.begin(115200);
+    Serial.begin(921600);
     camera_config_t camera = {};
     configurePins(camera);
     if (esp_camera_init(&camera) != ESP_OK) {
@@ -118,6 +145,7 @@ void setup() {
     if (sensor_t *sensor = esp_camera_sensor_get()) {
         Serial.printf("Camera sensor PID: 0x%04X\n", sensor->id.PID);
     }
+    Serial.println("BC-CAM-READY");
     if (strlen(WIFI_SSID) == 0 || strlen(CAMERA_STREAM_KEY) < 16) {
         Serial.println("Set Wi-Fi and a camera stream key in include/secrets.h.");
         return;
@@ -149,20 +177,36 @@ void setup() {
 
 void loop() {
     static unsigned long lastIpAnnouncement = 0;
+    static unsigned long lastWifiAttempt = 0;
+    if (Serial.available()) {
+        String command = Serial.readStringUntil('\n');
+        command.trim();
+        if (command == "BC-CAM-USB") {
+            forceUsb = true;
+            WiFi.disconnect(false, false);
+            Serial.println("BC-CAM-USB-ACTIVE");
+        } else if (command == "BC-CAM-WIFI") {
+            forceUsb = false;
+            if (strlen(WIFI_SSID) > 0) WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+            Serial.println("BC-CAM-WIFI-ACTIVE");
+        }
+    }
     // The HTTP stream task can hold a dead socket after a hotspot interruption.
     // Restart the camera so the PC bridge can reconnect without staff intervention.
     if (streamActive && millis() - lastStreamProgress > 15000) {
         Serial.println("Camera stream stalled; restarting for reconnection.");
         ESP.restart();
     }
-    if (WiFi.status() == WL_CONNECTED && millis() - lastIpAnnouncement >= 5000) {
+    if (!forceUsb && WiFi.status() == WL_CONNECTED && millis() - lastIpAnnouncement >= 5000) {
         Serial.printf("ESP32-CAM IP: %s\n", WiFi.localIP().toString().c_str());
         lastIpAnnouncement = millis();
     }
-    if (strlen(WIFI_SSID) > 0 && WiFi.status() != WL_CONNECTED) {
+    if (!forceUsb && strlen(WIFI_SSID) > 0 && WiFi.status() != WL_CONNECTED
+            && millis() - lastWifiAttempt >= 5000) {
         WiFi.reconnect();
-        delay(1000);
+        lastWifiAttempt = millis();
     }
-    if (WiFi.status() == WL_CONNECTED && server == nullptr) startServer();
-    delay(1000);
+    if (!forceUsb && WiFi.status() == WL_CONNECTED && server == nullptr) startServer();
+    sendSerialFrame();
+    delay(WiFi.status() == WL_CONNECTED ? 500 : 25);
 }

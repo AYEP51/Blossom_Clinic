@@ -37,9 +37,9 @@
                             <td>{{ $record->doctor->doctor_name }}<br><span class="muted">{{ $record->doctor->specialization }}</span></td>
                             <td>{{ $record->diagnosis }}</td>
                             <td>{{ $record->medicine ?: '-' }}</td>
-                            <td>{{ $record->appointment?->height_cm ? $record->appointment->height_cm . ' cm' : '—' }}</td>
+                            <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
                             <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
-                            <td>{{ $record->appointment?->bmi ?? '—' }}</td>
+                            <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>
                             <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
                             <td><a class="btn btn-primary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="file-text"></i> View Report</a></td>
                         </tr>
