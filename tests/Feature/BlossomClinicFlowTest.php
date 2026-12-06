@@ -18,9 +18,38 @@ use Tests\TestCase;
 
 class BlossomClinicFlowTest extends TestCase
 {
+    public function test_visit_lists_show_newest_date_and_time_first_for_every_role(): void
+    {
+        $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
+        $doctor = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
+        $source = $patient->patient->appointments()->firstOrFail();
+        $ids = [];
+        // Insert out of chronological order to catch ID-only sorting.
+        foreach (['2030-12-02 09:00', '2030-12-03 15:00', '2030-12-03 10:00'] as $slot) {
+            [$date, $time] = explode(' ', $slot);
+            $visit = $source->replicate(['active_slot_key']);
+            $visit->forceFill(['appointment_date' => $date, 'appointment_time' => $time,
+                'doctor_id' => $doctor->doctor->id, 'appointment_status' => 'completed'])->save();
+            $ids[] = $visit->id;
+        }
+        $expected = [$ids[1], $ids[2], $ids[0]];
+        foreach (['patient', 'doctor', 'admin'] as $role) {
+            $user = User::where('email', $role . '.blossom@gmail.com')->firstOrFail();
+            $response = $this->actingAs($user)->get(route($role . '.appointments.index'))->assertOk();
+            $actual = $response->viewData('appointments')->whereIn('id', $ids)->pluck('id')->all();
+            $this->assertSame($expected, $actual, $role . ' visit order');
+            if ($role !== 'patient') {
+                $row = $response->viewData('appointmentRows')->firstWhere('patient.id', $patient->patient->id);
+                $this->assertSame($row['appointments']->first()->id, $row['latest']->id);
+            }
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
+        // Freeze an open weekday so booking tests also pass on Sundays.
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00', 'Asia/Kuala_Lumpur'));
         // Page flow tests run many steps instantly; rate limits have a dedicated test.
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
 
@@ -72,7 +101,7 @@ class BlossomClinicFlowTest extends TestCase
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $appointment = $user->patient->appointments()->where('appointment_status', 'waiting')->firstOrFail();
 
-        $this->actingAs($user)->get(route('patient.dashboard'))->assertOk()->assertSee('Current Queue Status');
+        $this->actingAs($user)->get(route('patient.dashboard'))->assertOk()->assertSee('Current visit stage')->assertDontSee('Current Queue Status')->assertDontSee('Quick Actions');
         $this->actingAs($user)->get(route('patient.appointments.index'))->assertOk()->assertSee('Appointment List');
         $this->actingAs($user)->get(route('patient.payments.index'))->assertOk()->assertSee('Payment Record');
         $this->actingAs($user)->get(route('patient.queue.index'))->assertOk()->assertSee('Live Queue Status');
@@ -80,7 +109,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->actingAs($user)->get(route('patient.menu'))->assertOk()->assertSee('Clinic Services');
         $this->actingAs($user)->get(route('patient.queue.activation', $appointment))->assertRedirect(route('patient.queue.index'));
         $this->actingAs($user)->get(route('patient.queue.status', $appointment))->assertOk()->assertSee('Queue number activated successfully')->assertDontSee('data:image/svg+xml;base64,', false);
-        $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Official Payment Receipt');
+        $this->actingAs($user)->get(route('patient.payments.receipt', $appointment->payment))->assertOk()->assertSee('Payment Receipt');
     }
 
     public function test_public_home_and_google_signup_save_a_verified_patient_account(): void
@@ -285,7 +314,7 @@ class BlossomClinicFlowTest extends TestCase
         $user = User::where('email', 'doctor.blossom@gmail.com')->firstOrFail();
         $patient = User::where('email', 'patient.blossom@gmail.com')->firstOrFail()->patient;
 
-        $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee('Your clinical workroom');
+        $this->actingAs($user)->get(route('doctor.dashboard'))->assertOk()->assertSee("Today's queue", false)->assertDontSee('Selected patient measurements');
         $this->actingAs($user)->get(route('doctor.appointments.index'))->assertOk()->assertSee('Patient Pre-Check Appointments');
         $this->actingAs($user)->get(route('doctor.appointments.index', ['search' => '#' . $patient->id]))->assertOk()->assertSee('Patient Pre-Check Appointments');
         $this->actingAs($user)->get(route('doctor.queue.index'))->assertOk()->assertSeeText('Called & Waiting Patients', false);
@@ -403,14 +432,14 @@ class BlossomClinicFlowTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2031-02-09 10:00:00'));
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $this->actingAs($user)->get(route('patient.appointments.create'))
-            ->assertOk()->assertSee('No booking slots left today');
+            ->assertOk()->assertSee('Bookings are closed');
         $this->post(route('patient.appointments.store'), [
             'appointment_time' => '12:00', 'symptom_details' => ['Headache'],
         ])->assertSessionHasErrors('appointment_time');
         $this->travelBack();
     }
 
-    public function test_dropdown_only_shows_remaining_slots_before_eleven_thirty_pm(): void
+    public function test_dropdown_only_shows_remaining_slots_before_eleven_pm(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2031-02-10 21:00:00'));
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
@@ -420,7 +449,8 @@ class BlossomClinicFlowTest extends TestCase
             ->assertSee('<select id="appointment_time"', false)
             ->assertSee('value="21:30"', false)
             ->assertSee('value="22:00"', false)
-            ->assertSee('value="23:00"', false)
+            ->assertSee('value="22:30"', false)
+            ->assertDontSee('value="23:00"', false)
             ->assertDontSee('value="23:30"', false)
             ->assertDontSee('value="20:30"', false);
         $this->post(route('patient.appointments.store'), [
@@ -430,7 +460,7 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->travelTo(\Carbon\Carbon::parse('2031-02-10 23:20:00'));
         $this->get(route('patient.appointments.create'))
-            ->assertOk()->assertSee('No booking slots left today');
+            ->assertOk()->assertSee('Bookings are closed');
         $this->post(route('patient.appointments.store'), [
             'appointment_time' => '21:30',
             'symptom_details' => ['Headache'],

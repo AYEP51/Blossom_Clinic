@@ -53,7 +53,7 @@
                 <a class="text-link" href="{{ route('password.request') }}">Forgot Password?</a>
             </div>
 
-            <button class="btn btn-primary btn-wide" type="submit">Sign In</button>
+            <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="log-in" aria-hidden="true"></i> Sign In</button>
 
             <p class="auth-switch">Don&apos;t have an account? <a href="{{ route('register') }}">Register</a></p>
         </form>

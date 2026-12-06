@@ -7,9 +7,9 @@
 .camera-idle i{font-size:3.5rem;font-style:normal;color:#eaa9c7}.camera-idle strong{font-size:1.15rem}.camera-idle small{color:#f1d9e5}
 
 /* Keep the low-resolution camera crisp; the QR guide is larger inside it. */
-.camera-frame{width:min(100%,420px);height:auto;min-height:0;aspect-ratio:4/3;margin:0 auto}
-.camera-frame img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
-.scan-corners{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(80%,250px);aspect-ratio:1;border-radius:20px}
+.camera-frame{width:min(100%,360px);height:auto;min-height:0;aspect-ratio:4/3;margin:0 auto}
+.camera-frame img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;object-position:center;transform:none}
+.scan-corners{inset:4%;width:auto;height:auto;transform:none;aspect-ratio:auto;border-radius:16px}
 @media(max-width:850px){.station-grid{grid-template-columns:1fr}}
 
 /* The station keeps one readable pink palette regardless of the OS theme. */
@@ -18,3 +18,8 @@
 .queue-overview>div{background:#e8c8d8}
 .queue-overview strong{color:#702347}
 .actions .secondary,.header-actions button,.message{background:#efd7e2;color:var(--ink)}
+.resume-patient{border:1px solid #a44b76;border-radius:9px;background:#fff;color:#873054;padding:.4rem .65rem;font:inherit;font-size:.78rem;font-weight:700;white-space:nowrap;cursor:pointer}
+.resume-patient:hover,.resume-patient:focus-visible{background:#fbe7f0;outline:2px solid #a44b76;outline-offset:2px}
+.measurement-stage{border:1px solid #b77b9a;border-radius:12px;background:#fff7fa;color:#692a4b;padding:.7rem .85rem;font-weight:800}
+
+button svg { width: 1em; height: 1em; vertical-align: -.12em; }

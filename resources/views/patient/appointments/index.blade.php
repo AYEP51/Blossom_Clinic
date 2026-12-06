@@ -76,7 +76,7 @@
                                 <td><span class="status-pill {{ $appointment->missed_check_in_at ? 'warning' : '' }}">{{ $appointment->careStatus() }}</span></td>
                                 <td class="action-bar">
                                     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
-                                        <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
+                                        <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay</a>
                                     @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Booking QR &amp; status</a>
                                     @elseif ($appointment->qrCode?->status === 'revoked')

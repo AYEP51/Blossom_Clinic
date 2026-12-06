@@ -30,8 +30,8 @@
                 <div class="field"><label>Payment Date</label><input name="payment_date" type="datetime-local" value="{{ old('payment_date', $payment->payment_date?->format('Y-m-d\TH:i')) }}"></div>
             </div>
             <div class="action-bar">
-                <button class="btn btn-primary" type="submit">Save Payment Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.payments.show', $payment) }}">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Payment Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.payments.show', $payment) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

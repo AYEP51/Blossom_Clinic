@@ -25,10 +25,11 @@ class PaymentController extends Controller
         }
 
         if (! $gateway->usingLocalCheckout($payment) && $payment->checkout_url) {
+            abort_if(config('deployment.mode') === 'fyp', 409, 'Live banking is disabled for this FYP deployment.');
             return redirect()->away($payment->checkout_url);
         }
 
-        abort_unless(app()->environment(['local', 'testing']), 503, 'The clinic payment gateway is not configured. Please contact reception.');
+        abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout(), 503, 'The clinic payment gateway is not configured. Please contact reception.');
         return view('patient.payments.checkout', [
             'payment' => $payment,
             'appointment' => $payment->appointment,
@@ -38,7 +39,7 @@ class PaymentController extends Controller
 
     public function sendPaymentOtp(Request $request, Payment $payment)
     {
-        abort_unless(app()->environment(['local', 'testing']) && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
+        abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout() && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
         $this->authorizePayment($payment);
         abort_unless($payment->payment_status === 'pending', 409);
         $request->validate(['bank' => ['required', 'string', 'max:80']]);
@@ -51,12 +52,12 @@ class PaymentController extends Controller
         ]);
 
         return back()->with('payment_otp_demo', $otp)
-            ->with('status', 'A demonstration code has been generated. No bank credentials are required.');
+            ->with('status', 'Your verification code is ready. No bank credentials are required.');
     }
 
     public function completeLocalCheckout(Request $request, Payment $payment, AppointmentPaymentService $payments)
     {
-        abort_unless(app()->environment(['local', 'testing']) && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
+        abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout() && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
         // Local demonstration: verifies the on-screen code and settles the test invoice.
         $this->authorizePayment($payment);
         $payment->refresh()->load('appointment.queue');
@@ -67,18 +68,19 @@ class PaymentController extends Controller
             'otp' => ['required', 'digits:6'],
         ]);
 
-$sessionOtp = session('payment_otp_' . $payment->id);
+        $sessionOtp = session('payment_otp_' . $payment->id);
 
-if (! $sessionOtp || time() > session('payment_otp_expires_' . $payment->id, 0) || $request->otp !== $sessionOtp) {
-    return back()
-        ->withInput($request->except('otp'))
-        ->withErrors(['otp' => 'Invalid OTP code. Please click Send OTP Code and enter the correct code.']);
-}
+        if (! $sessionOtp || time() > session('payment_otp_expires_' . $payment->id, 0) || $request->otp !== $sessionOtp) {
+            return back()
+                ->withInput($request->except('otp'))
+                ->withErrors(['otp' => 'Invalid or expired code. Select Get verification code and enter the new code.']);
+        }
 
-session()->forget([
-    'payment_otp_' . $payment->id,
-    'payment_bank_' . $payment->id,
-]);
+        session()->forget([
+            'payment_otp_' . $payment->id,
+            'payment_otp_expires_' . $payment->id,
+            'payment_bank_' . $payment->id,
+        ]);
 
         $payments->markPaid($payment, 'FPX Online Banking');
 
@@ -143,7 +145,7 @@ session()->forget([
 
     public function confirmLocalCheckout(Request $request, Payment $payment)
     {
-        abort_unless(app()->environment(['local', 'testing']) && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
+        abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout() && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
         $this->authorizePayment($payment);
         abort_unless($payment->payment_status === 'pending', 409);
 

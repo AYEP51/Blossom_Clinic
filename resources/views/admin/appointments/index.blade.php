@@ -13,7 +13,7 @@
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.appointments.index') }}">
             <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient, doctor, symptoms, date, queue, status, or reason">
-            <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="booked" @selected(request("status") === "booked")>Booked</option><option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option><option value="completed" @selected(request("status") === "completed")>Completed</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+            <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="booked" @selected(request("status") === "booked")>Booked</option><option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option><option value="completed" @selected(request("status") === "completed")>Completed</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option></select><button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
             @if ($search || request("status"))
                 <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
             @endif
@@ -46,7 +46,7 @@
                             <td>{{ $row['appointments']->count() }} records</td>
                             <td>{{ $latest->doctor?->doctor_name ?? 'Next available doctor' }}</td>
                             <td>{{ $latest->queue?->queue_number ?? 'Pending' }}</td>
-                            <td>{{ $latest->careStatus() }}</td>
+                            <td><span class="status-pill">{{ $latest->careStatus() }}</span></td>
                             <td>
                                 <details class="row-details">
                                     <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
@@ -71,17 +71,17 @@
                                                             <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span></td>
                                                             <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                                            <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
+                                                            <td><span class="status-pill">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
                                                             <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
-                                                            <td>{{ $appointment->careStatus() }}</td>
+                                                            <td><span class="status-pill">{{ $appointment->careStatus() }}</span></td>
                                                             <td class="action-bar">
-                                                                <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}">View</a>
-                                                                <a class="btn btn-primary btn-small" href="{{ route('admin.appointments.edit', $appointment) }}">Update</a>
+                                                                <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>
+                                                                <a class="btn btn-primary btn-small" href="{{ route('admin.appointments.edit', $appointment) }}"><i data-lucide="save" aria-hidden="true"></i> Update</a>
                                                                 <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this appointment detail?')">
                                                                     @csrf
                                                                     @method('DELETE')
-                                                                    <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                                                    <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
                                                                 </form>
                                                             </td>
                                                         </tr>

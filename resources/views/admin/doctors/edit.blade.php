@@ -18,8 +18,8 @@
                 <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
             </div>
             <div class="action-bar">
-                <button class="btn btn-primary" type="submit">Save Doctor Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.doctors.show', $doctor) }}">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Doctor Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.doctors.show', $doctor) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

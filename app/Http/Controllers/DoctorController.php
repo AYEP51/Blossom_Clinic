@@ -24,8 +24,8 @@ class DoctorController extends Controller
         $doctor = $this->doctor();
         $appointments = $doctor->appointments()
             ->with(['patient', 'payment', 'queue', 'medicalRecord'])
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
         $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status !== 'cancelled');
@@ -50,8 +50,6 @@ class DoctorController extends Controller
             ->filter(fn ($minutes) => $minutes !== null && $minutes >= 0);
 
         return view('doctor.dashboard', [
-            'latestVitals' => $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
-                && $appointment->vitals_recorded_at)->sortByDesc('vitals_recorded_at')->first(),
             'doctor' => $doctor,
             'appointments' => $appointments,
             'waitingQueues' => $waitingQueues,
@@ -76,8 +74,8 @@ class DoctorController extends Controller
                 $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
             })
             ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
         $appointmentRows = $appointments
             ->groupBy('patient_id')
@@ -85,11 +83,11 @@ class DoctorController extends Controller
                 return [
                     'patient' => $items->first()->patient,
                     'appointments' => $items,
-                    'latest' => $items->last(),
-                    'dateRange' => $items->first()->appointment_date->format('M d, Y') . ' - ' . $items->last()->appointment_date->format('M d, Y'),
+                    'latest' => $items->first(),
+                    'dateRange' => $items->last()->appointment_date->format('M d, Y') . ' - ' . $items->first()->appointment_date->format('M d, Y'),
                 ];
             })
-            ->sortBy(fn ($row) => $row['patient']->id)
+            ->sortByDesc(fn ($row) => ($row['latest']->appointment_date->format('Y-m-d') . ' ' . $row['latest']->appointment_time->format('H:i:s')))
             ->values();
 
         return view('doctor.appointments.index', [
@@ -123,7 +121,7 @@ class DoctorController extends Controller
                 ->whereDate('completed_at', today())
                 ->with('appointment.patient', 'appointment.payment', 'appointment.medicalRecord')
                 ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
-                ->orderBy('completed_at')
+                ->orderByDesc('completed_at')
                 ->get(),
             'completedToday' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
                 ->where('queue_status', 'completed')
@@ -160,12 +158,13 @@ class DoctorController extends Controller
             'records' => $doctor->medicalRecords()
                 ->with(['patient', 'appointment.payment', 'appointment.queue'])
                 ->tap(fn ($query) => $this->applyRecordSearch($query, $search))
-                ->orderBy('record_date')
+                ->orderByDesc('record_date')->orderByDesc('id')
                 ->get(),
             'completedAppointments' => $doctor->appointments()
                 ->with(['patient', 'payment', 'queue', 'medicalRecord'])
                 ->where('appointment_status', 'completed')
-                ->orderBy('appointment_date')
+                ->orderByDesc('appointment_date')
+                ->orderByDesc('appointment_time')->orderByDesc('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -401,7 +400,7 @@ class DoctorController extends Controller
         }
 
         $file = $request->file('avatar');
-        $filename = 'doctor-' . $this->doctor()->id . '-' . time() . '.' . $file->getClientOriginalExtension();
+        $filename = 'doctor-' . $this->doctor()->id . '-' . time() . '.' . $file->extension();
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . $filename;

@@ -8,11 +8,12 @@
     $profileImage = $user->patient?->avatar
         ?? $user->doctor?->avatar
         ?? $user->adminProfile?->avatar
-        ?? null;
+        ?? $user->avatar;
     $isProfileRoute = request()->routeIs('patient.profile') || request()->routeIs('doctor.profile') || request()->routeIs('admin.profile');
     $profileRoute = match ($user->role) {
         'doctor' => route('doctor.profile'),
         'admin' => route('admin.profile'),
+        'staff' => route('staff.profile'),
         default => route('patient.profile'),
     };
     $patientActive = $activeAppointment ?? null;
@@ -55,15 +56,17 @@
     <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
     <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
     <script src="{{ asset('js/live-search.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     <script src="{{ asset('js/clinic-vitals.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
 </head>
-<body>
+<body class="clinic-portal">
     <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell>
         @unless ($isProfileRoute)
             <aside class="sidebar">

@@ -3,41 +3,35 @@ from collections import deque
 from statistics import median
 
 
+from surface import EmptySurface
+
+
 class PrototypeHeightGate:
     def __init__(self):
         self.appointment_id = None
-        self.baseline_samples = deque(maxlen=4)
-        self.baseline_distance_cm = None
+        self.surface = EmptySurface(8)
         self.live_object_height_cm = None
         self.samples = deque(maxlen=5)
+
+    @property
+    def baseline_distance_cm(self):
+        return self.surface.distance
 
     def select(self, appointment_id):
         if self.appointment_id != appointment_id:
             self.appointment_id = appointment_id
-            self.baseline_samples.clear()
-            self.baseline_distance_cm = None
+            self.surface = EmptySurface(8)
             self.live_object_height_cm = None
             self.samples.clear()
 
     def feed(self, reading):
         if not self.appointment_id or not reading.get('prototype_mode'):
             return None
-        distance = reading.get('distance_cm')
-        if not isinstance(distance, (int, float)) or not 2 <= distance <= 400:
-            self.live_object_height_cm = None
+        height = self.surface.object_height(reading.get('distance_cm'))
+        if height is None:
             self.samples.clear()
+            self.live_object_height_cm = None
             return None
-        if self.baseline_distance_cm is None:
-            # Wait for the empty surface; a bottle already under the sensor
-            # can produce a near-field reading around 3 cm.
-            if distance < 8:
-                self.baseline_samples.clear()
-                return None
-            self.baseline_samples.append(float(distance))
-            if len(self.baseline_samples) == 4 and max(self.baseline_samples) - min(self.baseline_samples) <= 1.0:
-                self.baseline_distance_cm = median(self.baseline_samples)
-            return None
-        height = self.baseline_distance_cm - float(distance)
         self.live_object_height_cm = round(height, 1) if 5 <= height <= 23 else None
         if self.live_object_height_cm is None:
             self.samples.clear()

@@ -49,7 +49,7 @@
                     <div class="field"><label>Confirm New Password</label><input name="password_confirmation" type="password" autocomplete="new-password"></div>
                 </div>
             @endif
-            <button class="btn btn-primary" type="submit">Save Profile</button>
+            <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
         </form>
     </section>
 @endsection

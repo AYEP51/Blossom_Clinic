@@ -16,7 +16,7 @@
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.patients.index') }}">
             <input name="search" value="{{ $search }}" placeholder="Search patient ID, name, IC, phone, email, gender, address, or status">
-            <select name="sort" aria-label="Sort order"><option value="id">ID: 1 → 10</option><option value="name" @selected(request("sort") === "name")>Name: A → Z</option></select><button class="btn btn-secondary" type="submit">Search</button>
+            <select name="sort" aria-label="Sort order"><option value="id">ID: 1 â†’ 10</option><option value="name" @selected(request("sort") === "name")>Name: A â†’ Z</option></select><button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('admin.patients.index') }}">Clear</a>
             @endif
@@ -44,12 +44,12 @@
                             <td>{{ $patient->appointments_count }}</td>
                             <td>{{ $patient->medical_records_count }}</td>
                             <td class="action-bar">
-                                <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}">View</a>
-                                <a class="btn btn-primary btn-small" href="{{ route('admin.patients.edit', $patient) }}">Update</a>
+                                <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>
+                                <a class="btn btn-primary btn-small" href="{{ route('admin.patients.edit', $patient) }}"><i data-lucide="save" aria-hidden="true"></i> Update</a>
                                 <form class="delete-form" method="POST" action="{{ route('admin.patients.destroy', $patient) }}" onsubmit="return confirm('Are you sure you want to permanently delete this patient account?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                    <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
                                 </form>
                             </td>
                         </tr>

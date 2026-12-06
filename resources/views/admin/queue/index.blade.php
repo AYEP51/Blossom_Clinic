@@ -19,7 +19,7 @@
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.queue.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, queue number, room, or status">
-                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="awaiting_scan" @selected(request("status") === "awaiting_scan")>Awaiting Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="called" @selected(request("status") === "called")>Called</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="completed" @selected(request("status") === "completed")>Completed</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="awaiting_scan" @selected(request("status") === "awaiting_scan")>Awaiting Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="called" @selected(request("status") === "called")>Called</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="completed" @selected(request("status") === "completed")>Completed</option></select><button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
                 @if ($search || request("status"))
                     <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
                 @endif
@@ -57,11 +57,11 @@
                                 <td>{{ $row['totalQueues'] }} records<br><span class="muted">{{ $row['completedQueues'] }} completed</span></td>
                                 <td class="action-bar">
                                     <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}">Details</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}">Update</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}"><i data-lucide="save" aria-hidden="true"></i> Update</a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}" onsubmit="return confirm('Are you sure you want to permanently delete this queue detail?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                        <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
                                     </form>
                                 </td>
                             </tr>

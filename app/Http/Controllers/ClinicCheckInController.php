@@ -21,8 +21,13 @@ class ClinicCheckInController extends Controller
         $validated = $request->validate([
             'qr_code' => ['required', 'string', 'max:42'],
             'station_id' => ['sometimes', 'integer', 'in:1'],
+            'auto_measure' => ['sometimes', 'boolean'],
+            'captured_at' => ['sometimes', 'date'],
         ]);
         $stationId = $validated['station_id'] ?? null;
+        $autoMeasure = $stationId && ($validated['auto_measure'] ?? false);
+        $capturedAt = $stationId && isset($validated['captured_at'])
+            ? \Carbon\Carbon::parse($validated['captured_at'])->setTimezone(config('app.timezone')) : null;
         $qrValue = strtoupper(trim($validated['qr_code']));
         $qrCodeId = PatientQrCode::where('qr_code', $qrValue)->value('id');
 
@@ -31,7 +36,7 @@ class ClinicCheckInController extends Controller
         }
 
         $result = Cache::lock('clinic-queue-check-in-' . today()->toDateString(), 10)
-            ->block(5, fn () => DB::transaction(function () use ($qrCodeId, $stationId) {
+            ->block(5, fn () => DB::transaction(function () use ($qrCodeId, $stationId, $autoMeasure, $capturedAt) {
                 $qrCode = PatientQrCode::whereKey($qrCodeId)->lockForUpdate()->first();
                 if (! $qrCode) {
                     return ['code' => 404, 'body' => ['message' => 'Booking QR code was not found.']];
@@ -61,19 +66,36 @@ class ClinicCheckInController extends Controller
                     return ['code' => 409, 'body' => ['message' => 'This booking has no queue record. Please contact the clinic.']];
                 }
 
-                if ($appointment->appointment_status === 'cancelled' || $qrCode->status === 'revoked') {
+                $slot = $appointment->appointment_date->copy()->setTimeFromTimeString($appointment->appointment_time->format('H:i:s'));
+                $timelyScan = $capturedAt && $capturedAt->isToday() && $slot->isToday()
+                    && $capturedAt->betweenIncluded($appointment->created_at, now()) && $capturedAt->lt($slot);
+                $recoverMissed = $timelyScan && $appointment->missed_check_in_at && $qrCode->status === 'revoked'
+                    && $appointment->appointment_status === 'cancelled' && $queue->queue_status === 'awaiting_scan'
+                    && ! Appointment::whereDate('appointment_date', today())
+                        ->whereTime('appointment_time', $appointment->appointment_time->format('H:i:s'))
+                        ->where('id', '!=', $appointment->id)->where('appointment_status', '!=', 'cancelled')->exists()
+                    && ! Appointment::where('patient_id', $appointment->patient_id)->whereDate('appointment_date', today())
+                        ->where('id', '>', $appointment->id)->where('appointment_status', '!=', 'cancelled')->exists();
+                if (! $recoverMissed && ($appointment->appointment_status === 'cancelled' || $qrCode->status === 'revoked')) {
                     return ['code' => 409, 'body' => ['message' => 'This booking has been cancelled.']];
                 }
 
                 if ($qrCode->status === 'checked_in' || in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
+                    if ($station && $qrCode->status === 'checked_in' && $appointment->appointment_date->isToday()
+                        && (int) $station->appointment_id === $appointment->id && $queue->queue_number) {
+                        return ['code' => 200, 'body' => [
+                            'already_checked_in' => true, 'queue_number' => $queue->queue_number,
+                            'appointment_id' => $appointment->id, 'sensor_active' => (bool) $station->sensor_active,
+                        ]];
+                    }
                     return ['code' => 409, 'body' => ['message' => 'This booking QR has already been used for check-in.']];
                 }
 
-                if ($qrCode->status !== 'active') {
+                if (! $recoverMissed && $qrCode->status !== 'active') {
                     return ['code' => 409, 'body' => ['message' => 'This booking QR code is not active.']];
                 }
 
-                if (app(ClinicNoShowService::class)->expireLocked($appointment, $queue, $qrCode)) {
+                if (! $timelyScan && app(ClinicNoShowService::class)->expireLocked($appointment, $queue, $qrCode)) {
                     return ['code' => 409, 'body' => ['message' => 'Check-in deadline passed. This booking was cancelled; please choose a new available slot.']];
                 }
 
@@ -100,13 +122,14 @@ class ClinicCheckInController extends Controller
                 ]);
                 $qrCode->update([
                     'status' => 'checked_in',
-                    'scanned_at' => $checkedInAt,
+                    'scanned_at' => $timelyScan ? $capturedAt : $checkedInAt,
+                    'revoked_at' => null,
                 ]);
-                $appointment->update(['appointment_status' => 'waiting']);
+                $appointment->update(['appointment_status' => 'waiting', 'missed_check_in_at' => null]);
                 if ($station) {
                     DB::table('iot_stations')->where('id', $stationId)->update([
-                        'appointment_id' => $appointment->id, 'sensor_active' => false, 'camera_active' => false, 'qr_visible' => false,
-                        'status' => 'scanned', 'scanned_at' => $checkedInAt,
+                        'appointment_id' => $appointment->id, 'sensor_active' => $autoMeasure, 'camera_active' => false, 'qr_visible' => false,
+                        'status' => $autoMeasure ? 'measuring' : 'scanned', 'scanned_at' => $checkedInAt,
                         'measured_at' => null, 'updated_at' => now(),
                     ]);
                 }
@@ -114,6 +137,8 @@ class ClinicCheckInController extends Controller
                 return ['code' => 200, 'body' => [
                     'message' => 'Patient checked in successfully.',
                     'already_checked_in' => false,
+                    'appointment_id' => $appointment->id,
+                    'sensor_active' => $autoMeasure,
                     'qr_reference' => $qrCode->id,
                     'queue_number' => $queue->queue_number,
                     'queue_status' => 'waiting',

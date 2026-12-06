@@ -6,28 +6,6 @@
 
 @section('content')
     <div class="grid doctor-dashboard">
-        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitals, 'vitalsTitle' => 'Latest patient measurements'])
-        <section class="role-hero doctor-hero">
-            <div class="role-hero-mark"><i data-lucide="stethoscope"></i></div>
-            <div class="role-hero-copy">
-                <span class="eyebrow">{{ $doctor->specialization }} · {{ $doctor->room }}</span>
-                <h2>Your clinical workroom</h2>
-                <p>Today's appointments, checked-in patients, and consultation notes are together here.</p>
-            </div>
-            <div class="role-hero-meta">
-                <span><i data-lucide="calendar-days"></i> {{ now()->format('l, d F Y') }}</span>
-                <a class="btn btn-primary" href="{{ route('doctor.queue.index') }}"><i data-lucide="list-ordered"></i> Open patient queue</a>
-            </div>
-        </section>
-
-        <section class="metric-grid doctor-stat-grid" aria-label="Today's clinical metrics">
-            <article class="metric-card luxury-metric metric-lilac"><span class="metric-icon"><i data-lucide="calendar-check-2"></i></span><div><strong class="metric-value">{{ $todayAppointments }}</strong><span class="muted">Today's appointments</span><small>Excludes cancelled visits</small></div></article>
-            <article class="metric-card luxury-metric metric-blue"><span class="metric-icon"><i data-lucide="hourglass"></i></span><div><strong class="metric-value">{{ $waitingQueues->where('queue_status', 'waiting')->count() }}</strong><span class="muted">Patients waiting</span><small>Checked in and ready</small></div></article>
-            <article class="metric-card luxury-metric metric-rose"><span class="metric-icon"><i data-lucide="stethoscope"></i></span><div><strong class="metric-value">{{ $activeConsultationCount }}</strong><span class="muted">Open encounter</span><small>{{ $activeConsultation?->queue_number ?? 'No active consultation' }}</small></div></article>
-            <article class="metric-card luxury-metric metric-sage"><span class="metric-icon"><i data-lucide="check-check"></i></span><div><strong class="metric-value">{{ $todayCompleted }}</strong><span class="muted">Visits completed</span><small>Today's consultation records</small></div></article>
-            <article class="metric-card luxury-metric metric-amber"><span class="metric-icon"><i data-lucide="timer"></i></span><div><strong class="metric-value">{{ $averageConsultationMinutes !== null ? number_format($averageConsultationMinutes, 1) . ' min' : '10 min' }}</strong><span class="muted">Consultation pace</span><small>{{ $averageConsultationMinutes !== null ? 'Average from completed visits today' : 'Planning estimate until visits complete' }}</small></div></article>
-        </section>
-
         <section class="clinical-focus-grid">
             <article class="panel clinical-focus-card">
                 <div class="panel-title">
@@ -87,7 +65,13 @@
             </article>
         </section>
 
-        <section class="panel">
+        <section class="metric-grid doctor-stat-grid" aria-label="Today's clinical metrics">
+            <article class="metric-card luxury-metric metric-lilac"><span class="metric-icon"><i data-lucide="calendar-check-2"></i></span><div><strong class="metric-value">{{ $todayAppointments }}</strong><span class="muted">Today's appointments</span><small>Excludes cancelled visits</small></div></article>
+            <article class="metric-card luxury-metric metric-sage"><span class="metric-icon"><i data-lucide="check-check"></i></span><div><strong class="metric-value">{{ $todayCompleted }}</strong><span class="muted">Visits completed</span><small>Today's consultation records</small></div></article>
+            <article class="metric-card luxury-metric metric-amber"><span class="metric-icon"><i data-lucide="timer"></i></span><div><strong class="metric-value">{{ $averageConsultationMinutes !== null ? number_format($averageConsultationMinutes, 1) . ' min' : '10 min' }}</strong><span class="muted">Consultation pace</span><small>{{ $averageConsultationMinutes !== null ? 'Average from completed visits today' : 'Planning estimate until visits complete' }}</small></div></article>
+        </section>
+
+<section class="panel">
             <div class="panel-title">
                 <div><span class="eyebrow">Checked-in patients</span><h2>Today's queue</h2></div>
                 <a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.index') }}"><i data-lucide="arrow-up-right"></i> Manage queue</a>

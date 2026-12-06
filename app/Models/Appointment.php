@@ -44,7 +44,7 @@ class Appointment extends Model
             return 'Not recorded';
         }
 
-        return $this->height_cm.' cm'.($this->hasPrototypeHeight() ? ' (prototype estimate)' : '');
+        return $this->height_cm.' cm';
     }
 
     public function displayBmi(): string

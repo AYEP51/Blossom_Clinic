@@ -1,0 +1,11 @@
+/* A transparent, petal-by-petal blossom inspired by the supplied branch illustration. */
+.blossom-page-loader{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:#fbf5f1f5;backdrop-filter:blur(7px);text-align:center;opacity:1;pointer-events:auto;min-height:100dvh}
+.blossom-page-loader[hidden]{display:none!important}.blossom-page-loader>.bloom-loader-content{display:flex;flex-direction:column;align-items:center;gap:9px;margin:0;padding:25px;transform:none}
+.bloom-loader-art{display:block;width:min(280px,65vw);height:auto;overflow:visible;filter:drop-shadow(0 6px 10px #ad6a8210)}
+.bloom-loader-content>strong{font:600 19px/1.4 'Segoe UI',sans-serif;letter-spacing:-.025em;color:#61334b}.bloom-loader-content>span{font:400 12px/1.6 'Segoe UI',sans-serif;color:#876574}
+.loading-stem,.loading-twig{stroke-dasharray:1;stroke-dashoffset:1;animation:stem-grow 1.5s cubic-bezier(.25,.6,.3,1) forwards}.loading-twig{animation-delay:.65s;animation-duration:1.6s}
+.loading-petal{transform-origin:0 2px;transform:scale(.04);opacity:0;animation:petal-unfold 1.9s cubic-bezier(.22,.7,.25,1) var(--petal-delay) forwards}
+.loading-blossom{opacity:0;animation:blossom-appear .5s ease var(--bloom-delay) forwards}.loading-pollen{opacity:.85}.loading-leaf{transform-box:fill-box;transform-origin:bottom;transform:scale(0);animation:leaf-grow 1.2s ease 1s forwards}
+.falling-petal{opacity:0;animation:petal-drift 4s ease-in-out 3.5s infinite}
+@keyframes stem-grow{to{stroke-dashoffset:0}}@keyframes petal-unfold{0%{opacity:0;transform:scale(.04) rotate(-18deg)}40%{opacity:.85}100%{opacity:1;transform:scale(1) rotate(0)}}@keyframes blossom-appear{to{opacity:1}}@keyframes leaf-grow{to{transform:scale(1)}}@keyframes petal-drift{0%{opacity:0;transform:translate(0,-8px) rotate(0)}25%{opacity:.7}100%{opacity:0;transform:translate(14px,48px) rotate(25deg)}}
+@media(prefers-reduced-motion:reduce){.blossom-page-loader *{animation:none!important}.loading-stem,.loading-twig{stroke-dashoffset:0}.loading-blossom,.loading-petal{opacity:1;transform:none}.loading-leaf{transform:none}.falling-petal{display:none}}

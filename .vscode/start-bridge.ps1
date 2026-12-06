@@ -2,7 +2,13 @@ $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $python = Join-Path $project 'iot\clinic-session\.venv\Scripts\python.exe'
 $service = Join-Path $project 'iot\clinic-session\service.py'
-$settings = Get-Content -LiteralPath (Join-Path $project '.env') -Raw
+$stationSettings = Join-Path $project '.env.iot'
+$developmentSettings = Join-Path $project '.env'
+$settings = if (Test-Path -LiteralPath $stationSettings) {
+    Get-Content -LiteralPath $stationSettings -Raw
+} elseif (Test-Path -LiteralPath $developmentSettings) {
+    Get-Content -LiteralPath $developmentSettings -Raw
+} else { '' }
 $previewPort = 8765
 if ($settings -match '(?m)^IOT_PREVIEW_PORT=(\d+)\s*$') {
     $previewPort = [int] $Matches[1]

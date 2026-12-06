@@ -7,7 +7,7 @@
 @section('content')
     <div class="grid">
         @if ($appointment->missed_check_in_at)
-            <section class="panel check-in-reminder" role="status"><span class="status-pill warning">Cancelled · missed check-in</span><h2>This booking QR has expired</h2><p>It was not scanned before your appointment time. Choose another available slot.</p><a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book a new time</a></section>
+            <section class="panel check-in-reminder" role="status"><span class="status-pill warning">Cancelled · missed check-in</span><h2>This booking QR has expired</h2><p>It was not scanned before your appointment time. Choose another available slot.</p><a class="btn btn-primary" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus" aria-hidden="true"></i> Book a new time</a></section>
         @endif
         @include('patient.partials.booking-pass', ['appointment' => $appointment])
         @include('patient.queue.tracker', ['appointment' => $appointment, 'progress' => $progress])

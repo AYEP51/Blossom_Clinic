@@ -41,8 +41,8 @@
                 <div class="field full"><label>Reason</label><input name="reason" value="{{ old('reason', $appointment->reason) }}"></div>
             </div>
             <div class="action-bar">
-                <button class="btn btn-primary" type="submit">Save Appointment Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.appointments.show', $appointment) }}">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Appointment Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

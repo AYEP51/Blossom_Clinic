@@ -2,12 +2,13 @@
     "private": true,
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "test:navigation": "node tests/browser/navigation-loader.cjs"
     },
     "devDependencies": {
-        "axios": "^1.1.2",
-        "laravel-vite-plugin": "^0.7.2",
-        "vite": "^4.0.0"
+        "axios": "^1.22.0",
+        "laravel-vite-plugin": "^1.3.0",
+        "vite": "^6.4.6"
     },
     "dependencies": {
         "gsap": "^3.15.0",

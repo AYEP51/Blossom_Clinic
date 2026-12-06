@@ -1,6 +1,7 @@
 """Guard against assigning a bystander's readings to the scanned patient."""
 from collections import deque
 from statistics import median
+from surface import EmptySurface
 
 
 class MeasurementGate:
@@ -14,6 +15,7 @@ class MeasurementGate:
         if self.appointment_id != appointment_id:
             self.appointment_id = appointment_id
             self.saw_empty = False
+            self.surface = EmptySurface(52)
             self.using_weight = None
             self.samples.clear()
 
@@ -21,6 +23,13 @@ class MeasurementGate:
         if not self.appointment_id or not reading.get('height_calibrated'):
             return None
         weight, height = reading.get('weight_kg'), reading.get('height_cm')
+        if 'distance_cm' in reading:
+            height = self.surface.object_height(reading['distance_cm'])
+            if self.surface.distance is None:
+                self.samples.clear()
+                return None
+            if height is not None and abs(height) <= 1:
+                height = None
         use_weight = bool(reading.get('weight_connected') and reading.get('weight_calibrated'))
         if self.using_weight is not None and self.using_weight != use_weight:
             self.saw_empty = False

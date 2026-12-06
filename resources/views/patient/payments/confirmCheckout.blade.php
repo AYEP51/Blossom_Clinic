@@ -5,14 +5,16 @@
 @section('page_title', 'Online Banking Verification')
 
 @section('content')
+<div class="payment-workspace">
+<nav class="payment-steps" aria-label="Payment progress"><span>1 · Select bank</span><span class="current">2 · Confirm payment</span><span>3 · Receipt</span></nav>
 {{-- FPX verification page: patient enters OTP to complete local payment. --}}
 <section class="panel">
     <div class="panel-title">
         <div>
-            <h2>{{ $bank }} Test Payment</h2>
-            <p class="muted">Local payment demonstration. No real money is charged.</p>
+            <h2>Confirm your payment</h2>
+            <p class="muted">Review your invoice and enter the verification code.</p>
         </div>
-        <span class="status-pill warning">Demo OTP</span>
+        <span class="status-pill warning">Verification required</span>
     </div>
 
     <div class="detail-grid">
@@ -25,7 +27,7 @@
 
 <section class="panel" style="margin-top:18px;">
     <div class="panel-title">
-        <h2>Demonstration Code</h2>
+        <h2>Verification code</h2>
     </div>
 
     <form class="form-stack" method="POST" action="{{ route('patient.payment.checkout.sendOtp', $payment) }}">
@@ -33,13 +35,13 @@
         <input type="hidden" name="bank" value="{{ $bank }}">
 
         <p class="muted">Never enter your bank username, password, or real TAC code here.</p>
-        <button class="btn btn-secondary" type="submit">Generate Demo Code</button>
+        <button class="btn btn-secondary" type="submit">Get verification code</button>
     </form>
 
     @if(session('payment_otp_demo'))
         <div class="alert-toast success" style="margin-top:12px;">
             <i data-lucide="key-round"></i>
-            <strong>Demo code: {{ session('payment_otp_demo') }}</strong>
+            <strong>Verification code: {{ session('payment_otp_demo') }}</strong>
         </div>
     @endif
 
@@ -50,20 +52,18 @@
 
         <div class="form-grid">
             <div class="field">
-                <label>Demo code</label>
-                <input type="text" name="otp" maxlength="6" placeholder="Example: 511913" required>
+                <label for="payment-code">Verification code</label>
+                <input id="payment-code" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" name="otp" maxlength="6" placeholder="Example: 511913" required>
             </div>
         </div>
 
-        <div class="alert-toast success" style="margin-top:12px;">
-            <i data-lucide="shield-check"></i>
-            <strong>This is a simulated payment. No real banking information is processed or money charged.</strong>
-        </div>
+        <p class="muted" style="margin-top:12px;">Test transaction &middot; no real charge.</p>
 
         <div class="action-bar" style="margin-top:18px;">
-            <button class="btn btn-primary" type="submit">Complete Demo Payment</button>
-            <a class="btn btn-secondary" href="{{ route('patient.payments.index') }}">Cancel</a>
+            <button class="btn btn-primary" type="submit">Confirm payment</button>
+            <a class="btn btn-secondary" href="{{ route('patient.payments.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
         </div>
     </form>
 </section>
+</div>
 @endsection

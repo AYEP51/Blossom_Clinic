@@ -8,7 +8,7 @@
     <section class="panel">
         <div class="panel-title">
             <h2>Booking and Payment History</h2>
-            <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">Book Next Appointment</a>
+            <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus" aria-hidden="true"></i> Book Next Appointment</a>
         </div>
         <div class="table-wrap">
             <table class="data-table">

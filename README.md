@@ -1,5 +1,29 @@
 # Blossom Clinic
 
+## Release preparation
+
+Read [the current deployment checklist](documentation/deployment-readiness.txt) before publishing. The first release uses fictional FYP records and test payments. Production deployment is not certified until the hosting domain, HTTPS camera access, backups and on-device acceptance checks are completed.
+
+### Code ownership
+
+| Location | Responsibility |
+| --- | --- |
+| `routes/` | Web, scanner API and scheduled entry points |
+| `app/Http/Controllers/` | Requests and role-specific pages |
+| `app/Services/` and `app/Support/` | Shared clinic workflows, payments and validation |
+| `resources/views/layouts/` and `resources/views/partials/` | Shared portal structure and reusable components |
+| `resources/views/{patient,staff,doctor,admin}/` | Role-specific screens |
+| `public/css/` and `public/js/` | Shared portal styles and browser interactions |
+| `resources/js/` | Frontend entry points built with Vite |
+| `iot/clinic-session/` | Reception USB bridge, reconnect and offline delivery |
+| `iot/platformio/` | Firmware for the camera and sensor boards |
+| `iot/{camera,height,weight,bmi}/` | Hardware-specific integration guides |
+| `tests/` | Isolated application regression tests |
+| `docs/` | Operating and architecture guides |
+| `documentation/` | Release evidence, design notes and FYP report artifacts |
+
+The web server must expose **only `public/`**. Do not upload `.env*`, `.runtime/`, `node_modules/`, `.git/`, `output/`, `tmp/`, report screenshots, test databases or reception firmware as public assets. Supply server secrets privately; install locked PHP dependencies and build frontend assets on the release environment. Keep reception IoT files on the reception computer.
+
 For the current code map, role flows, Supabase, Google API, IoT wiring, startup, tests, and safe editing steps, read [Panduan Lengkap Blossom Clinic](docs/PANDUAN-LENGKAP-BLOSSOM-CLINIC.md).
 
 Blossom Clinic is a Laravel-based clinic queue, appointment, symptom pre-check, FPX-style payment, automatic queue activation, and consultation record web application based on the ITT626 project proposal.
@@ -60,10 +84,6 @@ For a deployed site, use its HTTPS domain for both the authorized origin and exa
 The admin dashboard compares paid collections, expenses entered in the ledger, and net profit. Select **Daily · 30 days** or **Monthly · 12 months**, then select a chart point to reveal that period's breakdown. Net profit is paid collections minus recorded clinic expenses; add the clinic's operating costs in **Expense Ledger** for a complete view. The `clinic_expenses` migration adds a new table and leaves existing appointment and patient data in place.
 
 The public home page reads the clinic name, phone, address, hours, and map coordinates from the `BLOSSOM_CLINIC_*` settings in `.env`. Replace the sample profile values with the clinic's confirmed public details before publishing.
-
-## Homepage clinic film
-
-The homepage uses `public/videos/blossom-clinic-cinematic.mp4` for its optional clinic film. Until that approved video asset is added, the page shows a preparation notice and hides the play controls. Generate or provide the Blossom Clinic film and save it at that path to enable playback.
 
 ## Tests
 

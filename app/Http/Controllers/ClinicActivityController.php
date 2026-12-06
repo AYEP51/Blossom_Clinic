@@ -13,16 +13,23 @@ class ClinicActivityController extends Controller
     {
         $user = $request->user();
         abort_unless(in_array($user->role, ['patient', 'doctor', 'admin'], true), 403);
+        $request->validate(['appointment_id' => ['sometimes', 'integer', 'min:1']]);
+        $selectedVisit = $request->integer('appointment_id') ?: null;
         $query = Appointment::with('patient')->whereDate('appointment_date', today())
             ->where('appointment_status', '!=', 'cancelled');
+        if ($selectedVisit) {
+            $query->whereKey($selectedVisit);
+        }
         if ($user->role === 'patient') {
             abort_unless($user->patient, 403);
             $query->where('patient_id', $user->patient->id)->orderByDesc('id');
         } elseif ($user->role === 'doctor') {
             abort_unless($user->doctor, 403);
-            $query->where('doctor_id', $user->doctor->id)
-                ->where(fn ($visit) => $visit->whereNotNull('vitals_recorded_at')
-                    ->orWhereNotNull('prototype_recorded_at'))->orderByDesc('id');
+            $query->where('doctor_id', $user->doctor->id)->orderByDesc('id');
+            if (! $selectedVisit) {
+                $query->where(fn ($visit) => $visit->whereNotNull('vitals_recorded_at')
+                    ->orWhereNotNull('prototype_recorded_at'));
+            }
         } else {
             $query->where(fn ($visit) => $visit->whereNotNull('vitals_recorded_at')
                 ->orWhereNotNull('prototype_recorded_at'))->orderByDesc('id');
@@ -36,6 +43,7 @@ class ClinicActivityController extends Controller
         if ($demoHeight !== null && $station->appointment_id) {
             $demoVisit = Appointment::with('patient')->find($station->appointment_id);
             if ($demoVisit?->appointment_date?->isToday()
+                && (! $selectedVisit || $demoVisit->id === $selectedVisit)
                 && ($user->role === 'admin'
                     || ($user->role === 'patient' && $demoVisit->patient_id === $user->patient?->id)
                     || ($user->role === 'doctor' && $demoVisit->doctor_id === $user->doctor?->id))) {

@@ -34,9 +34,12 @@
         <section class="receipt-sheet">
             <div class="receipt-header">
                 <div>
-                    <h2>Blossom Clinic</h2>
-                    <p class="muted">Official Payment Receipt</p>
-                    <p class="muted">No. 18, Jalan Blossom, Seksyen 7, Shah Alam</p>
+                    <h2>{{ config('clinic.name') }}</h2>
+                    <p class="muted">Payment Receipt</p>
+                    <p class="muted">{{ config('clinic.address') }}</p>
+                    @if($payment->gateway_provider === 'Blossom Hosted FPX')
+                        <p class="muted">Test transaction &middot; no real charge.</p>
+                    @endif
                 </div>
                 <div>
                     <span class="status-pill success">Paid</span>
@@ -62,7 +65,7 @@
             </div>
         </section>
     </main>
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="{{ asset('vendor/lucide/lucide.min.js') }}"></script>
     <script>window.lucide && window.lucide.createIcons();</script>
 </body>
 </html>

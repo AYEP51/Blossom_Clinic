@@ -1,0 +1,11 @@
+Blossom Clinic homepage portrait
+Asset: public/images/homepage/blossom-care-team.png
+Method: built-in image generation edit, using the three user-supplied photographs.
+Prompt: Create one cohesive waist-up studio group photograph of the three reference people, preserving each facial identity and natural skin texture as closely as possible. Left: first woman in blush hijab and white doctor coat. Centre: man in cream shirt and white doctor coat. Right: second woman in muted rose hijab and white doctor coat. Soft cream/blush studio background, stethoscopes, modest clothing, evenly spaced figures, natural expressions, all faces sharp. Remove original backgrounds and phone UI. No text, credentials or watermarks.
+Names are homepage presentation names chosen at the user's request, not database account renames or verified professional credentials. Portraits are edited imagery, not evidence of professional qualifications.
+Homepage content uses clinic configuration and existing booking/queue/consultation/payment flows. No invented reviews, ratings or operating history.
+Implementation: resources/views/welcome.blade.php, public/css/blossom-home.css, resources/js/blossom-home.js.
+
+User-selected names: left Dr. Ilyana; centre Dr. Arif; right Dr. Batrisya.
+
+Hero cutout: public/images/homepage/blossom-care-team-cutout.png. Built-in edit prompt: remove only the background, preserve all faces, clothing, poses and relative positions, transparent alpha, no backdrop or frame. Alpha transparency verified.

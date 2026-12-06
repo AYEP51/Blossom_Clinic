@@ -26,7 +26,7 @@
             </div>
             <form class="search-form" method="GET" action="{{ route('admin.payments.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, doctor, method, amount, queue, or status">
-                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="pending" @selected(request("status") === "pending")>Pending</option><option value="paid" @selected(request("status") === "paid")>Paid</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option><option value="failed" @selected(request("status") === "failed")>Failed</option><option value="refunded" @selected(request("status") === "refunded")>Refunded</option></select><button class="btn btn-secondary" type="submit">Search / Filter</button>
+                <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="pending" @selected(request("status") === "pending")>Pending</option><option value="paid" @selected(request("status") === "paid")>Paid</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option><option value="failed" @selected(request("status") === "failed")>Failed</option><option value="refunded" @selected(request("status") === "refunded")>Refunded</option></select><button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
                 @if ($search || request("status"))
                     <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
                 @endif
@@ -63,11 +63,11 @@
                                 <td class="action-bar">
                                     <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.show', $payment) }}">Details</a>
                                     <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $payment->appointment->patient) }}">Patient</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('admin.payments.edit', $payment) }}">Update</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('admin.payments.edit', $payment) }}"><i data-lucide="save" aria-hidden="true"></i> Update</a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.payments.destroy', $payment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this payment record?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="btn btn-danger btn-small" type="submit">Delete</button>
+                                        <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
                                     </form>
                                 </td>
                             </tr>

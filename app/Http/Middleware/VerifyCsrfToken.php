@@ -12,6 +12,7 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // The provider has no browser session; its HMAC signature is verified by the controller.
+        'payment-gateway/billplz/callback',
     ];
 }

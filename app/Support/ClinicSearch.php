@@ -3,6 +3,15 @@ namespace App\Support;
 class ClinicSearch {
  public static function apply($query, ?string $search): void {
   if (!filled($search)) return;
+  // A # reference is a patient ID on visit lists, not a match against dates or amounts.
+  if (preg_match('/^#(\d+)$/', trim($search), $matches)) {
+   $table = $query->getModel()->getTable();
+   $id = (int) $matches[1];
+   if (in_array($table, ['appointments', 'medical_records'], true)) $query->where('patient_id', $id);
+   elseif (in_array($table, ['clinic_queues', 'payments'], true)) $query->whereHas('appointment', fn ($q) => $q->where('patient_id', $id));
+   else $query->whereKey($id);
+   return;
+  }
   $castType = $query->getConnection()->getDriverName() === 'pgsql' ? 'TEXT' : 'CHAR';
   $maps = [
    'appointments'=>['id','appointment_date','appointment_time','appointment_status','symptom_details','reason','patient.patient_name','patient.ic_number','patient.email','patient.phone_number','doctor.doctor_name','doctor.room','payment.payment_status','payment.payment_amount','queue.queue_number','queue.queue_status','qrCode.qr_code'],

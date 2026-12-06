@@ -35,14 +35,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 const replacement = incoming && resultFor(incoming);
                 if (!replacement || current !== sequence) return;
                 target.replaceChildren(...[...replacement.childNodes].map((node) => document.importNode(node, true)));
+                const count = form.parentElement.querySelector('.panel-title .status-pill');
+                const nextCount = incoming.parentElement.querySelector('.panel-title .status-pill');
+                if (count && nextCount) count.textContent = nextCount.textContent;
                 window.history.replaceState({}, '', url);
-                status.textContent = input.value.trim() ? 'Results updated' : 'All records';
+                const filtered = [...new FormData(form).values()].some(value => String(value).trim());
+                status.textContent = filtered ? 'Results updated' : 'All records';
                 window.lucide?.createIcons();
             } catch (error) {
                 if (error.name !== 'AbortError' && current === sequence) status.textContent = 'Search unavailable. Press Search to retry.';
             }
         };
-        const schedule = () => { clearTimeout(timer); timer = setTimeout(search, 180); };
+        const schedule = () => {
+            clearTimeout(timer);
+            // Invalidate the previous response as soon as typing changes, not after the debounce.
+            sequence++;
+            controller?.abort();
+            status.textContent = 'Searching…';
+            timer = setTimeout(search, 250);
+        };
         input.addEventListener('input', schedule);
         form.querySelectorAll('select').forEach((select) => select.addEventListener('change', schedule));
     });

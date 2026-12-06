@@ -28,7 +28,7 @@
                             </span>
                         </div>
                     </div>
-                    <a class="btn btn-primary" href="{{ route('patient.queue.index') }}">View Live Queue</a>
+                    <a class="btn btn-primary" href="{{ route('patient.queue.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View Live Queue</a>
                 </div>
 
                 <aside class="grid">

@@ -6,6 +6,7 @@ import re
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,25 +23,19 @@ from prototype_height import PrototypeHeightGate
 from camera_discovery import camera_ip_from_serial, stream_url_with_ip
 from serial_camera import FRAME_PREFIX, read_jpeg_frame
 from mjpeg import MjpegStream
+from outbox import Outbox
+from station_config import setting, validate_api_url
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def setting(name, default=''):
-    if os.environ.get(name):
-        return os.environ[name]
-    for line in (ROOT / '.env').read_text(encoding='utf-8').splitlines():
-        if line.startswith(name + '='):
-            return line.split('=', 1)[1].strip().strip('"')
-    return default
-
-
-API = setting('CLINIC_API_BASE', 'http://127.0.0.1:8000/api/clinic').rstrip('/')
+API = validate_api_url(setting('CLINIC_API_BASE', 'http://127.0.0.1:8000/api/clinic'))
 CAMERA_URL = setting('IOT_CAMERA_STREAM_URL', 'http://blossom-cam.local:81/stream')
 PREVIEW_PORT = int(setting('IOT_PREVIEW_PORT', '8765'))
 CAMERA_KEY = parse_qs(urlparse(CAMERA_URL).query).get('key', [''])[0]
 TOKEN = setting('CLINIC_SCANNER_TOKEN')
 HEADERS = {'X-Clinic-Scanner-Key': TOKEN, 'Accept': 'application/json'}
+PREVIEW_ORIGINS = {setting('APP_URL').rstrip('/'), setting('IOT_PREVIEW_ALLOWED_ORIGIN').rstrip('/')}
 if not TOKEN:
     raise SystemExit('Set CLINIC_SCANNER_TOKEN in the Laravel .env file first.')
 
@@ -60,6 +55,11 @@ camera_reset_requested = threading.Event()
 serial_camera_frame = b''
 serial_camera_at = 0.0
 serial_camera_sequence = 0
+usb_video_requested = threading.Event()
+wifi_frame = (0.0, b'')
+sync_message = 'Waiting for a booking QR.'
+measurement_step = 'idle'
+measurement_diagnostics = {}
 api_start_lock = threading.Lock()
 last_api_start = 0.0
 
@@ -69,8 +69,21 @@ class PreviewHandler(BaseHTTPRequestHandler):
         global preview_frame, preview_sequence
         request = urlparse(self.path)
         supplied = parse_qs(request.query).get('key', [''])[0]
-        if request.path != '/preview' or not CAMERA_KEY or not hmac.compare_digest(supplied, CAMERA_KEY):
+        if request.path not in ('/preview', '/sync-status') or not CAMERA_KEY or not hmac.compare_digest(supplied, CAMERA_KEY):
             self.send_error(403)
+            return
+        if request.path == '/sync-status':
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Cache-Control', 'no-store')
+            self.allow_origin()
+            self.end_headers()
+            try:
+                self.wfile.write(json.dumps({'message': sync_message, 'frame_sequence': preview_sequence,
+                                             'measurement_step': measurement_step,
+                                             'sensor': measurement_diagnostics}).encode())
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, OSError):
+                pass
             return
         with preview_condition:
             available = bool(preview_frame) and time.monotonic() - preview_at <= 4
@@ -83,11 +96,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
         self.send_header('Cache-Control', 'no-store')
-        origin = self.headers.get('Origin', '')
-        allowed_origins = {setting('APP_URL').rstrip('/'), setting('IOT_PREVIEW_ALLOWED_ORIGIN').rstrip('/')}
-        if origin and origin in allowed_origins:
-            self.send_header('Access-Control-Allow-Origin', origin)
-            self.send_header('Vary', 'Origin')
+        self.allow_origin()
         self.end_headers()
         seen = 0
         try:
@@ -104,6 +113,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
+
+    def allow_origin(self):
+        origin = self.headers.get('Origin', '')
+        if origin and origin in PREVIEW_ORIGINS:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
 
     def log_message(self, *_):
         pass
@@ -137,6 +152,16 @@ def reset_camera_usb():
     return True
 
 
+class ApiError(RuntimeError):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def rejected(self):
+        return self.status in (400, 404, 409, 410, 422)
+
+
 def api(method, path, **kwargs):
     # A cold Supabase connection can take longer than the local camera startup.
     try:
@@ -144,10 +169,23 @@ def api(method, path, **kwargs):
     except requests.ConnectionError:
         ensure_local_api()
         raise
-    data = response.json()
     if not response.ok:
-        raise RuntimeError(data.get('message', 'Clinic API error'))
-    return data
+        try:
+            message = response.json().get('message', 'Clinic API error')
+        except (ValueError, AttributeError):
+            message = 'Clinic API error'
+        raise ApiError(response.status_code, message)
+    return response.json()
+
+
+def upload_measurement(endpoint, body):
+    payload = dict(body)
+    sensor_state = payload.pop('sensor_state')
+    api('POST', '/station/heartbeat', json=sensor_state)
+    api('POST', '/station/replay-measurement', json={
+        'station_id': payload['station_id'], 'qr_code': payload['qr_code'],
+    })
+    return api('POST', endpoint, json=payload)
 
 
 def ensure_local_api():
@@ -210,7 +248,7 @@ def serial_port_worker(port):
                     print(f'ESP32-CAM found on {port} at {camera_ip}.', flush=True)
                     ready = True
                     break
-                if line == 'BC-IOT-READY':
+                if line == 'BC-IOT-READY' or (line.startswith('{') and '"type":"vitals"' in line):
                     ready = True
                     kind = 'sensor'
                     with lock:
@@ -220,6 +258,17 @@ def serial_port_worker(port):
                         last_sensor_at = 0.0
                     print(f'Sensor USB connected: {port}', flush=True)
                     break
+                if line.startswith(FRAME_PREFIX):
+                    jpeg = read_jpeg_frame(device, line)
+                    if jpeg:
+                        kind = 'camera'
+                        with lock:
+                            camera_port = port
+                            serial_camera_frame = jpeg
+                            serial_camera_at = time.monotonic()
+                            serial_camera_sequence += 1
+                        ready = True
+                        break
                 if line == 'BC-CAM-READY':
                     kind = 'camera'
                     with lock:
@@ -234,6 +283,9 @@ def serial_port_worker(port):
                 return
             last_line = time.monotonic()
             while True:
+                if port == camera_port and usb_video_requested.is_set():
+                    device.write(b'BC-CAM-USB\n')
+                    usb_video_requested.clear()
                 if port == camera_port and camera_reset_requested.is_set():
                     device.dtr = False
                     device.rts = True
@@ -274,8 +326,11 @@ def serial_port_worker(port):
                 if line == 'BC-CAM-USB-ACTIVE':
                     print('ESP32-CAM switched to USB-only video.', flush=True)
                     continue
-                if line.startswith('{'):
-                    reading = json.loads(line)
+                if kind == 'sensor' and line.startswith('{'):
+                    try:
+                        reading = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
                     if reading.get('type') == 'vitals':
                         with lock:
                             sensor_port = port
@@ -309,8 +364,34 @@ def serial_worker():
                 worker.start()
         time.sleep(3)
 
+def wifi_camera_worker():
+    global wifi_frame
+    while True:
+        with lock:
+            url = camera_stream_url
+            usb_available = bool(serial_camera_frame) and time.monotonic() - serial_camera_at < 3
+        if usb_available:
+            time.sleep(1)
+            continue
+        camera = None
+        try:
+            camera = MjpegStream(url)
+            while True:
+                jpeg = camera.read_frame()
+                with lock:
+                    if url != camera_stream_url:
+                        break
+                    wifi_frame = (time.monotonic(), jpeg)
+        except (requests.RequestException, ConnectionError, StopIteration, OSError, ValueError):
+            pass
+        finally:
+            if camera:
+                camera.close()
+        time.sleep(2)
+
+
 def run():
-    global preview_frame, preview_sequence, preview_at
+    global preview_frame, preview_sequence, preview_at, sync_message, measurement_step, measurement_diagnostics
     try:
         preview_server = ThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler)
     except OSError as error:
@@ -322,10 +403,12 @@ def run():
     # The .local hostname can stall OpenCV on Windows. Prefer the camera IP
     # announced over USB before opening the first stream.
     camera_discovered.wait(timeout=8)
+    cv2.setNumThreads(1)
     detector = cv2.QRCodeDetector()
-    camera = None
-    opened_camera_url = None
-    last_camera_attempt = 0
+    outbox = Outbox(ROOT / '.runtime' / 'clinic-station-outbox.sqlite3')
+    threading.Thread(target=wifi_camera_worker, daemon=True).start()
+    last_wifi_at = 0.0
+    last_usb_request = 0.0
     last_serial_sequence = 0
     last_frame_at = 0
     started_at = time.monotonic()
@@ -339,8 +422,9 @@ def run():
     gate = MeasurementGate()
     prototype_gate = PrototypeHeightGate()
     last_status = 0
+    status_started_at = station_changed_at = 0.0
     last_heartbeat = time.monotonic()
-    last_upload_attempt = 0
+    next_scan_attempt = next_vitals_attempt = 0
     last_processed_sensor_at = 0
     last_sensor_generation = -1
     # Telemetry is low priority and the local PHP server handles one request at a time.
@@ -352,6 +436,7 @@ def run():
     heartbeat_future = None
     scan_future = None
     vitals_future = None
+    scan_request = vitals_request = None
     decode_future = None
     # The preview and QR detection run regardless of whether staff opened the page.
     # The authenticated API validates each Blossom booking before allocating a queue.
@@ -361,76 +446,50 @@ def run():
         now = time.monotonic()
         if status_future is not None and status_future.done():
             try:
-                station = status_future.result()
-                gate.select(station['appointment_id'] if station['sensor_active'] else None)
-                prototype_gate.select(station['appointment_id'] if station['sensor_active'] else None)
+                snapshot = status_future.result()
+                if status_started_at >= station_changed_at:
+                    station = snapshot
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 print(f'Clinic API unavailable: {error}', flush=True)
             status_future = None
             last_status = now
-        if status_future is None and now - last_status >= 30:
+        if status_future is None and now - last_status >= 8:
             status_future = api_workers.submit(api, 'GET', '/station/status')
+            status_started_at = now
             last_status = now
         with lock:
-            target_camera_url = camera_stream_url
+            wifi_at, wifi_jpeg = wifi_frame
+            usb_port = camera_port
             usb_jpeg = serial_camera_frame
             usb_frame_at = serial_camera_at
             usb_sequence = serial_camera_sequence
         usb_recent = bool(usb_jpeg) and now - usb_frame_at < 3
-        if camera is not None and opened_camera_url != target_camera_url:
-            camera.close()
-            camera = None
-            opened_camera_url = None
-        # Keep one video connection open independently of staff login and preview.
-        if camera is None and not usb_recent and now - last_camera_attempt >= 3:
-            last_camera_attempt = now
-            try:
-                camera = MjpegStream(target_camera_url)
-            except (requests.RequestException, OSError) as error:
-                camera = None
-                print(f'ESP32-CAM stream unavailable: {type(error).__name__}', flush=True)
-            if camera is not None:
-                opened_camera_url = target_camera_url
-                print('ESP32-CAM stream connected.', flush=True)
-        frame = None
-        if camera is not None:
-            stream_failed = False
-            try:
-                jpeg = camera.read_frame()
-                frame = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
-            except (requests.RequestException, ConnectionError, StopIteration, OSError, ValueError):
-                stream_failed = True
-            if stream_failed:
-                camera.close()
-                camera = None
-                with preview_condition:
-                    preview_frame = b''
-                    preview_condition.notify_all()
-                print('ESP32-CAM stream lost. Reconnecting.', flush=True)
-        if frame is None and usb_recent and usb_sequence != last_serial_sequence:
+        source_jpeg = None
+        if wifi_at != last_wifi_at and now - wifi_at < 2:
+            last_wifi_at = wifi_at
+            source_jpeg = wifi_jpeg
+        elif usb_recent and usb_sequence != last_serial_sequence and now - wifi_at > 1:
             last_serial_sequence = usb_sequence
-            frame = cv2.imdecode(np.frombuffer(usb_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
-        if frame is not None:
+            source_jpeg = usb_jpeg
+        if source_jpeg:
             last_frame_at = time.monotonic()
             if now - last_preview_at >= 0.08:
-                preview = frame.copy()
-                cv2.rectangle(preview, (0, 0), (128, 24), (30, 20, 45), -1)
-                cv2.putText(preview, time.strftime('LIVE %H:%M:%S'), (5, 17),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.43, (255, 255, 255), 1, cv2.LINE_AA)
-                encoded, jpeg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 70])
-                if encoded:
-                    with preview_condition:
-                        preview_frame = jpeg.tobytes()
-                        preview_sequence += 1
-                        preview_at = time.monotonic()
-                        preview_condition.notify_all()
-                    if not first_preview_sent:
-                        print('First live camera frame is available.', flush=True)
-                        first_preview_sent = True
+                # Forward the camera's JPEG unchanged. Decoding and encoding every
+                # preview frame delayed video on the reception laptop.
+                with preview_condition:
+                    preview_frame = source_jpeg
+                    preview_sequence += 1
+                    preview_at = time.monotonic()
+                    preview_condition.notify_all()
+                if not first_preview_sent:
+                    print('First live camera frame is available.', flush=True)
+                    first_preview_sent = True
                 last_preview_at = now
-            if (decode_future is None and station.get('status') in ('ready', 'paused')
-                    and now - last_decode_at >= 0.25):
-                decode_future = qr_workers.submit(detector.detectAndDecode, frame.copy())
+            if (decode_future is None and station.get('status') in ('ready', 'paused', 'done')
+                    and now - last_decode_at >= 0.45):
+                frame = cv2.imdecode(np.frombuffer(source_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if frame is not None:
+                    decode_future = qr_workers.submit(detector.detectAndDecode, frame)
                 last_decode_at = now
         if decode_future is not None and decode_future.done():
             try:
@@ -441,29 +500,51 @@ def run():
             except cv2.error as error:
                 print(f'QR decoder unavailable: {type(error).__name__}', flush=True)
             decode_future = None
-        if (camera is None and now - max(last_frame_at, started_at) > 40
+        if usb_port and now - max(last_frame_at, started_at) > 10 and now - last_usb_request > 12:
+            usb_video_requested.set()
+            last_usb_request = now
+        if (now - max(last_frame_at, started_at) > 40
                 and now - last_usb_reset > 60):
             last_usb_reset = now
-            if reset_camera_usb():
-                last_camera_attempt = now + 12
+            reset_camera_usb()
         blossom_qr_visible = bool(now - last_qr_seen_at < 1)
         if scan_future is not None and scan_future.done():
             try:
                 result = scan_future.result()
+                station_changed_at = now
+                outbox.acknowledge(scan_request[0])
+                sync_message = 'Check-in saved. Clear the measuring surface.'
                 print('Checked in queue ' + str(result.get('queue_number', '')), flush=True)
+                if result.get('sensor_active'):
+                    station.update(status='measuring', camera_active=False, sensor_active=True,
+                                   appointment_id=result['appointment_id'], qr_code=scan_request[2]['qr_code'])
+                else:
+                    station.update(status='scanned', camera_active=False, sensor_active=False,
+                                   appointment_id=result['appointment_id'], qr_code=scan_request[2]['qr_code'])
                 if not result.get('already_checked_in'):
-                    station['status'] = 'scanned'
-                    station['camera_active'] = False
                     threading.Thread(target=play_check_in_sound, daemon=True).start()
             except (requests.RequestException, RuntimeError, ValueError) as error:
-                print(f'QR check-in: {error}', flush=True)
-                last_scan[last_decoded_code] = time.monotonic() - 12
+                if isinstance(error, ApiError) and error.rejected:
+                    sync_message = 'Check-in declined. Check the booking status and slot time.'
+                    outbox.reject_scan(scan_request[2]['qr_code'])
+                    print(f'QR check-in rejected ({error.status}): {error}', flush=True)
+                else:
+                    sync_message = 'Check-in waiting for connection. Clear the surface, then place the object.'
+                    print('QR check-in saved locally. Waiting to reconnect.', flush=True)
+                    next_scan_attempt = now + 8
             scan_future = None
-        if blossom_qr_visible and scan_future is None and now - last_scan.get(last_decoded_code, 0) > 15:
+        if blossom_qr_visible and last_decoded_code not in last_scan and not outbox.first('scan') and not station.get('sensor_active'):
             last_scan[last_decoded_code] = now
-            scan_future = scan_workers.submit(api, 'POST', '/check-in', json={
-                'qr_code': last_decoded_code, 'station_id': 1,
+            outbox.put('scan', '/check-in', {
+                'captured_at': datetime.now(timezone.utc).isoformat(), 'qr_code': last_decoded_code.upper(), 'station_id': 1, 'auto_measure': False,
             })
+            sync_message = 'QR detected · confirming booking and queue. You may lower the phone.'
+        last_scan = {code: seen for code, seen in last_scan.items() if now - seen < 20}
+        pending_scan = outbox.first('scan')
+        if pending_scan and scan_future is None and now >= next_scan_attempt:
+            scan_request = pending_scan
+            _, endpoint, body = scan_request
+            scan_future = scan_workers.submit(api, 'POST', endpoint, json=body)
         now = time.monotonic()
         with lock:
             reading = latest_sensor
@@ -475,30 +556,69 @@ def run():
             last_processed_sensor_at = 0
             gate.select(None)
             prototype_gate.select(None)
-            if station.get('sensor_active'):
-                gate.select(station.get('appointment_id'))
-                prototype_gate.select(station.get('appointment_id'))
         if vitals_future is not None and vitals_future.done():
             try:
                 result = vitals_future.result()
+                station_changed_at = now
+                outbox.acknowledge(vitals_request[0])
+                sync_message = 'Measurement saved in the visit record.'
                 print('Sensor result saved for visit #' + str(result['appointment_id']), flush=True)
-                gate.select(None)
-                prototype_gate.select(None)
-                station['sensor_active'] = False
+                if station.get('appointment_id') == result['appointment_id']:
+                    gate.select(None)
+                    prototype_gate.select(None)
+                    station.update(status='done', sensor_active=False)
             except (requests.RequestException, RuntimeError, ValueError) as error:
-                print(f'Vitals upload: {error}', flush=True)
+                if isinstance(error, ApiError) and error.rejected:
+                    outbox.acknowledge(vitals_request[0])
+                    sync_message = 'Measurement declined. Check the active visit before measuring again.'
+                    print(f'Measurement rejected ({error.status}): {error}', flush=True)
+                else:
+                    sync_message = 'Measurement saved locally. Waiting for connection.'
+                    print('Measurement saved locally. Waiting to reconnect.', flush=True)
+                    next_vitals_attempt = now + 8
             vitals_future = None
-        if (vitals_future is None and station.get('sensor_active') and station.get('qr_code')
-                and sensor_recent and reading and sensor_time != last_processed_sensor_at):
+        capture_qr = station.get('qr_code') if station.get('sensor_active') else None
+        if not capture_qr and pending_scan:
+            capture_qr = pending_scan[2]['qr_code']
+        gate.select(capture_qr)
+        prototype_gate.select(capture_qr)
+        if capture_qr and sensor_recent and reading and sensor_time != last_processed_sensor_at:
             last_processed_sensor_at = sensor_time
             prototype = bool(reading.get('prototype_mode'))
             stable = prototype_gate.feed(reading) if prototype else gate.feed(reading)
-            if stable and now - last_upload_attempt > 5:
-                last_upload_attempt = now
+            if stable:
                 endpoint = '/prototype-height' if prototype else '/vitals'
-                vitals_future = api_workers.submit(api, 'POST', endpoint, json={
-                    **stable, 'qr_code': station['qr_code'], 'station_id': 1,
+                outbox.put('vitals', endpoint, {
+                    **stable, 'qr_code': capture_qr, 'station_id': 1,
+                    'sensor_state': {'sensor': True, 'height_prototype_mode': prototype,
+                                     'height_calibrated': bool(reading.get('height_calibrated'))},
                 })
+        if station.get('status') == 'done':
+            measurement_step = 'saved'
+        elif station.get('sensor_active'):
+            if not sensor_recent:
+                measurement_step = 'waiting_sensor'
+            elif reading and reading.get('prototype_mode'):
+                measurement_step = ('clear_surface' if prototype_gate.baseline_distance_cm is None
+                                    else 'place_object' if prototype_gate.live_object_height_cm is None
+                                    else 'hold_object')
+            else:
+                measurement_step = 'measure_height'
+        elif station.get('status') == 'scanned':
+            measurement_step = 'ready_to_activate'
+        else:
+            measurement_step = 'idle'
+        measurement_diagnostics = {
+            'connected': sensor_recent,
+            'distance_cm': reading.get('distance_cm') if reading else None,
+            'baseline_cm': prototype_gate.baseline_distance_cm,
+            'object_height_cm': prototype_gate.live_object_height_cm,
+        }
+        if vitals_future is None and now >= next_vitals_attempt:
+            vitals_request = outbox.first('vitals')
+            if vitals_request and not (pending_scan and pending_scan[2]['qr_code'] == vitals_request[2]['qr_code']):
+                _, endpoint, body = vitals_request
+                vitals_future = api_workers.submit(upload_measurement, endpoint, body)
         if heartbeat_future is not None and heartbeat_future.done():
             try:
                 heartbeat_future.result()
@@ -520,8 +640,8 @@ def run():
                 })
             heartbeat_future = api_workers.submit(api, 'POST', '/station/heartbeat', json=heartbeat)
             last_heartbeat = now
-        if camera is None:
-            time.sleep(0.25)
+        if source_jpeg is None:
+            time.sleep(0.08)
 
 
 if __name__ == '__main__':

@@ -1,279 +1,109 @@
 <!doctype html>
-@php($clinicFilmAvailable = is_file(public_path('videos/blossom-clinic-cinematic.mp4')))
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#e5bbcc">
-    <meta name="description" content="Thoughtful, connected care at Blossom Clinic. Book a visit, follow your queue, and stay close to your care team.">
-    <title>{{ $clinicInfo['name'] }} · Bloom with love, Heal with heart</title>
-    <script>document.documentElement.dataset.theme = 'light';</script>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fbf3f1">
+    <meta name="description" content="Blossom Clinic: book your visit, check in with your QR, follow your queue and keep your consultation records together.">
+    <title>{{ $clinicInfo['name'] }} · Care that feels personal</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
-    @vite('resources/js/blossom-experience.js')
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/blossom-home.css') }}">
+    @vite('resources/js/blossom-home.js')
+    <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
 </head>
-<body class="marketing-page">
-    <a class="skip-to-content" href="#main-content">Skip to content</a>
-
-    <header class="public-header" data-public-header>
-        <div class="public-nav-wrap">
-            <a class="public-brand" href="{{ route('home') }}" aria-label="{{ $clinicInfo['name'] }} home">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="">
-                <span><strong>{{ $clinicInfo['name'] }}</strong><small>Bloom with love, Heal with heart</small></span>
-            </a>
-
-            @auth
-                @php($dashboardRoute = match (auth()->user()->role) { 'admin' => 'admin.dashboard', 'doctor' => 'doctor.dashboard', default => 'patient.dashboard' })
-                <div class="public-auth-actions">
-                    <a class="public-signup" href="{{ route($dashboardRoute) }}">My dashboard <i data-lucide="arrow-up-right"></i></a>
-                    <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
-                </div>
-            @else
-                <button class="public-menu-toggle" type="button" aria-expanded="false" aria-controls="public-navigation" aria-label="Open navigation" data-menu-toggle>
-                    <i data-lucide="menu"></i>
-                </button>
-
-                <nav class="public-navigation" id="public-navigation" aria-label="Main navigation" data-menu>
-                    <a href="#care">Our care</a>
-                    <a href="#journey">Your visit</a>
-                    <a href="#about">About us</a>
-                    <a href="#visit">Find us</a>
-                    <div class="public-nav-actions">
-                        <a class="public-login" href="{{ route('login') }}">Sign in</a>
-                        <a class="public-signup" href="{{ route('register') }}">Create account <i data-lucide="arrow-up-right"></i></a>
-                        <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
-                    </div>
-                </nav>
-            @endauth
+@php
+    $dashboardRoute = auth()->check() ? match(auth()->user()->role) { 'admin'=>'admin.dashboard', 'doctor'=>'doctor.dashboard', 'staff'=>'staff.dashboard', default=>'patient.dashboard' } : null;
+    $visitUrl = auth()->check() ? (auth()->user()->role === 'patient' ? route('patient.appointments.create') : route($dashboardRoute)) : route('login');
+@endphp
+<body class="bloom-home">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+    <a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>Blossom<span class="brand-light">Clinic</span><small>Bloom with love. Heal with heart.</small></span></a>
+    <button class="menu-toggle" aria-controls="home-nav" aria-expanded="false" aria-label="Open menu"><i data-lucide="menu"></i></button>
+    <nav id="home-nav" aria-label="Main navigation"><a href="#care">Our care</a><a href="#journey">Your visit</a><a href="#team">Our team</a><a href="#visit">Find us</a></nav>
+    <a class="button button-small header-action" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'My dashboard' : 'Sign in' }}<i data-lucide="arrow-up-right"></i></a>
+</header>
+<main id="main">
+<div class="welcome-banner" aria-label="Welcome to Blossom Clinic">
+    <div class="welcome-banner-track" aria-hidden="true">
+        @for ($copy = 0; $copy < 3; $copy++)
+        <span>Welcome to Blossom Clinic <span>✿</span> Bloom with love. Heal with heart. <span>✿</span></span>
+        @endfor
+    </div>
+</div>
+<section class="hero section-shell">
+    <div class="hero-copy" data-reveal>
+        <span class="eyebrow"><span class="tiny-flower">✿</span> Thoughtful care. Connected to you.</span>
+        <h1>A little care.<br>A brighter<br><em>every day.</em></h1>
+        <p>From your first appointment to your next step forward. Your care, your queue and your records—all together at Blossom Clinic.</p>
+        <div class="button-row"><a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="calendar-plus"></i></a><a class="text-link" href="#care">Explore our care<i data-lucide="arrow-down-right"></i></a></div>
+        <div class="hero-footnote"><span class="round-icon"><i data-lucide="heart-handshake"></i></span><span>A familiar place.<br><strong>A clearer way to care.</strong></span></div>
+    </div>
+    <div class="hero-visual" data-reveal>
+        <div class="hero-image"><img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Three studio portraits styled in Blossom Clinic medical attire" width="1536" height="1024" fetchpriority="high"></div>
+        <span class="visual-label"><span class="status-dot"></span> People at the heart of every visit</span>
+        <div class="floating-note"><i data-lucide="scan-line"></i><span>Less wondering.<strong>Follow your visit, step by step.</strong></span><a href="#journey" aria-label="Explore the visit journey"><i data-lucide="arrow-up-right"></i></a></div>
+        <span class="hero-flower" aria-hidden="true">✿</span>
+    </div>
+</section>
+<section class="quick-strip section-shell" aria-label="Visit essentials" data-reveal>
+    <div><i data-lucide="calendar-check"></i><span><strong>Same-day appointments</strong><small>Choose an available time</small></span></div>
+    <div><i data-lucide="qr-code"></i><span><strong>Personal booking QR</strong><small>Check in when you arrive</small></span></div>
+    <div><i data-lucide="list-ordered"></i><span><strong>Your queue, in view</strong><small>Follow your visit from your account</small></span></div>
+    <a href="#visit"><i data-lucide="clock-3"></i><span><strong>8 AM — 11 PM</strong><small>Monday to Saturday · Malaysia time</small></span></a>
+</section>
+<section class="section-shell section-space" id="care">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">01 / Care at Blossom</span><h2>Everyday care.<br><em>All in one place.</em></h2></div><p>A consultation is just one part of your visit. Our patient portal keeps the steps before and after it connected.</p></div>
+    <div class="care-grid">
+        @foreach ($services as $service)
+        <article class="care-card" data-reveal><div class="care-card-top"><span class="card-number">0{{ $loop->iteration }}</span><i data-lucide="{{ $service['icon'] }}"></i></div><h3>{{ $service['name'] }}</h3><p>{{ $service['description'] }}</p><a href="{{ $visitUrl }}">Plan your visit<i data-lucide="arrow-up-right"></i></a></article>
+        @endforeach
+        <article class="care-feature" data-reveal><span class="eyebrow">Your patient portal</span><h3>One account.<br>Your whole visit.</h3><p>Bookings, consultation notes and invoices, ready when you need them.</p><a class="button button-cream" href="{{ auth()->check() ? route($dashboardRoute) : route('register') }}">{{ auth()->check() ? 'Open dashboard' : 'Create an account' }}<i data-lucide="arrow-up-right"></i></a><span aria-hidden="true">✿</span></article>
+    </div>
+</section>
+<section class="section-shell section-space" id="journey">
+    <div class="journey-panel">
+        <div class="journey-intro" data-reveal><span class="eyebrow">02 / A visit with a clear next step</span><h2>Know where you are.<br><em>Know what's next.</em></h2><p>Start in your patient account. Our clinic team takes it from there.</p><a class="button button-cream" href="{{ $visitUrl }}">Start your visit<i data-lucide="arrow-up-right"></i></a><div class="journey-art" aria-hidden="true"><i data-lucide="heart-pulse"></i><span>Care, connected.</span></div></div>
+        <ol class="journey-list">
+            @foreach ([['calendar-plus','Book & share symptoms','Choose a free slot and complete your symptom pre-check.'],['scan-line','Arrive & scan your QR','Arrive before your appointment time. Staff scan your booking QR to issue your queue number.'],['ruler','Complete your measurements','Staff guide your height measurement. Weight and BMI appear when a weight reading is available.'],['stethoscope','Meet your doctor','Follow your queue and wait for the next available doctor to call you.'],['receipt','Review & complete your visit','Review your consultation invoice, payment status and any prescribed medicine in your account.']] as [$icon,$title,$description])
+            <li data-reveal><span class="step-icon"><i data-lucide="{{ $icon }}"></i></span><div><h3>{{ $title }}</h3><p>{{ $description }}</p></div><span class="step-index">0{{ $loop->iteration }}</span></li>
+            @endforeach
+        </ol>
+    </div>
+</section>
+<section class="section-shell section-space" id="team">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">03 / The people behind your care</span><h2>A human connection.<br><em>At every step.</em></h2></div><p>Your consultation is assigned through the clinic queue. See your assigned doctor and room in your patient account after you are called.</p></div>
+    <div class="team-grid">
+        @foreach ([['Dr. Ilyana','left'],['Dr. Arif','center'],['Dr. Batrisya','right']] as [$name,$position])
+        <article class="doctor-card" data-reveal><div class="doctor-photo doctor-photo-{{ $position }}" role="img" aria-label="{{ $name }} portrait styled from the supplied reference photograph"></div><div class="doctor-caption"><div><span>Blossom Clinic</span><h3>{{ $name }}</h3></div><i data-lucide="stethoscope"></i></div></article>
+        @endforeach
+    </div>
+</section>
+<section class="section-shell section-space">
+    <div class="why-grid">
+        <div class="why-intro" data-reveal><span class="eyebrow">04 / Designed around your visit</span><h2>Small details.<br><em>A clearer experience.</em></h2><p>The information you need, without having to ask where to go next.</p><div class="portal-preview"><i data-lucide="ticket-check"></i><span>Your queue number<strong>Always close at hand.</strong></span></div></div>
+        <div class="benefit-list">
+        @foreach ([['01','A booking that belongs to you','Your personal QR is saved in your account and used once to check in.'],['02','An easier wait','See your number, the queue currently being served and how many people are waiting ahead.'],['03','Your records stay together','Return to your consultation history and saved measurements from your patient account.'],['04','A clear next step','Your visit progress shows when it is time for measurements, consultation or payment.']] as [$number,$title,$description])
+        <div class="benefit" data-reveal><span>{{ $number }}</span><div><h3>{{ $title }}</h3><p>{{ $description }}</p></div><i data-lucide="arrow-up-right"></i></div>
+        @endforeach
         </div>
-    </header>
-
-    <main id="main-content">
-        <section class="public-hero" id="about">
-            <div class="public-hero-glow" aria-hidden="true"></div>
-            <div class="public-hero-content">
-                <div class="public-hero-copy" data-hero-copy>
-                    <span class="public-kicker"><span></span> Thoughtful care, beautifully connected</span>
-                    <h1>Care that feels<br><em>in full bloom.</em></h1>
-                    <p>From your first booking to your final follow-up, feel seen, informed, and cared for at Blossom Clinic.</p>
-                    <div class="public-hero-actions">
-                        <a class="public-button light" href="{{ route('register') }}" data-magnetic>Plan your visit <i data-lucide="arrow-up-right"></i></a>
-                        <a class="public-text-link" href="#care">Explore our care <i data-lucide="arrow-down"></i></a>
-                    </div>
-                    <div class="public-hero-note"><i data-lucide="heart-handshake"></i><span>Bloom with love, heal with heart</span></div>
-                </div>
-                <div class="public-hero-art" data-blossom-scene role="img" aria-label="A gently turning 3D illustration of Blossom Clinic">
-                    <div class="hero-art-halo" aria-hidden="true"></div>
-                    {{-- The heart WebGL scene is kept in blossom-experience.js for optional future use. --}}
-                    <div class="clinic-diorama" aria-hidden="true">
-                        <div class="clinic-diorama-shadow"></div>
-                        <div class="clinic-building">
-                            <div class="clinic-roof"></div>
-                            <div class="clinic-side"><span></span><span></span><span></span><span></span></div>
-                            <div class="clinic-front">
-                                <div class="clinic-sign"><span class="clinic-sign-cross">✚</span><span>BLOSSOM<br><strong>CLINIC</strong></span></div>
-                                <div class="clinic-windows"><span></span><span></span><span></span><span></span></div>
-                                <div class="clinic-entry"><span class="clinic-entry-door"></span><span class="clinic-entry-door"></span></div>
-                                <div class="clinic-front-base">CARE · COMFORT · CLARITY</div>
-                            </div>
-                        </div>
-                        <div class="clinic-planter planter-left">✿</div><div class="clinic-planter planter-right">✿</div>
-                    </div>
-                    <div class="hero-art-orbit hero-art-orbit-one" aria-hidden="true"></div>
-                    <div class="hero-art-orbit hero-art-orbit-two" aria-hidden="true"></div>
-                    <div class="hero-art-card hero-art-card-care"><span class="hero-art-card-icon"><i data-lucide="heart-pulse"></i></span><span><small>Care, connected</small><strong>Every step with you</strong></span></div>
-                    <div class="hero-art-card hero-art-card-time"><i data-lucide="clock-3"></i><span>More clarity<br><strong>less waiting</strong></span></div>
-                    <span class="hero-art-stamp" aria-hidden="true">BLOOM<br><i>WITH LOVE</i></span>
-                </div>
-            </div>
-            <div class="public-hero-side-note"><span>01</span><span></span><small>Wellness, with warmth</small></div>
-        </section>
-
-        <section class="welcome-intro public-section" id="welcome">
-            <div class="public-section-index" data-reveal><span>01 / OUR PROMISE</span><i data-lucide="flower-2"></i></div>
-            <div class="welcome-intro-copy" data-reveal>
-                <p class="public-eyebrow">Care that makes room for you</p>
-                <h2>A little more considered.<br><em>A lot more connected.</em></h2>
-                <p>Good care starts with listening. Our team brings together thoughtful consultations, clear next steps, and simple digital tools that help your visit feel easier from beginning to end.</p>
-                <a class="public-inline-link" href="#journey">See how your visit flows <i data-lucide="arrow-right"></i></a>
-            </div>
-        </section>
-
-        <section class="public-care-section public-section" id="care">
-            <div class="public-section-heading" data-reveal>
-                <div><p class="public-eyebrow">Care, close to home</p><h2>Support for the<br><em>moments that matter.</em></h2></div>
-                <p>Practical, personal care with clear information at every stage of your visit.</p>
-            </div>
-            <div class="public-care-grid">
-                @foreach ($services as $index => $service)
-                    <article class="public-care-card" data-reveal style="--card-delay: {{ $index * 90 }}ms">
-                        <div class="public-care-card-top"><span>0{{ $index + 1 }}</span><i data-lucide="{{ $service['icon'] }}"></i></div>
-                        <h3>{{ $service['name'] }}</h3>
-                        <p>{{ $service['description'] }}</p>
-                        <span class="public-care-duration"><i data-lucide="clock-3"></i> {{ $service['duration'] }}</span>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-
-        <section class="public-journey-section" id="journey">
-            <div class="public-journey-inner public-section">
-                <div class="public-section-heading journey-heading" data-reveal>
-                    <div><p class="public-eyebrow">A visit with a clear rhythm</p><h2>Know where you are.<br><em>Feel good about what's next.</em></h2></div>
-                    <p>Your patient dashboard keeps your booking pass, queue position, and visit checkpoints together in one place.</p>
-                </div>
-                <div class="public-journey-rail" data-reveal>
-                    <div class="public-journey-line"><span data-journey-progress></span></div>
-                    <article><span class="public-journey-icon"><i data-lucide="calendar-check-2"></i></span><small>01</small><h3>Book with ease</h3><p>Choose your visit and share a short symptom pre-check.</p></article>
-                    <article><span class="public-journey-icon"><i data-lucide="scan-line"></i></span><small>02</small><h3>Arrive with confidence</h3><p>Show your saved booking QR at the clinic for check-in.</p></article>
-                    <article><span class="public-journey-icon"><i data-lucide="stethoscope"></i></span><small>03</small><h3>Follow your queue</h3><p>See your current stage and an estimate that follows the clinic queue.</p></article>
-                    <article><span class="public-journey-icon"><i data-lucide="pill"></i></span><small>04</small><h3>Leave with a plan</h3><p>Review your consultation notes and medicine details in your account.</p></article>
-                </div>
-                <div class="public-journey-cta" data-reveal><span><i data-lucide="shield-check"></i> Your bookings stay in your patient account.</span><a href="{{ route('login') }}">View patient sign-in <i data-lucide="arrow-up-right"></i></a></div>
-            </div>
-        </section>
-
-        <section class="public-film-section public-section" id="film">
-            <div class="public-film-copy" data-reveal>
-                <p class="public-eyebrow">A glimpse of a gentler visit</p>
-                <h2>Spaces that help<br><em>you feel at ease.</em></h2>
-                <p>Take a moment to explore Blossom Clinic's welcoming spaces. Clinic services, location, and visiting details are shown below.</p>
-                @if ($clinicFilmAvailable)
-                    <button class="public-button dark" type="button" data-video-open><i data-lucide="play"></i> Play clinic film</button>
-                    <small class="public-media-credit">A Blossom Clinic film.</small>
-                @else
-                    <p class="clinic-film-status"><i data-lucide="film"></i> Our cinematic clinic film is being prepared.</p>
-                @endif
-            </div>
-            <div class="public-film-frame" data-reveal>
-                <img src="{{ asset('images/clinic-reception-bg.png') }}" alt="Bright modern clinic reception with waiting chairs and plants" loading="lazy">
-                <div class="clinic-entrance-doors" data-clinic-entrance aria-hidden="true">
-                    <span class="entrance-door entrance-door-left"><i></i><b></b></span>
-                    <span class="entrance-door entrance-door-right"><i></i><b></b></span>
-                    <span class="entrance-door-frame"></span>
-                    <span class="entrance-door-welcome"><i data-lucide="flower-2"></i><b>WELCOME</b><small>Blossom Clinic</small></span>
-                    <span class="entrance-door-threshold"></span>
-                </div>
-                @if ($clinicFilmAvailable)
-                    <button class="public-film-play" type="button" data-video-open aria-label="Play Blossom Clinic film"><i data-lucide="play"></i></button>
-                @endif
-                <span class="film-frame-caption"><i data-lucide="video"></i> Blossom Clinic · A welcoming place to begin</span>
-            </div>
-        </section>
-
-        <section class="public-visit-section" id="visit">
-            <div class="public-section visit-inner">
-                <div class="visit-copy" data-reveal>
-                    <p class="public-eyebrow">Your neighbourhood clinic</p>
-                    <h2>We look forward<br><em>to welcoming you.</em></h2>
-                    <p>Find us in {{ $clinicInfo['locality'] }}. Call ahead if you need help planning your visit.</p>
-                    <div class="visit-detail-list">
-                        <div><span class="visit-detail-icon"><i data-lucide="map-pin"></i></span><span><small>Visit us</small><strong>{{ $clinicInfo['address'] }}</strong></span></div>
-                        <div><span class="visit-detail-icon"><i data-lucide="phone"></i></span><span><small>Call the clinic</small><a href="tel:{{ preg_replace('/[^0-9+]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></span></div>
-                        <div><span class="visit-detail-icon"><i data-lucide="clock-3"></i></span><span><small>Opening hours</small><strong>{{ $clinicInfo['hours'] }}</strong></span></div>
-                        @if(!str_ends_with($clinicInfo['email'], '.test'))
-                            <div><span class="visit-detail-icon"><i data-lucide="mail"></i></span><span><small>Email</small><a href="mailto:{{ $clinicInfo['email'] }}">{{ $clinicInfo['email'] }}</a></span></div>
-                        @endif
-                    </div>
-                    <a class="public-button light visit-directions" href="{{ $directionsUrl }}" target="_blank" rel="noopener"><i data-lucide="navigation"></i> Get directions</a>
-                </div>
-                <div class="visit-map-wrap" data-reveal>
-                    <iframe src="{{ $mapEmbedUrl }}" title="Map showing {{ $clinicInfo['name'] }} at {{ $clinicInfo['locality'] }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                    <div class="visit-map-label"><span class="map-pulse"><i data-lucide="map-pin"></i></span><span><strong>{{ $clinicInfo['name'] }}</strong><small>{{ $clinicInfo['locality'] }}</small></span></div>
-                </div>
-            </div>
-        </section>
-    <section class="public-finale-section" data-finale>
-        <div class="finale-flower" aria-hidden="true"><i data-lucide="flower-2"></i></div>
-        <div class="finale-petal finale-petal-one" aria-hidden="true"></div>
-        <div class="finale-petal finale-petal-two" aria-hidden="true"></div>
-        <div class="finale-petal finale-petal-three" aria-hidden="true"></div>
-        <div class="finale-copy" data-reveal>
-            <p class="public-eyebrow">A kinder next step starts here</p>
-            <h2>Let your care<br><em>begin in bloom.</em></h2>
-            <p>Whenever you are ready, our team is here to help you plan your visit with clarity and care.</p>
-            <a class="public-button light" href="{{ route('register') }}" data-magnetic>Plan your visit <i data-lucide="arrow-up-right"></i></a>
+    </div>
+</section>
+<section class="section-shell section-space" id="visit">
+    <div class="section-heading" data-reveal><div><span class="eyebrow">05 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Choose an available same-day appointment and arrive before your selected time for QR check-in.</p></div>
+    <div class="visit-grid">
+        <div class="contact-card" data-reveal><h3>{{ $clinicInfo['name'] }}</h3><address>{{ $clinicInfo['address'] }}</address><div class="contact-row"><i data-lucide="clock-3"></i><span>{{ config('clinic.hours') }}<small>Last appointment 10:30 PM. Closed on Sunday.</small></span></div><div class="contact-row"><i data-lucide="phone"></i><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div><div class="button-row"><a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="arrow-up-right"></i></a><a class="text-link" href="{{ $directionsUrl }}" target="_blank" rel="noopener">Directions<i data-lucide="navigation"></i></a></div></div>
+        <div class="faq-card" data-reveal><span class="eyebrow">Before you arrive</span><h3>A few helpful answers.</h3>
+            <details><summary>When can I book?<i data-lucide="plus"></i></summary><p>Book a same-day slot during opening hours, Monday to Saturday, 8 AM–11 PM. The last appointment is 10:30 PM; slots need more than 10 minutes' notice and may fill earlier.</p></details>
+            <details><summary>What should I bring for check-in?<i data-lucide="plus"></i></summary><p>Open your booking QR from your patient account and show it to staff before your appointment time. A missed check-in cancels the booking automatically.</p></details>
+            <details><summary>Can I choose my doctor?<i data-lucide="plus"></i></summary><p>The next available doctor calls patients through the clinic queue. Your assigned doctor and room will appear in your account.</p></details>
+            <details><summary>Where can I find my invoice?<i data-lucide="plus"></i></summary><p>Your consultation invoice becomes available after the doctor completes the consultation. Open Payments in your patient account to view its status.</p></details>
         </div>
-    </section>
-    </main>
-
-    <div class="story-scene-stage" data-scene-stage aria-hidden="true"><svg class="scroll-bloom" viewBox="0 0 100 100"><g fill="#c74c80"><ellipse cx="50" cy="27" rx="11" ry="24"/><ellipse cx="50" cy="73" rx="11" ry="24"/><ellipse cx="27" cy="50" rx="24" ry="11"/><ellipse cx="73" cy="50" rx="24" ry="11"/><ellipse cx="34" cy="34" rx="11" ry="22" transform="rotate(-45 34 34)"/><ellipse cx="66" cy="34" rx="11" ry="22" transform="rotate(45 66 34)"/><ellipse cx="34" cy="66" rx="11" ry="22" transform="rotate(45 34 66)"/><ellipse cx="66" cy="66" rx="11" ry="22" transform="rotate(-45 66 66)"/></g><circle cx="50" cy="50" r="15" fill="#efc66b"/></svg></div>
-
-    <footer class="public-footer">
-        <a class="public-brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt=""><span><strong>{{ $clinicInfo['name'] }}</strong><small>Bloom with love, Heal with heart</small></span></a>
-        <p>Thoughtful care, connected around you.</p>
-        <div>
-            <a href="#care">Our care</a><a href="#journey">Your visit</a>
-            @auth
-                @php($footerDashboardRoute = match (auth()->user()->role) { 'admin' => 'admin.dashboard', 'doctor' => 'doctor.dashboard', default => 'patient.dashboard' })
-                <a href="{{ route($footerDashboardRoute) }}">My dashboard</a>
-            @else
-                <a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a>
-            @endauth
-            <a href="#visit">Find us</a>
-        </div>
-        <small>© {{ now()->year }} {{ $clinicInfo['name'] }}. Please contact the clinic for urgent medical concerns.</small>
-    </footer>
-
-    @if ($clinicFilmAvailable)
-        <dialog class="clinic-video-dialog" data-video-dialog aria-label="Blossom Clinic film">
-            <button class="clinic-video-close" type="button" aria-label="Close video" data-video-close><i data-lucide="x"></i></button>
-            <video controls playsinline preload="none" poster="{{ asset('images/clinic-reception-bg.png') }}" data-clinic-video aria-label="Blossom Clinic cinematic film"></video>
-            <p>A Blossom Clinic film.</p>
-        </dialog>
-    @endif
-
-    <script>
-        (() => {
-            const header = document.querySelector('[data-public-header]');
-            const menuButton = document.querySelector('[data-menu-toggle]');
-            const menu = document.querySelector('[data-menu]');
-            const dialog = document.querySelector('[data-video-dialog]');
-            const video = document.querySelector('[data-clinic-video]');
-            const videoUrl = @json(asset('videos/blossom-clinic-cinematic.mp4'));
-
-            const refreshIcons = () => window.lucide?.createIcons();
-            window.addEventListener('scroll', () => header?.classList.toggle('is-scrolled', window.scrollY > 20), { passive: true });
-
-            menuButton?.addEventListener('click', () => {
-                const isOpen = menuButton.getAttribute('aria-expanded') === 'true';
-                menuButton.setAttribute('aria-expanded', String(!isOpen));
-                menu?.classList.toggle('is-open', !isOpen);
-                menuButton.setAttribute('aria-label', isOpen ? 'Open navigation' : 'Close navigation');
-                refreshIcons();
-            });
-
-            menu?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-                menu.classList.remove('is-open');
-                menuButton?.setAttribute('aria-expanded', 'false');
-                menuButton?.setAttribute('aria-label', 'Open navigation');
-            }));
-
-            document.querySelectorAll('[data-video-open]').forEach((button) => button.addEventListener('click', async () => {
-                if (!dialog?.showModal || !video) return;
-                if (!video.src) video.src = videoUrl;
-                dialog.showModal();
-                try { await video.play(); } catch (_) { /* The user can press play if the browser blocks playback. */ }
-            }));
-
-            const closeVideo = () => {
-                video?.pause();
-                if (video) video.currentTime = 0;
-                dialog?.close();
-            };
-            document.querySelector('[data-video-close]')?.addEventListener('click', closeVideo);
-            dialog?.addEventListener('click', (event) => { if (event.target === dialog) closeVideo(); });
-            dialog?.addEventListener('close', () => video?.pause());
-
-            window.addEventListener('DOMContentLoaded', refreshIcons, { once: true });
-        })();
-    </script>
+    </div>
+</section>
+<section class="section-shell final-cta" data-reveal><span class="eyebrow">Bloom with love. Heal with heart.</span><h2>Make room for<br><em>a little care.</em></h2><a class="button" href="{{ $visitUrl }}">Plan your visit<i data-lucide="arrow-up-right"></i></a><span aria-hidden="true">✿</span></section>
+</main>
+<footer class="site-footer"><div class="footer-top"><a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>BlossomClinic<small>Bloom with love. Heal with heart.</small></span></a><div><h3>Explore</h3><a href="#care">Our care</a><a href="#team">Our team</a><a href="#journey">Your visit</a></div><div><h3>Your account</h3><a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a><a href="{{ $visitUrl }}">Book an appointment</a></div><div><h3>Visit Blossom</h3><p>{{ $clinicInfo['address'] }}</p><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $clinicInfo['name'] }}</span><span>For urgent medical concerns, seek urgent medical care.</span><a href="#main">Back to top ↑</a></div></footer>
 </body>
 </html>

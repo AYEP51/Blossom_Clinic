@@ -139,6 +139,7 @@ Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::post('/station/camera/start', [\App\Http\Controllers\StaffStationController::class, 'startCamera'])->name('station.camera.start');
     Route::post('/station/camera/stop', [\App\Http\Controllers\StaffStationController::class, 'stopCamera'])->name('station.camera.stop');
     Route::post('/station/activate', [\App\Http\Controllers\StaffStationController::class, 'activate'])->name('station.activate');
+    Route::post('/station/resume', [\App\Http\Controllers\StaffStationController::class, 'resume'])->name('station.resume');
     Route::post('/station/reset', [\App\Http\Controllers\StaffStationController::class, 'reset'])->name('station.reset');
 });
 

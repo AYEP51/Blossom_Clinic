@@ -1,13 +1,20 @@
 @if ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
-    <section class="panel booking-pass" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}" data-qr-status="{{ $appointment->qrCode->status }}">
+    <section class="panel booking-pass {{ $appointment->qrCode->status === 'checked_in' ? 'booking-pass-checked-in' : '' }}" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}" data-qr-status="{{ $appointment->qrCode->status }}">
         <div class="booking-pass-copy">
-            <span class="eyebrow">Your clinic check-in pass</span>
+            @if ($appointment->queue->queue_number)
+                <span class="eyebrow">Your queue number</span>
+                <strong class="arrival-number" data-your-queue>{{ $appointment->queue->queue_number }}</strong>
+            @else
+                <span class="eyebrow">Your clinic check-in pass</span>
+            @endif
             <h2>{{ $appointment->qrCode->status === 'active' ? 'Show this QR at Blossom Clinic' : 'Checked in · your queue is ready' }}</h2>
-            <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Your unique booking QR is saved to this account. Arrive and scan before your appointment time to receive a queue number.' : 'This QR has already been used and cannot check in again. Follow the queue number below.' }}</p>
+            <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Your unique booking QR is saved to this account. Arrive and scan before your appointment time to receive a queue number.' : 'Follow your visit progress below. Your check-in is saved.' }}</p>
             <div class="booking-pass-details">
                 <span><strong>Appointment</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
-                <span><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
+                <span class="booking-pass-queue-detail"><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
+                @if ($appointment->qrCode->status === 'active')
                 <span><strong>QR reference</strong> #{{ $appointment->qrCode->id }}</span>
+                @endif
             </div>
             @if ($appointment->qrCode->status === 'active')
             <div class="booking-pass-actions">
@@ -57,7 +64,8 @@
                 }
                 const pollQueuePass = async () => {
                     const pass = document.querySelector('[data-queue-live-url]');
-                    if (!pass || document.hidden) return;
+                    if (!pass || document.hidden || window.blossomQueueRequestPending) return;
+                    window.blossomQueueRequestPending = true;
                     try {
                         const response = await fetch(pass.dataset.queueLiveUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                         if (!response.ok) return;
@@ -77,6 +85,7 @@
                         const room = document.querySelector('[data-queue-room]');
                         if (room && data.room) room.textContent = data.room;
                     } catch (_) { /* Keep the last confirmed queue number while offline. */ }
+                    finally { window.blossomQueueRequestPending = false; }
                 };
                 window.setInterval(pollQueuePass, 12000);
             })();

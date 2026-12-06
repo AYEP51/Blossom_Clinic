@@ -26,8 +26,8 @@
                 <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
             </div>
             <div class="action-bar">
-                <button class="btn btn-primary" type="submit">Save Patient Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.patients.show', $patient) }}">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Patient Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

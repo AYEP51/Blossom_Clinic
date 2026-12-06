@@ -33,15 +33,15 @@ class PatientController extends Controller
         $patient = $this->patient();
         $appointments = $patient->appointments()
             ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
 
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
-        $missedAppointment = $appointments->last(fn ($appointment) => $appointment->missed_check_in_at?->isToday());
-        $journeyAppointment = $activeAppointment ?? $appointments->last(fn ($appointment) => $appointment->appointment_date->isToday()
+        $missedAppointment = $appointments->first(fn ($appointment) => $appointment->missed_check_in_at?->isToday());
+        $journeyAppointment = $activeAppointment ?? $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status === 'completed');
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
 
@@ -78,6 +78,8 @@ class PatientController extends Controller
             ->map(fn ($items) => $items->map(fn ($appointment) => \Carbon\Carbon::parse($appointment->appointment_time)->format('H:i'))->values());
 
         return view('patient.appointments.create', [
+            'bookingOpen' => \App\Support\ClinicHours::isOpen(),
+            'nextOpening' => \App\Support\ClinicHours::nextOpening(),
             'patient' => $this->patient(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
             'timeSlots' => array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all())),
@@ -94,7 +96,7 @@ class PatientController extends Controller
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
         $this->applyAppointmentSearch($query, $search);
-        $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
+        $appointments = $query->orderByDesc('appointment_date')->orderByDesc('appointment_time')->orderByDesc('id')->get();
 
         return view('patient.appointments.index', [
             'patient' => $patient,
@@ -107,6 +109,9 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
+        if (! \App\Support\ClinicHours::isOpen()) {
+            return back()->withErrors(['appointment_time' => 'Bookings are closed. Please book during clinic hours, Monday to Saturday, 8:00 AM–11:00 PM (Malaysia time).']);
+        }
         // Appointment booking function: saves an available same-day clinic slot.
         $today = today()->toDateString();
 
@@ -184,8 +189,8 @@ class PatientController extends Controller
         $search = $request->query('search');
         $appointments = $patient->appointments()
             ->with(['doctor', 'payment', 'queue'])
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
 
         return view('patient.payments.index', [
@@ -194,8 +199,7 @@ class PatientController extends Controller
             'payments' => Payment::whereHas('appointment', fn ($query) => $query->where('patient_id', $patient->id))->where(fn ($q) => $q->where('payment_status','paid')->orWhereHas('appointment.medicalRecord'))
                 ->with(['appointment.doctor', 'appointment.queue', 'appointment.patient'])
                 ->tap(fn ($query) => $this->applyPaymentSearch($query, $search))
-                ->orderBy('payment_date')
-                ->orderBy('id')
+                ->orderByDesc('payment_date')->orderByDesc('id')
                 ->get(),
             'paidTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment?->payment_status === 'paid')->sum('payment_amount'),
             'pendingTotal' => $appointments->pluck('payment')->filter(fn ($payment) => $payment && $payment->payment_status === 'pending')->sum('payment_amount'),
@@ -318,10 +322,10 @@ class PatientController extends Controller
         $search = $request->query('search');
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
         $this->applyAppointmentSearch($query, $search);
-        $appointments = $query->orderBy('appointment_date')->orderBy('appointment_time')->get();
+        $appointments = $query->orderByDesc('appointment_date')->orderByDesc('appointment_time')->orderByDesc('id')->get();
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
-        $activeAppointment ??= $appointments->last(fn ($appointment) => $appointment->appointment_date->isToday()
+        $activeAppointment ??= $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status === 'completed');
         $activeQueue = $activeAppointment?->queue;
         $progress = $activeAppointment ? QueueProgress::build($activeAppointment) : null;
@@ -345,8 +349,8 @@ class PatientController extends Controller
             'patient' => $this->patient(),
             'appointments' => $this->patient()->appointments()
                 ->with(['doctor', 'payment', 'queue', 'medicalRecord'])
-                ->orderBy('appointment_date')
-                ->orderBy('appointment_time')
+                ->orderByDesc('appointment_date')
+                ->orderByDesc('appointment_time')->orderByDesc('id')
                 ->get(),
         ]);
     }
@@ -378,7 +382,7 @@ class PatientController extends Controller
             'records' => $patient->medicalRecords()
                 ->with(['doctor', 'appointment.payment', 'appointment.queue'])
                 ->tap(fn ($query) => \App\Support\ClinicSearch::apply($query, $search))
-                ->orderBy('record_date')
+                ->orderByDesc('record_date')->orderByDesc('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -496,19 +500,7 @@ class PatientController extends Controller
 
     private function todayTimeSlots(): array
     {
-        // Keep the published clinic hours and reject past slots on the server too.
-        if (! in_array(now()->dayOfWeekIso, config('clinic.booking_days'), true)) return [];
-        // 23:30 is the closing boundary; the last 30-minute booking is 23:00.
-        $slots = [];
-        for ($hour = 8; $hour < 23; $hour++) {
-            $slots[] = sprintf('%02d:00', $hour);
-            $slots[] = sprintf('%02d:30', $hour);
-        }
-        $slots[] = '23:00';
-        $earliest = now()->addMinutes(10);
-        return array_values(array_filter($slots, fn ($slot) =>
-            \Carbon\Carbon::createFromFormat('Y-m-d H:i', today()->toDateString() . ' ' . $slot)->greaterThan($earliest)
-        ));
+        return \App\Support\ClinicHours::availableTimes();
     }
 
     private function nowServingQueueNumber(): string
@@ -531,7 +523,7 @@ class PatientController extends Controller
         }
 
         $file = $request->file('avatar');
-        $filename = 'patient-' . $this->patient()->id . '-' . time() . '.' . $file->getClientOriginalExtension();
+        $filename = 'patient-' . $this->patient()->id . '-' . time() . '.' . $file->extension();
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . $filename;

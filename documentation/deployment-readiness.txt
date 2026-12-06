@@ -1,0 +1,108 @@
+BLOSSOM CLINIC — PRODUCTION RELEASE GATE
+
+Status: preparation in progress; this file does not certify the site as deployed.
+
+VERIFICATION RECORD — 7 DECEMBER 2026
+- Application regression: 38 tests / 487 assertions passed after record ordering changes.
+- Additional chronological-order regression: 1 test / 8 assertions passed, covering
+  patient, doctor and admin appointment lists with deliberately out-of-order inserts.
+- IoT software: 15 tests passed. Navigation regressions and Vite production build passed.
+- Homepage navigation enlarged; welcome ribbon moves left to right without a pause
+  button, respecting the device reduced-motion preference.
+- Historical lists use newest date/time first; operational treatment queues remain FIFO.
+- Local reports, screenshots, test databases and profile uploads are excluded from Git.
+  Profile uploads previously tracked are removed from the current tree only: earlier
+  Git commits may still contain them. No destructive history rewrite was performed.
+- Tracked working files were compared against local configuration secret values:
+  no matches found. This is not a guarantee that all historical secrets are absent.
+- Browser visual review was blocked by browser-session errors. Hardware preview
+  requests timed out during this session; physical QR/height acceptance is pending.
+
+VERIFICATION RECORD — 6 DECEMBER 2026
+- Laravel upgraded to 12.75.0; PHP 8.3.36; PHPUnit 11.5.58.
+- Full application suite: PASS, 38 tests / 487 assertions, SQLite in memory.
+  Booking tests now use a fixed open weekday instead of depending on today's day.
+- IoT Python suite: PASS, 15 tests. Navigation/loader regression: PASS, 6 cases.
+- All Blade templates compile successfully with artisan view:cache.
+- Composer audit --locked: no known security advisories in the updated lock file.
+- Frontend dependency audit: zero vulnerabilities; production Vite build passed.
+- Reference scan: no identical source files and no unreferenced Blade or top-level
+  public CSS/JS candidates found. This is a static check, not proof that every
+  branch of code is required. Keep role-specific screens and hardware modules.
+- Removed obsolete loading-cancel CSS and the always-true scaffold unit test.
+  Kept the homepage smoke test; navigation tests now live in tests/browser.
+- Composer's optimized class-map build stalled on this Windows checkout. Local
+  autoload generation succeeds with optimize-autoloader=false. The host must
+  still complete composer install --no-dev --optimize-autoloader before release.
+- Additional Supabase SQL permission inspection was not executed: automatic
+  approval review reached its usage limit. Do not treat that inspection as passed.
+- NOT YET ACCEPTED: public hosting/domain, host build, persistent storage and
+  sessions, backup restore, mail delivery, HTTPS local preview, physical USB
+  reconnect and offline replay on the chosen hosted domain.
+
+User confirmed first release is FYP / fictional test records. Set APP_ENV=production,
+APP_DEBUG=false and BLOSSOM_DEPLOYMENT_MODE=fyp. This explicitly enables simulated
+checkout while retaining production security. Live banking redirects and reuse
+of live Billplz invoices are blocked in FYP mode. No real money is charged.
+Architecture: PHP/Laravel hosting + existing Singapore Supabase database +
+Cloudflare DNS/proxy or Tunnel. Ordinary Pages/Workers does not execute this PHP
+application unchanged. Do not upload the repository as a static website.
+
+BEFORE A PUBLIC RELEASE
+1. Choose the PHP host and HTTPS domain. Web document root MUST be public/.
+   Never expose .env, .runtime, storage/app, vendor, iot, backups or screenshots.
+2. Keep the existing APP_KEY stable; do not regenerate it on each deployment.
+   Supply private production variables from .env.production.example. Do not
+   publish the local .env or copy DB credentials to a reception-only installer.
+3. Back up PostgreSQL and persistent uploads/private storage. Verify restore.
+   Keep storage/app and public/uploads on persistent disk across deployments.
+4. Install locked dependencies, build frontend assets and retain build output:
+   composer install --no-dev --optimize-autoloader
+   npm ci
+   npm run build
+   php artisan config:cache
+   php artisan view:cache
+   php artisan clinic:deployment-check
+   Do not run demo seeders. Review migrations before applying to production.
+5. Run composer audit and npm audit; resolve supported-runtime/dependency issues.
+   A passing configuration check does not replace these audits.
+6. Use Cloudflare Full (strict) for a TLS origin. Set only actual trusted proxies.
+   Do not cache authenticated HTML, /api/clinic, payments, login or patient data.
+7. For a future clinical release only: configure live Billplz and signed callback. Test callback replay,
+   amount checks, cancelled payments and real settlement before taking money.
+   Simulated checkout is refused in clinical production; only explicit FYP mode permits it.
+8. Configure production Google redirects and clinic mailbox; test delivery and
+   password recovery. Verify all four roles and cross-patient access denial.
+9. Configure the scheduler from routes/console.php on the host, once per minute.
+   Backups, upload execution restrictions, monitoring and rollback must exist.
+10. Test all dashboards on phone/tablet/desktop using fictitious records.
+
+RECEPTION USB IOT
+- Firmware already on the boards runs without VS Code. The PC still runs the
+  Python bridge. It must be powered on and signed in; sleep interrupts reading.
+- After the hosted URL is known, copy .env.iot.example to .env.iot on reception
+  and fill the HTTPS API URL, matching scanner token and current camera key.
+  The bridge prioritizes .env.iot; local development falls back to .env.
+- Run iot/clinic-session/enable-autostart.ps1 once on the reception account.
+  Its task starts at Windows login, permits battery operation and has no
+  default 72-hour execution cutoff. Keep the venv and project paths stable.
+- USB carries data/power. Internet comes from the laptop's Wi-Fi/hotspot.
+  Remote API sync needs internet. Offline outbox data needs later replay testing.
+- Do not expose port 8765 or the raw camera URL to the public internet.
+  The current preview uses reception localhost. A public HTTPS staff page needs
+  browser-approved local access or an authenticated HTTPS preview channel.
+  Configure and test this on the chosen domain; do not disable browser security.
+- Required physical acceptance: restart Windows, plug both USB devices, view
+  camera without zoom, scan valid booking, clear sensor, measure, verify correct
+  visit in database, unplug/replug, logout/login, lose internet, reconnect and
+  confirm no duplicate queue or measurement. Do not claim this until tested.
+- Height currently includes scaled prototype readings. These are not verified
+  clinical human measurements. Calibrate real-height mode before clinical use.
+- Weight hardware may be added later. Leave unavailable weight/BMI empty; never
+  invent weight or treat missing weight as zero.
+
+LOCAL CHECKS ARE NOT PRODUCTION ACCEPTANCE
+Automated tests use SQLite in memory with their own config-cache path. They must
+never migrate/seed the production database. Record test/audit results separately.
+Any blocked review, missing domain/gateway or untested HTTPS preview remains an
+open release condition rather than being silently marked successful.

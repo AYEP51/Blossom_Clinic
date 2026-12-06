@@ -15,25 +15,6 @@ html { color-scheme: light; }
 .public-hero-art .hero-art-card *, .public-hero-art .hero-art-stamp { color: #572d43; }
 .hero-art-halo { background: radial-gradient(circle, #fff9fc 0%, #efd3df 52%, transparent 74%); }
 .blossom-3d-fallback { animation: blossom-turn 42s linear infinite; transform-origin: center; filter: drop-shadow(0 18px 24px #7b3e5940); }
-.clinic-diorama { position: absolute; inset: 0; display: grid; place-items: center; perspective: 1000px; pointer-events: none; }
-.clinic-diorama-shadow { position: absolute; left: 16%; right: 12%; bottom: 17%; height: 25%; border-radius: 50%; background: radial-gradient(ellipse, #70344f5c, transparent 70%); filter: blur(12px); }
-.clinic-building { position: relative; width: 330px; height: 260px; transform-style: preserve-3d; transform: rotateX(12deg) rotateY(22deg); animation: clinic-turn 9s ease-in-out infinite alternate; filter: drop-shadow(18px 30px 25px #753c5850); }
-.clinic-front, .clinic-side, .clinic-roof { position: absolute; border: 2px solid #a96484; backface-visibility: hidden; }
-.clinic-front { inset: 0; overflow: hidden; border-radius: 12px 12px 5px 5px; background: linear-gradient(140deg, #fff7f9, #e8b9cd); transform: translateZ(55px); box-shadow: inset 0 0 0 12px #f9e8ef; }
-.clinic-front::before { position: absolute; top: 0; right: 0; left: 0; height: 24px; background: #9b3d68; content: ''; }
-.clinic-side { top: 8px; right: -60px; width: 62px; height: 252px; display: grid; grid-template-columns: 1fr; align-content: center; gap: 17px; padding: 13px; border-radius: 0 10px 5px 0; clip-path: polygon(0 0, 100% 20px, 100% 100%, 0 100%); background: linear-gradient(140deg, #b6678c, #79355f); transform: translateZ(54px); }
-.clinic-side span, .clinic-windows span { display: block; border: 4px solid #9e5176; border-radius: 8px; background: linear-gradient(135deg, #d7e8e9 0%, #a2cad0 55%, #fff7f9 56%, #c9dce0 59%); box-shadow: inset 0 0 0 2px #e7f3f4; }
-.clinic-roof { top: -36px; left: 0; width: 390px; height: 42px; border-radius: 8px; clip-path: polygon(10% 0, 100% 0, 85% 100%, 0 100%); background: linear-gradient(130deg, #c96d94, #7d2b56); transform: translateZ(54px); }
-.clinic-sign { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; width: 228px; margin: 37px auto 14px; padding: 9px; border: 1px solid #cc9bae; border-radius: 10px; background: #fff8fa; color: #70304f; font-size: .75rem; font-weight: 800; letter-spacing: .13em; line-height: 1.25; box-shadow: 0 5px 13px #78375226; }
-.clinic-sign strong { font-size: 1.1rem; letter-spacing: .22em; }
-.clinic-sign-cross { color: #a72f65; font-size: 2.1rem; line-height: 1; }
-.clinic-windows { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin: 8px 26px 0; height: 64px; }
-.clinic-entry { display: flex; gap: 5px; width: 92px; height: 80px; margin: 7px auto 0; border: 5px solid #9d5478; border-bottom: 0; border-radius: 8px 8px 0 0; background: #a7cbd2; }
-.clinic-entry-door { flex: 1; background: linear-gradient(130deg, #e0eff0aa, #83b5c5aa); border-right: 2px solid #6d8e9e; }
-.clinic-front-base { position: absolute; right: 0; bottom: 0; left: 0; padding: 4px; background: #983c69; color: #fff6fa; text-align: center; font-size: .47rem; font-weight: 800; letter-spacing: .18em; }
-.clinic-planter { position: absolute; bottom: 25%; z-index: 2; display: grid; place-items: center; width: 55px; height: 64px; border-radius: 45% 45% 18% 18%; background: linear-gradient(#e8b3ca 60%, #935374 60%); color: #9e386b; font-size: 2rem; box-shadow: 6px 12px 18px #73345233; }
-.planter-left { left: 15%; }.planter-right { right: 14%; }
-@keyframes clinic-turn { from { transform: rotateX(12deg) rotateY(14deg) translateY(4px); } to { transform: rotateX(16deg) rotateY(29deg) translateY(-6px); } }
 .scroll-bloom { display: block; width: 100%; height: 100%; filter: drop-shadow(0 10px 18px #87375555); transform-origin: center; }
 .story-scene-stage.is-active { opacity: .34; }
 .marketing-page { background: #dfb7ca; }
@@ -77,6 +58,15 @@ html { color-scheme: light; }
 .blossom-loader-label { margin-top: .6rem; text-align: center; font-weight: 700; letter-spacing: .06em; }
 @media (prefers-reduced-motion: reduce) { .blossom-3d-fallback, .journey-step.active .journey-node, .blossom-loader-flower { animation: none; } }
 
+/* The patient journey presents one centred icon and label per stage. */
+.patient-stage-value{font-size:clamp(1.1rem,2vw,1.55rem);line-height:1.2}
+.patient-tracker .journey-scroll{overflow-x:auto}
+.patient-tracker .journey-steps{grid-template-columns:repeat(7,minmax(102px,1fr));min-width:714px}
+.patient-tracker .journey-step{display:flex;min-height:105px;flex-direction:column;align-items:center;justify-content:flex-start;gap:9px;padding:0 5px;text-align:center}
+.patient-tracker .journey-node{width:54px;height:54px;flex:0 0 54px}
+.patient-tracker .journey-step>strong{display:block;grid-column:auto;grid-row:auto;max-width:100%;margin:0;text-align:center;font-size:.82rem;line-height:1.25}
+.patient-tracker .journey-steps::before,.patient-tracker .journey-steps::after{top:26px;bottom:auto;left:7.14%;right:7.14%;width:auto;height:3px}
+
 /* One continuous rose canvas on the public site. Keep cards distinct without white glare. */
 .marketing-page,
 .welcome-intro,
@@ -86,14 +76,14 @@ html { color-scheme: light; }
 .public-visit-section,
 .public-finale-section,
 .public-footer {
-    background: #c986a7;
+    background: #fff7fa;
     color: #371a2c;
 }
 .public-hero {
-    background: radial-gradient(circle at 74% 35%, #e1aec5 0, transparent 45%), #c986a7;
+    background: linear-gradient(115deg, #ffedf5, #fff9fb 72%, #fff);
 }
 .public-header, .public-header.is-scrolled {
-    background: #bf789bfa;
+    background: #fffafcf5;
     border-bottom-color: #92506f;
 }
 .welcome-intro { grid-template-columns: minmax(150px, .55fr) minmax(0, 2.45fr); }
@@ -101,7 +91,7 @@ html { color-scheme: light; }
 .public-care-card,
 .public-journey-cta,
 .public-hero-art .hero-art-card {
-    background: linear-gradient(155deg, #eac0d2, #dfabc2);
+    background: #fff;
     border-color: #ad6b8c;
     color: #3d2031;
     box-shadow: 0 12px 30px #65304a22;
@@ -125,9 +115,9 @@ html { color-scheme: light; }
 .public-footer .public-brand strong, .public-footer .public-brand small,
 .public-footer > p, .public-footer > div a, .public-footer > small { color: #3e2031; }
 .public-footer > small { border-top-color: #975473; }
-.public-journey-section { background: #c986a7; }
-.public-film-section { background: #c986a7; }
-.public-visit-section { background: #c986a7; }
+.public-journey-section { background: #fff7fa; }
+.public-film-section { background: #fff7fa; }
+.public-visit-section { background: #fff7fa; }
 .public-finale-section {
     background: radial-gradient(circle at 50% 24%, #dea9c1 0, transparent 47%), #c986a7;
 }
@@ -171,3 +161,75 @@ html { color-scheme: light; }
 .challenge-close svg { width: 20px; height: 20px; }
 .challenge-back { display: inline-block; margin-top: 18px; color: #5c2141; font-weight: 700; }
 .challenge-status { padding: 10px 14px; border-radius: 10px; background: #d3a3bd; color: #402037; }
+
+.marketing-page .public-header { border-bottom-color: #ead7df; }
+.marketing-page .public-button.light, .marketing-page .public-signup { background: #18625f; color: white; border-color: #18625f; }
+.marketing-page .public-button.light:hover, .marketing-page .public-signup:hover { background: #124b49; }
+.marketing-page :is(a, button):focus-visible { outline: 3px solid #176763; outline-offset: 3px; }
+.marketing-page .public-login { display: inline-flex; align-items: center; gap: .35rem; }
+.marketing-page .public-login svg { width: 1em; height: 1em; }
+.booking-pass .arrival-number { display: block; font-size: clamp(3rem, 8vw, 5.75rem); line-height: 1.05; font-variant-numeric: tabular-nums; color: #195b58; }
+
+/* Role priorities: finance for administration, the selected patient for doctors. */
+.admin-dashboard .admin-profit-priority{grid-column:1/-1;padding:clamp(20px,3vw,34px);background:#fff9fc;align-items:center}
+.admin-dashboard .admin-profit-priority .metric-value{display:block;font-size:clamp(2.4rem,5vw,4.2rem);line-height:1.15;margin:.3rem 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-dashboard .admin-profit-priority.is-profit .metric-value{color:#17634d}
+.admin-dashboard .admin-profit-priority.is-loss .metric-value{color:#a12942}
+.admin-dashboard .admin-profit-priority .muted{font-size:1rem;font-weight:700}
+.doctor-dashboard .clinical-queue-token{font-size:clamp(1.8rem,4vw,2.8rem)}
+
+/* One continuous soft pink canvas, with readable cards and action colours. */
+.marketing-page{background:#fff0f5;color:#392735}
+.marketing-page :is(.public-header,.public-header.is-scrolled,.public-hero,.welcome-intro,.public-care-section,.public-journey-section,.public-film-section,.public-visit-section,.public-finale-section,.public-footer){background:#fff0f5;color:#392735}
+.marketing-page .public-hero-glow{display:none}
+.marketing-page :is(h1,h2,h3,h4){color:#392735;text-wrap:balance}
+.marketing-page :is(h1,h2) em{color:#923a65}
+.marketing-page .public-hero-copy h1{font-size:clamp(2.8rem,6.5vw,6rem);line-height:1.04}
+.marketing-page :is(.welcome-intro-copy h2,.public-section-heading h2,.public-finale-section h2){font-size:clamp(2rem,4.5vw,4rem);line-height:1.12}
+.marketing-page :is(p,.muted,.public-hero-note,.public-footer small){color:#634b5b;line-height:1.7}
+.marketing-page :is(.public-hero-copy>p,.welcome-intro-copy>p,.public-finale-section p){font-size:clamp(1rem,1.25vw,1.15rem)}
+.marketing-page :is(.public-care-card,.welcome-intro-aside,.public-journey-cta){background:#fffafd;border-color:#e5bdcf;color:#392735;box-shadow:0 8px 24px #74344f0a}
+.marketing-page :is(.public-kicker,.public-eyebrow,.public-section-index,.public-care-card h3,.public-journey-rail strong){color:#813255}
+.marketing-page :is(.public-button,.public-signup){background:#18625f;color:#fff;border-color:#18625f}
+.marketing-page :is(.public-button,.public-signup):hover{background:#124b49;color:#fff}
+.marketing-page :is(.public-text-link,.public-inline-link,.public-login){color:#813255}
+
+/* A centered bloom that stays legible during a slow navigation. */
+.blossom-page-loader{display:flex;align-items:center;justify-content:center;min-height:100dvh;text-align:center}
+.blossom-page-loader>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;margin:auto;transform:none}
+.blossom-loader-flower{margin:0;transform-origin:center;animation:blossom-open 1.6s ease-in-out infinite}
+.blossom-loader-label{margin:0;color:#5e2945}
+@keyframes blossom-open{0%,100%{transform:scale(.42) rotate(-18deg);opacity:.55}45%{transform:scale(1.08) rotate(0);opacity:1}70%{transform:scale(1) rotate(12deg);opacity:1}}
+@media(prefers-reduced-motion:reduce){.blossom-loader-flower{animation:none;transform:none}}
+/* Compact clinical dashboards and consistent payment states. */
+.admin-dashboard .admin-profit-priority{grid-column:auto;padding:18px;background:linear-gradient(135deg,#f4fff8,#fff9fc);box-shadow:0 0 22px #27a57520;min-width:0}
+.admin-dashboard .admin-profit-priority .metric-value{font-size:clamp(1.6rem,2.5vw,2.25rem);line-height:1.2;overflow-wrap:anywhere}
+.admin-dashboard .admin-profit-priority.is-loss{background:#fff2f3;box-shadow:0 0 18px #b4231820}
+.profit-comparison{color:#17634d;font-weight:700;margin-top:6px}.profit-comparison.is-down{color:#a12942}
+.admin-dashboard .finance-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-dashboard .finance-chart-legend .legend-profit{background:#168467}.admin-dashboard .finance-chart-legend .legend-expense{background:#c48623}
+.doctor-dashboard .doctor-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.doctor-dashboard .clinical-queue-token{width:auto;min-width:100px;height:64px;padding:0 12px;white-space:nowrap;font-size:1.75rem;line-height:1;font-variant-numeric:tabular-nums}
+.doctor-row-token,.metric-value[data-your-queue],.metric-value[data-now-consulting]{white-space:nowrap;font-variant-numeric:tabular-nums}
+.clinical-patient-copy{min-width:0;overflow-wrap:anywhere}
+.patient-dashboard .appointment-card{align-items:center;gap:18px}.appointment-card+.btn{margin-top:16px}
+.booking-pass-checked-in{display:block;padding:22px}.booking-pass-checked-in .booking-pass-queue-detail{display:none}
+.booking-pass-checked-in .arrival-number{font-size:clamp(2.8rem,6vw,4.5rem);line-height:1.15;white-space:nowrap}
+.booking-pass-checked-in .booking-pass-copy{max-width:none}.booking-pass-checked-in p{margin:8px 0}
+.status-pill[data-status-tone="success"]{background:#dcfce7!important;color:#166534!important;border:1px solid #a7e7bc}
+.status-pill[data-status-tone="danger"]{background:#fee2e2!important;color:#991b1b!important;border:1px solid #fecaca}
+.status-pill[data-status-tone="warning"]{background:#fef3c7!important;color:#854d0e!important;border:1px solid #fde68a}
+.status-pill[data-status-tone="info"]{background:#dbeafe!important;color:#1e40af!important;border:1px solid #bfdbfe}
+.status-pill{line-height:1.35;white-space:normal;text-align:center;vertical-align:middle}.data-table td{vertical-align:middle}
+.search-form{flex-wrap:wrap;gap:10px}.search-form input{min-width:180px}.live-search-status{font-size:.75rem;color:#63505d}
+.payment-workspace{max-width:1000px;margin:0 auto}.payment-workspace .panel{background:#fffafd;padding:24px}
+.payment-steps{display:flex;gap:8px;margin-bottom:18px;padding:12px;background:#fff;border:1px solid #eed6e1;border-radius:14px}
+.payment-steps span{flex:1;padding:10px;text-align:center;border-radius:8px;color:#685360;font-weight:700;font-size:.85rem}
+.payment-steps .current{background:#e4f4ef;color:#17634d}.payment-workspace .detail-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.payment-workspace .detail-item{background:#fff;border:1px solid #efdfE6;border-radius:10px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.payment-workspace .detail-item:last-child strong{font-size:1.4rem;color:#17634d}.payment-workspace .form-grid{grid-template-columns:1fr;max-width:560px}
+.payment-workspace .action-bar{display:flex;flex-wrap:wrap;gap:10px}.payment-workspace .alert-toast{font-size:.85rem;line-height:1.5}
+@media(max-width:650px){.admin-dashboard .admin-stat-grid,.doctor-dashboard .doctor-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .finance-summary{grid-template-columns:1fr}.payment-workspace .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.payment-steps{gap:3px;padding:6px}.payment-steps span{font-size:.72rem;padding:8px 4px}.doctor-dashboard .clinical-queue-token{min-width:76px;font-size:1.3rem}.clinical-patient-summary{gap:10px;padding:12px}.clinical-patient-icon{display:none}}
+@media(max-width:380px){.admin-dashboard .admin-stat-grid,.doctor-dashboard .doctor-stat-grid{grid-template-columns:1fr}}
+
+#patient-booking-form[hidden],#booking-closed-notice[hidden]{display:none!important}

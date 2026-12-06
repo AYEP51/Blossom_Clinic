@@ -1,0 +1,6 @@
+Portal visual refresh: public/css/blossom-portal.css shared by patient, doctor, admin, staff and account pages. UI-only; existing booking, queue, camera and measurement handlers retained.
+Admin financial readouts derive net margin, expense share and mean paid invoice from existing dashboard values. No invented financial data.
+Loader: procedural SVG branch and separately animated petals, inspired by the supplied pink blossom artwork. Transparent vector elements; stem grows first, then individual petals unfold. Reduced-motion support. Starts only on navigation lasting >250ms; does not delay page completion. SVG is not a background-removed copy of the supplied photo.
+Doctor portraits: public/images/homepage/blossom-doctor-portraits.png. Built-in image editing used. Prompt: preserve all three identities, left Ilyana with clasped hands, centre Arif holding a cream clipboard, right Batrisya relaxed three-quarter pose, matching white coats, blush/rose hijabs, cream studio background, no labels or credentials. Hero cutout unchanged.
+
+Palette refinement: bright cream #fff8f5, pure white cards, fresh light pink #ffe2ee, accessible deep rose #b52f67 actions. Avoid muted pink page backgrounds.

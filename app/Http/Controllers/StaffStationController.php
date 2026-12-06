@@ -34,7 +34,7 @@ class StaffStationController extends Controller
             $station = DB::table('iot_stations')->find(1);
         }
         $todayBookings = Appointment::with(['patient', 'queue'])
-            ->whereDate('appointment_date', today())->orderBy('appointment_time')->orderBy('id')->get();
+            ->whereDate('appointment_date', today())->orderByDesc('appointment_time')->orderByDesc('id')->get();
         $appointment = $station?->appointment_id
             ? $todayBookings->firstWhere('id', (int) $station->appointment_id) : null;
         $nowServing = $todayBookings->filter(fn ($visit) => $visit->queue?->called_at?->isToday()
@@ -63,6 +63,7 @@ class StaffStationController extends Controller
             'latest_queue_number' => $latestQueue,
             'today_bookings' => $todayBookings
                 ->map(fn ($visit) => [
+                    'appointment_id' => $visit->id,
                     'queue' => $visit->queue?->queue_number,
                     'name' => $visit->patient?->patient_name ?? 'Patient unavailable',
                     'slot' => $visit->appointment_time?->format('h:i A'),
@@ -73,7 +74,10 @@ class StaffStationController extends Controller
                     'weight_kg' => $visit->weight_kg,
                     'bmi' => $visit->bmi,
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
-                    'sensor_status' => $visit->hasPrototypeHeight() ? 'Prototype estimate saved' : ($visit->vitals_recorded_at ? 'Recorded' : 'Awaiting sensor'),
+                    'sensor_status' => $visit->vitals_recorded_at ? 'Height saved' : 'Awaiting sensor',
+                    'can_resume' => $visit->queue?->check_in_time?->isToday()
+                        && in_array($visit->queue?->queue_status, ['waiting', 'called'], true)
+                        && $visit->height_cm === null && ! $station->appointment_id,
                 ])->values(),
             'patient' => $appointment ? [
                 'name' => $appointment->patient->patient_name,
@@ -103,6 +107,55 @@ class StaffStationController extends Controller
                 'sensor_active' => true, 'status' => 'measuring', 'updated_at' => now(),
             ]);
             return response()->json(['message' => 'Sensors activated. Ask the patient to step away, then stand under the height sensor. Use the scale too when it is installed.']);
+        });
+    }
+
+    public function replayMeasurement(Request $request)
+    {
+        $data = $request->validate([
+            'station_id' => ['required', 'integer', 'in:1'],
+            'qr_code' => ['required', 'string', 'max:42'],
+        ]);
+        return DB::transaction(function () use ($data) {
+            $station = DB::table('iot_stations')->where('id', $data['station_id'])->lockForUpdate()->first();
+            $appointment = $station?->appointment_id ? Appointment::with(['qrCode', 'queue'])->find($station->appointment_id) : null;
+            abort_unless($appointment && $appointment->appointment_date->isToday()
+                && $appointment->qrCode?->status === 'checked_in'
+                && hash_equals($appointment->qrCode->qr_code, strtoupper(trim($data['qr_code'])))
+                && $appointment->queue?->check_in_time?->isToday()
+                && in_array($appointment->queue?->queue_status, ['waiting', 'called'], true)
+                && $appointment->height_cm === null
+                && in_array($station->status, ['scanned', 'measuring'], true), 409,
+                'Offline measurement does not match an active checked-in visit.');
+            DB::table('iot_stations')->where('id', $data['station_id'])->update([
+                'sensor_active' => true, 'status' => 'measuring', 'updated_at' => now(),
+            ]);
+            return response()->json(['message' => 'Queued measurement may now sync.']);
+        });
+    }
+
+    public function resume(Request $request)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
+        return DB::transaction(function () use ($data) {
+            $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
+            abort_if($station->appointment_id && in_array($station->status, ['scanned', 'measuring'], true), 409,
+                'Finish or reset the current patient first.');
+            $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($data['appointment_id'])->lockForUpdate()->first();
+            abort_unless($appointment && $appointment->appointment_date->isToday()
+                && $appointment->qrCode?->status === 'checked_in'
+                && $appointment->queue?->check_in_time?->isToday()
+                && in_array($appointment->queue?->queue_status, ['waiting', 'called'], true)
+                && $appointment->height_cm === null, 409,
+                'Only a checked-in patient awaiting measurement can be resumed.');
+            DB::table('iot_stations')->where('id', 1)->update([
+                'appointment_id' => $appointment->id, 'sensor_active' => false,
+                'status' => 'scanned', 'camera_active' => false, 'qr_visible' => false,
+                'scanned_at' => $appointment->queue->check_in_time,
+                'measured_at' => null, 'updated_at' => now(),
+            ]);
+            return response()->json(['message' => 'Patient selected. Press Activate sensors to measure height.']);
         });
     }
 
@@ -162,7 +215,7 @@ class StaffStationController extends Controller
     public function staffAccounts(Request $request)
     {
         abort_unless($request->user()->role === 'admin', 403);
-        return view('admin.staff.index', ['staff' => User::where('role', 'staff')->orderBy('name')->get()]);
+        return view('admin.staff.index', ['staff' => User::where('role', 'staff')->orderByDesc('created_at')->orderByDesc('id')->get()]);
     }
 
     public function createStaff(Request $request)
@@ -187,6 +240,7 @@ class StaffStationController extends Controller
     {
         abort_unless($request->user()->role === 'staff', 403);
         LocalCameraBridge::ensureRunning($request);
+        app(ClinicStationMaintenance::class)->resetPreviousDay();
         DB::transaction(function () {
             $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
             abort_if(in_array($station->status, ['scanned', 'measuring'], true), 409,

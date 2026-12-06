@@ -22,7 +22,7 @@
     <main class="print-page">
         @empty($download)
             <div class="print-toolbar">
-                <a class="btn btn-secondary" href="{{ $backRoute ?? route('admin.reports.index') }}">Back</a>
+                <a class="btn btn-secondary" href="{{ $backRoute ?? route('admin.reports.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
                 <button class="btn btn-primary" onclick="window.print()">Print {{ $single ? 'Report' : 'All Reports' }}</button>
             </div>
         @endempty

@@ -11,7 +11,7 @@ class ClinicStationMaintenance
     public function resetPreviousDay(?object $station = null): bool
     {
         $station ??= DB::table('iot_stations')->where('id', 1)->first();
-        if (! $station || $station->sensor_active) {
+        if (! $station) {
             return false;
         }
 
@@ -33,7 +33,6 @@ class ClinicStationMaintenance
 
         return DB::table('iot_stations')->where('id', 1)
             ->where('appointment_id', $station->appointment_id)
-            ->where('sensor_active', false)
             ->update([
                 'appointment_id' => null,
                 'sensor_active' => false,

@@ -26,8 +26,8 @@
                 <div class="field"><label>Room</label><input name="room" value="{{ old('room', $queue->room) }}" required></div>
             </div>
             <div class="action-bar">
-                <button class="btn btn-primary" type="submit">Save Queue Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.queue.index') }}">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Queue Detail</button>
+                <a class="btn btn-secondary" href="{{ route('admin.queue.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

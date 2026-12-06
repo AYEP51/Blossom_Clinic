@@ -7,28 +7,14 @@
 @section('content')
     <script src="{{ asset('js/admin-flow.js') }}" defer></script>
     <div class="grid admin-dashboard">
-        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitals, 'vitalsTitle' => 'Latest station measurement'])
-        <section class="role-hero admin-hero">
-            <div class="role-hero-mark"><i data-lucide="flower-2"></i></div>
-            <div class="role-hero-copy">
-                <span class="eyebrow">A clear view of today's care</span>
-                <h2>Welcome to your clinic command centre</h2>
-                <p>Coordinate patient care, your team, and clinic finances from one calm workspace.</p>
-            </div>
-            <div class="role-hero-meta">
-                <span><i data-lucide="calendar-days"></i> {{ now()->format('l, d F Y') }}</span>
-                <span class="hero-live"><i data-lucide="radio"></i> Operations overview</span>
-            </div>
-        </section>
-
         <section class="admin-stat-grid" aria-label="Clinic overview metrics">
+            <article class="metric-card luxury-metric admin-profit-priority {{ $profitMonth < 0 ? 'is-loss' : 'is-profit' }}">
+                <span class="metric-icon"><i data-lucide="{{ $profitMonth < 0 ? 'trending-down' : 'trending-up' }}"></i></span>
+                <div><span class="muted">{{ $profitMonth < 0 ? 'Net loss this month' : 'Net profit this month' }}</span><strong class="metric-value">RM {{ number_format(abs($profitMonth), 2) }}</strong><small class="profit-comparison {{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'is-down' : '' }}">@if($profitChangePercent !== null){{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last month @else No previous-month comparison @endif</small><small>{{ $graphMonth }} {{ $graphYear }}</small></div>
+            </article>
             <article class="metric-card luxury-metric metric-rose">
                 <span class="metric-icon"><i data-lucide="banknote"></i></span>
                 <div><strong class="metric-value">RM {{ number_format($revenueToday, 2) }}</strong><span class="muted">Collected today</span><small>{{ $todayPaymentsCount }} successful payment{{ $todayPaymentsCount === 1 ? '' : 's' }}</small></div>
-            </article>
-            <article class="metric-card luxury-metric metric-sage">
-                <span class="metric-icon"><i data-lucide="chart-no-axes-combined"></i></span>
-                <div><strong class="metric-value">RM {{ number_format($profitMonth, 2) }}</strong><span class="muted">Net this month</span><small>{{ $graphMonth }} {{ $graphYear }}</small></div>
             </article>
             <article class="metric-card luxury-metric metric-amber">
                 <span class="metric-icon"><i data-lucide="receipt"></i></span>
@@ -59,16 +45,6 @@
                 </div>
 
                 <div class="finance-summary">
-                    <div class="finance-summary-primary"><span>Net profit · {{ $graphMonth }}</span><strong>RM {{ number_format($profitMonth, 2) }}</strong>
-                        <small class="finance-change @if($profitChangePercent !== null && $profitChangePercent < 0) down @endif">
-                            <i data-lucide="{{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'trending-down' : 'trending-up' }}"></i>
-                            @if ($profitChangePercent === null)
-                                No positive previous-month baseline
-                            @else
-                                {{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last month
-                            @endif
-                        </small>
-                    </div>
                     <div><span>Collected this month</span><strong>RM {{ number_format($revenueMonth, 2) }}</strong></div>
                     <div><span>Recorded expenses</span><strong>RM {{ number_format($expenseMonth, 2) }}</strong></div>
                     <div><span>Pending collection</span><strong>RM {{ number_format($pendingPaymentTotal, 2) }}</strong></div>
@@ -91,6 +67,11 @@
                         <span><i class="legend-profit"></i> Net profit</span>
                     </div>
                     <div class="finance-chart-detail" aria-live="polite" aria-atomic="true"><span class="finance-detail-pointer" aria-hidden="true">i</span><span>Click any day or month on the chart to view its financial details.</span></div>
+                </div>
+                <div class="finance-readout" aria-label="Financial analysis">
+                    <div><span>Net margin · {{ $graphMonth }}</span><strong>{{ $revenueMonth > 0 ? number_format($profitMonth / $revenueMonth * 100, 1) . '%' : '—' }}</strong><small>Net profit ÷ collected revenue. Recorded entries only.</small></div>
+                    <div><span>Expense share · {{ $graphMonth }}</span><strong>{{ $revenueMonth > 0 ? number_format($expenseMonth / $revenueMonth * 100, 1) . '%' : '—' }}</strong><small>Recorded expenses ÷ collected revenue.</small></div>
+                    <div><span>Average paid invoice · last 30 days</span><strong>{{ $dailyGraph->sum('transactions') > 0 ? 'RM ' . number_format($dailyGraph->sum('revenue') / $dailyGraph->sum('transactions'), 2) : '—' }}</strong><small>Across {{ $dailyGraph->sum('transactions') }} paid transactions.</small></div>
                 </div>
                 <p class="finance-note">Net profit is calculated as successful payments minus expenses entered in the expense ledger. It reflects recorded entries only.</p>
                 <script type="application/json" id="finance-chart-data">@json(['day' => $dailyGraph->values(), 'month' => $monthlyGraph->values()])</script>
@@ -133,7 +114,7 @@
             </article>
         </section>
 
-        <section class="panel management-hub">
+<section class="panel management-hub">
             <div class="panel-title">
                 <div><span class="eyebrow">Connected care team</span><h2>Management hub</h2></div>
                 <span class="muted">Patients, clinicians, appointments and payments in one place</span>
@@ -280,7 +261,7 @@
                 const rows = series[period] || [];
                 const width = Math.max(420, Math.round(root.querySelector('.finance-chart-canvas').getBoundingClientRect().width));
                 const height = 270;
-                const inset = { left: 18, right: 18, top: 20, bottom: 24 };
+                const inset = { left: 62, right: 22, top: 20, bottom: 24 };
                 const values = rows.flatMap(row => [Number(row.revenue), Number(row.expenses), Number(row.profit)]);
                 const low = Math.min(0, ...values);
                 const high = Math.max(1, ...values);
@@ -291,24 +272,25 @@
                 svg.replaceChildren();
                 svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
                 svg.setAttribute('aria-label', period === 'day' ? 'Daily clinic collections, recorded expenses, and net profit' : 'Monthly clinic collections, recorded expenses, and net profit');
-                [0.18, 0.44, 0.70, 0.96].forEach(fraction => {
+                [0, 0.25, 0.5, 0.75, 1].forEach(fraction => {
                     const y = inset.top + (height - inset.top - inset.bottom) * fraction;
                     addSvg('line', { x1: inset.left, y1: y, x2: width - inset.right, y2: y, class: 'finance-gridline' });
+                    const tick = addSvg('text', { x: inset.left - 8, y: y + 4, 'text-anchor': 'end', fill: '#66505d', 'font-size': 11 });
+                    tick.textContent = 'RM ' + (high - range * fraction).toFixed(0);
                 });
 
-                const config = [
-                    { key: 'revenue', color: '#d66c98', klass: 'revenue' },
-                    { key: 'expenses', color: '#a93667', klass: 'expense' },
-                    { key: 'profit', color: '#742448', klass: 'profit' },
-                ];
-                config.forEach(line => {
-                    const points = rows.map((row, index) => `${xAt(index)},${yAt(row[line.key])}`).join(' ');
-                    addSvg('polyline', { points, class: `finance-series-line ${line.klass}`, stroke: line.color });
-                    rows.forEach((row, index) => addSvg('circle', {
-                        cx: xAt(index), cy: yAt(row[line.key]), r: period === 'day' ? 2.6 : 3.8,
-                        class: `finance-series-point ${line.klass}`, fill: line.color,
-                    }));
-                });
+                const barWidth = Math.max(3, Math.min(16, (width - inset.left - inset.right) / Math.max(1, rows.length) * .32));
+                if (rows.length) {
+                    const points = rows.map((row, index) => `${xAt(index)},${yAt(row.profit)}`).join(' ');
+                    addSvg('polygon', { points: `${xAt(0)},${yAt(0)} ${points} ${xAt(rows.length - 1)},${yAt(0)}`, fill: '#168467', 'fill-opacity': '.13' });
+                    rows.forEach((row, index) => {
+                        [['revenue', '#d66c98', -barWidth], ['expenses', '#c48623', 1]].forEach(([key, color, offset]) => {
+                            addSvg('rect', { x: xAt(index) + offset, y: Math.min(yAt(row[key]), yAt(0)), width: barWidth, height: Math.abs(yAt(row[key]) - yAt(0)), fill: color, rx: 2 });
+                        });
+                    });
+                    addSvg('polyline', { points, fill: 'none', stroke: '#168467', 'stroke-width': 3 });
+                    rows.forEach((row, index) => addSvg('circle', { cx: xAt(index), cy: yAt(row.profit), r: 3, fill: '#168467' }));
+                }
 
                 hitLayer.replaceChildren();
                 labels.replaceChildren();
@@ -325,6 +307,8 @@
                     button.setAttribute('aria-label', `Show financial breakdown for ${row.date}`);
                     button.title = `View ${row.date}`;
                     button.addEventListener('click', () => showDetails(row, button));
+                    button.addEventListener('focus', () => showDetails(row, button));
+                    button.addEventListener('mouseenter', () => showDetails(row, button));
                     hitLayer.appendChild(button);
 
                     if (index % interval === 0 || index === rows.length - 1) tickIndexes.add(index);

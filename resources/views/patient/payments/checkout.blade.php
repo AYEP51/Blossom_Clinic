@@ -5,6 +5,8 @@
 @section('page_title', 'Secure FPX Payment')
 
 @section('content')
+<div class="payment-workspace">
+<nav class="payment-steps" aria-label="Payment progress"><span class="current">1 · Select bank</span><span>2 · Confirm payment</span><span>3 · Receipt</span></nav>
 {{-- FPX checkout page: patient selects bank before confirming payment. --}}
 <section class="panel">
     <div class="panel-title">
@@ -12,7 +14,7 @@
             <h2>Blossom Clinic FPX Payment</h2>
             <p class="muted">Settle your consultation invoice to complete your visit.</p>
         </div>
-        <span class="status-pill warning"> Payment BlossomClinic</span>
+        <span class="status-pill warning">Invoice outstanding</span>
     </div>
 
     <div class="detail-grid">
@@ -45,8 +47,8 @@
 
         <div class="form-grid">
             <div class="field">
-                <label>Bank</label>
-                <select name="bank" required>
+                <label for="payment-bank">Bank</label>
+                <select id="payment-bank" name="bank" required>
                     <option value="">-- Choose your bank --</option>
                     @foreach ($banks as $bank)
                         <option value="{{ $bank }}">{{ $bank }}</option>
@@ -55,10 +57,7 @@
             </div>
         </div>
 
-        <div class="alert-toast success" style="margin-top: 12px;">
-            <i data-lucide="shield-check"></i>
-            <strong>This is a simulated FPX payment page for academic demonstration. No real money will be charged.</strong>
-        </div>
+        <p class="muted" style="margin-top:12px;">Test transaction &middot; no real charge.</p>
 
         <div class="action-bar" style="margin-top: 18px;">
             <button class="btn btn-primary" type="submit">
@@ -69,7 +68,8 @@
 
     <form method="POST" action="{{ route('patient.payment.checkout.cancel', $payment) }}" style="margin-top: 12px;">
         @csrf
-        <button class="btn btn-secondary" type="submit">Cancel Payment</button>
+        <button class="btn btn-secondary" type="submit"><i data-lucide="x" aria-hidden="true"></i> Cancel Payment</button>
     </form>
 </section>
+</div>
 @endsection

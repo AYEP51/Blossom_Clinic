@@ -37,7 +37,7 @@
                     <div class="field"><label for="expense_date">Date paid</label><input id="expense_date" name="expense_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('expense_date', $editExpense?->expense_date?->toDateString() ?? today()->toDateString()) }}" required></div>
                     <div class="field"><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Supplier, invoice reference, or other context">{{ old('notes', $editExpense?->notes) }}</textarea></div>
                     <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
-                    @if($editExpense)<a class="btn btn-secondary btn-wide" href="{{ route('admin.expenses.index') }}">Cancel editing</a>@endif
+                    @if($editExpense)<a class="btn btn-secondary btn-wide" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel editing</a>@endif
                 </form>
                 <p class="expense-form-note"><i data-lucide="info"></i> Profit reflects successful payments minus costs entered in this ledger. Add all relevant expenses for a more complete view.</p>
             </article>
@@ -45,7 +45,7 @@
             <article class="panel expense-ledger-panel">
                 <div class="panel-title"><div><span class="eyebrow">{{ $expenseCount }} total records</span><h2>Recent expenses</h2></div><a class="text-link" href="{{ route('admin.dashboard') }}">Financial dashboard <i data-lucide="arrow-up-right"></i></a></div>
                 <form class="search-form expense-search" method="GET" action="{{ route('admin.expenses.index') }}">
-                    <label class="sr-only" for="expense-search">Search expenses</label><i data-lucide="search"></i><input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search title, category, amount or note"><button class="btn btn-secondary btn-small" type="submit">Search</button>
+                    <label class="sr-only" for="expense-search">Search expenses</label><i data-lucide="search"></i><input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search title, category, amount or note"><button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
                     @if($search)<a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>@endif
                 </form>
                 <div class="table-wrap expense-table-wrap">

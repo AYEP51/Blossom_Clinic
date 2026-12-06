@@ -2,13 +2,12 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class ExampleTest extends TestCase
+class HomepageTest extends TestCase
 {
     /**
-     * A basic test example.
+     * The public homepage remains accessible without authentication.
      */
     public function test_the_application_returns_a_successful_response(): void
     {

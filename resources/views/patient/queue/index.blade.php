@@ -47,7 +47,7 @@
             </div>
             <form class="search-form" method="GET" action="{{ route('patient.queue.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search queue number, status, patient, doctor, payment, date, room, QR, or amount">
-                <button class="btn btn-secondary" type="submit">Search</button>
+                <button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>
                 @endif

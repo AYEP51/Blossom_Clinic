@@ -62,7 +62,7 @@ class AdminController extends Controller
 
     public function patients(Request $request)
     {
-        // Patient account page: searchable patient list sorted by ID ascending.
+        // Patient account page: searchable patient list with the newest accounts first by default.
         $search = trim((string) $request->query('search'));
         $idSearch = $this->idSearch($search);
 
@@ -70,7 +70,8 @@ class AdminController extends Controller
             'patients' => Patient::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
                 ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
-                ->orderBy($request->query('sort') === 'name' ? 'patient_name' : 'id')->orderBy('id')
+                ->when($request->query('sort') === 'name', fn ($q) => $q->orderBy('patient_name'))
+                ->orderByDesc('created_at')->orderByDesc('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -168,7 +169,7 @@ class AdminController extends Controller
 
     public function doctors(Request $request)
     {
-        // Doctor account page: searchable doctor list sorted by ID ascending.
+        // Doctor account page: searchable doctor list with the newest accounts first by default.
         $search = trim((string) $request->query('search'));
         $idSearch = $this->idSearch($search);
 
@@ -176,7 +177,8 @@ class AdminController extends Controller
             'doctors' => Doctor::with('user')
                 ->withCount(['appointments', 'medicalRecords'])
                 ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
-                ->orderBy($request->query('sort') === 'name' ? 'doctor_name' : 'id')->orderBy('id')
+                ->when($request->query('sort') === 'name', fn ($q) => $q->orderBy('doctor_name'))
+                ->orderByDesc('created_at')->orderByDesc('id')
                 ->get(),
             'search' => $search,
         ]);
@@ -274,9 +276,8 @@ class AdminController extends Controller
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
             ->when($request->filled('status'), fn ($q) => $q->where('appointment_status', $request->query('status')))
             ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
-            ->orderBy('patient_id')
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
         $appointmentRows = $appointments
             ->groupBy('patient_id')
@@ -284,11 +285,11 @@ class AdminController extends Controller
                 return [
                     'patient' => $items->first()->patient,
                     'appointments' => $items,
-                    'latest' => $items->last(),
-                    'dateRange' => $items->first()->appointment_date->format('M d, Y') . ' - ' . $items->last()->appointment_date->format('M d, Y'),
+                    'latest' => $items->first(),
+                    'dateRange' => $items->last()->appointment_date->format('M d, Y') . ' - ' . $items->first()->appointment_date->format('M d, Y'),
                 ];
             })
-            ->sortBy(fn ($row) => $row['patient']->id)
+            ->sortByDesc(fn ($row) => ($row['latest']->appointment_date->format('Y-m-d') . ' ' . $row['latest']->appointment_time->format('H:i:s')))
             ->values();
 
         return view('admin.appointments.index', [
@@ -419,7 +420,7 @@ class AdminController extends Controller
                     'completedQueues' => $items->where('queue_status', 'completed')->count(),
                 ];
             })
-            ->sortBy(fn ($row) => $row['patient']->id)
+            ->sortByDesc(fn ($row) => $row['latestQueue']->check_in_time ?? $row['latestQueue']->created_at)
             ->values();
 
         return view('admin.queue.index', [
@@ -506,7 +507,7 @@ class AdminController extends Controller
         $payments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
             ->when($request->filled('status'), fn ($q) => $q->where('payment_status', $request->query('status')))
             ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
-            ->orderBy('id')
+            ->orderByDesc('created_at')->orderByDesc('id')
             ->get();
 
         return view('admin.payments.index', [
@@ -643,12 +644,12 @@ class AdminController extends Controller
         // Report page: shows clinic income, doctor workload, and completed reports.
         $paidPayments = Payment::where('payment_status', 'paid')
             ->with(['appointment.patient', 'appointment.doctor'])
-            ->orderBy('payment_date')
-            ->orderBy('id')
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
             ->get();
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
 
         return view('admin.reports.index', [
@@ -673,8 +674,8 @@ class AdminController extends Controller
         return view('admin.reports.print', [
             'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
                 ->whereHas('medicalRecord')
-                ->orderBy('appointment_date')
-                ->orderBy('appointment_time')
+                ->orderByDesc('appointment_date')
+                ->orderByDesc('appointment_time')->orderByDesc('id')
                 ->get(),
             'single' => false,
         ]);
@@ -760,7 +761,7 @@ class AdminController extends Controller
         $today = today();
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue'])
             ->orderByDesc('appointment_date')
-            ->orderByDesc('appointment_time')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
             ->take(8)
             ->get();
         $payments = Payment::with('appointment.patient', 'appointment.doctor')
@@ -878,8 +879,6 @@ class AdminController extends Controller
         })->values();
 
         return [
-            'latestVitals' => Appointment::with('patient')->whereDate('appointment_date', today())
-                ->whereNotNull('vitals_recorded_at')->orderByDesc('vitals_recorded_at')->first(),
             'appointments' => $appointments,
             'payments' => $payments,
             'queues' => $queues,
@@ -974,7 +973,7 @@ class AdminController extends Controller
         }
 
         $file = $request->file('avatar');
-        $filename = 'admin-' . request()->user()->id . '-' . time() . '.' . $file->getClientOriginalExtension();
+        $filename = 'admin-' . request()->user()->id . '-' . time() . '.' . $file->extension();
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . $filename;

@@ -1,36 +1,24 @@
 @php
     $checkpoints = [
-        ['title' => 'Booking', 'icon' => 'calendar-check', 'state' => $progress['bookingState'], 'detail' => $progress['bookingDetail'], 'eta' => $progress['bookingEta']],
-        ['title' => 'Symptom pre-check', 'icon' => 'clipboard-check', 'state' => $progress['symptomState'], 'detail' => $progress['symptomDetail'], 'eta' => 'Before your visit'],
-        ['title' => 'QR check-in & queue', 'icon' => 'scan-line', 'state' => $progress['queueState'], 'detail' => $progress['queueDetail'], 'eta' => $progress['queueEta']],
-        ['title' => 'Height & weight', 'icon' => 'ruler', 'state' => $progress['vitalsState'], 'detail' => $progress['vitalsDetail'], 'eta' => $progress['vitalsEta']],
-        ['title' => 'Consultation', 'icon' => 'stethoscope', 'state' => $progress['consultationState'], 'detail' => $progress['consultationDetail'], 'eta' => $progress['consultationEta']],
-        ['title' => 'Payment', 'icon' => 'credit-card', 'state' => $progress['paymentState'], 'detail' => $progress['paymentDetail'], 'eta' => $progress['paymentEta']],
-        ['title' => 'Complete', 'icon' => 'flag-triangle-right', 'state' => $progress['endState'], 'detail' => $progress['endDetail'], 'eta' => $progress['endEta']],
+        ['title' => 'Booking', 'icon' => 'calendar-check', 'state' => $progress['bookingState']],
+        ['title' => 'Symptom pre-check', 'icon' => 'clipboard-check', 'state' => $progress['symptomState']],
+        ['title' => 'QR check-in', 'icon' => 'scan-line', 'state' => $progress['queueState']],
+        ['title' => 'Height & weight', 'icon' => 'ruler', 'state' => $progress['vitalsState']],
+        ['title' => 'Consultation', 'icon' => 'stethoscope', 'state' => $progress['consultationState']],
+        ['title' => 'Payment', 'icon' => 'credit-card', 'state' => $progress['paymentState']],
+        ['title' => 'Complete', 'icon' => 'flag-triangle-right', 'state' => $progress['endState']],
     ];
 @endphp
 
 
 <section class="panel patient-tracker" data-live-tracker data-progress-url="{{ route('patient.queue.progress', $appointment) }}">
-<section class="panel vitals-panel"><h3>Height, weight & BMI</h3><div class="detail-grid"><div class="detail-item"><span>Height</span><strong>{{ $appointment->displayHeight() }}</strong></div><div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div><div class="detail-item"><span>BMI</span><strong>{{ $appointment->displayBmi() }}</strong></div></div><p class="muted">{{ $appointment->hasPrototypeHeight() ? 'Height is an estimate scaled from a test object, not a measured body height. BMI remains unavailable until weight is measured.' : 'Measurements appear after the clinic station records them. Your doctor will interpret them with your medical history.' }}</p></section>
     <div class="journey-heading">
         <div>
             <span class="eyebrow">Your visit, step by step</span>
             <h2>Your care journey</h2>
-            <p class="muted">Follow each checkpoint from booking through consultation and payment.</p>
         </div>
         <span class="live-indicator"><span></span> Live updates · every 15 sec</span>
     </div>
-
-    @if ($appointment->queue?->check_in_time?->isToday())
-        <div class="queue-daily-summary" role="status" aria-label="Today's checked-in queue">
-            <div><span>QR check-ins today</span><strong data-checked-in-today>{{ $progress['checkedInToday'] }}</strong></div>
-            <div><span>Waiting ahead of you</span><strong data-waiting-ahead>{{ $progress['waitingAhead'] }}</strong></div>
-            <div><span>Total ahead, including consultation</span><strong data-patients-ahead>{{ $progress['patientsAhead'] }}</strong></div>
-            <div><span>Consulting now</span><strong data-now-consulting>{{ $progress['nowServing'] }}</strong></div>
-        </div>
-        <p class="queue-daily-note">Today's counts include only patients checked in by QR. Yesterday's queue is excluded.</p>
-    @endif
 
     @if ($progress['queueStatus'] === 'waiting')
         <div class="queue-position-card" role="status">
@@ -69,20 +57,17 @@
     <span class="journey-scroll-hint"><i data-lucide="move-horizontal"></i> Swipe to follow every checkpoint</span>
     <div class="journey-scroll">
         <div class="journey-steps" style="--journey-progress: {{ $progress['journeyPercent'] }}%" aria-label="Clinic visit checkpoints">
-            @foreach ($checkpoints as $index => $checkpoint)
+            @foreach ($checkpoints as $checkpoint)
                 <div class="journey-step {{ $checkpoint['state'] }}">
                     <span class="journey-node"><i data-lucide="{{ $checkpoint['icon'] }}"></i></span>
-                    <span class="journey-index">0{{ $index + 1 }}</span>
                     <strong>{{ $checkpoint['title'] }}</strong>
-                    <small class="journey-detail">{{ $checkpoint['detail'] }}</small>
-                    <span class="journey-eta"><i data-lucide="clock-3"></i>{{ $checkpoint['eta'] }}</span>
                 </div>
             @endforeach
         </div>
     </div>
 
     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
-        <a class="btn btn-primary" href="{{ route('patient.payment', $appointment) }}">Pay consultation invoice</a>
+        <a class="btn btn-primary" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay consultation invoice</a>
     @endif
     <div class="journey-note"><i data-lucide="info"></i><span>Show your QR first, then complete height and weight measurements. Wait estimates use 10–20 minutes per patient and refresh when the doctor calls the next queue number. Actual wait can vary.</span></div>
 </section>
@@ -96,8 +81,8 @@
                     tracker.dataset.polling = 'true';
 
                     window.setInterval(async () => {
-                        if (!document.body.contains(tracker)) return;
-
+                        if (document.hidden || !document.body.contains(tracker) || window.blossomQueueRequestPending) return;
+                        window.blossomQueueRequestPending = true;
                         try {
                             const response = await fetch(tracker.dataset.progressUrl, {
                                 headers: { Accept: 'text/html' },
@@ -109,10 +94,17 @@
                             const refreshed = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-live-tracker]');
                             if (refreshed) {
                                 tracker.innerHTML = refreshed.innerHTML;
+                                const activeStage = refreshed.querySelector('.journey-step.active > strong')?.textContent?.trim();
+                                const complete = refreshed.querySelector('.journey-step:last-child.done');
+                                document.querySelectorAll('[data-current-stage]').forEach((node) => {
+                                    node.textContent = complete ? 'Complete' : (activeStage || 'Booking');
+                                });
                                 if (window.lucide) window.lucide.createIcons();
                             }
                         } catch (_) {
                             // Keep the last displayed queue state if the clinic connection is unavailable.
+                        } finally {
+                            window.blossomQueueRequestPending = false;
                         }
                     }, 15000);
                 });

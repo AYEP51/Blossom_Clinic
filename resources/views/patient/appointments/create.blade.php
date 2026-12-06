@@ -7,9 +7,9 @@
 @section('content')
     {{-- Booking page: patient chooses an available time slot today. --}}
     @if (empty($timeSlots))
-        <section class="panel"><h2>No booking slots left today</h2><p class="muted">Please return on the next clinic day for available same-day slots. Blossom Clinic accepts bookings Monday to Saturday, 08:00–23:30.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}">View my appointments</a></section>
+        <section class="panel" role="status"><h2>{{ $bookingOpen ? 'No booking slots left today' : 'Bookings are closed' }}</h2><p class="muted">Please book on {{ $nextOpening->format('l, d M Y') }} from 8:00 AM. Bookings open Monday to Saturday, 8:00 AM–11:00 PM, Malaysia time. Last appointment: 10:30 PM.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View my appointments</a></section>
     @else
-    <form class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
+    <form id="patient-booking-form" class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
         <section class="panel">
@@ -70,7 +70,7 @@
                                         <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
                                     @endforeach
                                 </select>
-                                <p class="muted" id="slotHelp">08:00–23:30. Last appointment: 23:00. Arrive and scan your QR before the chosen time; otherwise the booking is cancelled. Past and booked times are unavailable.</p>
+                                <p class="muted" id="slotHelp">08:00–23:00 (Malaysia time). Last appointment: 22:30. Arrive and scan your QR before the chosen time; otherwise the booking is cancelled. Past and booked times are unavailable.</p>
                             </div>
                         </div>
                     </div>
@@ -78,10 +78,11 @@
             </div>
         </section>
 
-        <button class="btn btn-primary" type="submit">Confirm</button>
+        <button class="btn btn-primary" type="submit"><i data-lucide="check" aria-hidden="true"></i> Confirm</button>
     </form>
     @endif
 
+    <section class="panel" id="booking-closed-notice" hidden role="status"><h2>Bookings are closed</h2><p>Please return on the next clinic day from 8:00 AM (Malaysia time).</p></section>
     <script>
         const bookedSlots = @json($bookedSlots);
         const today = @json($today);
@@ -89,9 +90,18 @@
         if (slotSelect) {
             const serverNow = new Date(@json(now()->toIso8601String())).getTime();
             const loadedAt = performance.now();
+            const loadedWallTime = Date.now();
             const slotHelp = document.getElementById('slotHelp');
             const refreshSlots = () => {
-                const earliest = serverNow + (performance.now() - loadedAt) + 10 * 60 * 1000;
+                const currentTime = serverNow + Math.max(performance.now() - loadedAt, Date.now() - loadedWallTime);
+                const closingTime = new Date(`${today}T23:00:00+08:00`).getTime();
+                if (currentTime >= closingTime) {
+                    slotSelect.form.hidden = true;
+                    document.getElementById('booking-closed-notice').hidden = false;
+                    slotSelect.disabled = true;
+                    return;
+                }
+                const earliest = currentTime + 10 * 60 * 1000;
                 const taken = bookedSlots[today] || [];
                 [...slotSelect.options].filter((option) => option.value).forEach((option) => {
                     const slotTime = new Date(`${today}T${option.value}:00+08:00`).getTime();
@@ -103,7 +113,9 @@
                 }
             };
             refreshSlots();
-            window.setInterval(refreshSlots, 15000);
+            window.setInterval(refreshSlots, 1000);
+            window.addEventListener('pageshow', refreshSlots);
+            document.addEventListener('visibilitychange', refreshSlots);
             slotSelect.form.addEventListener('submit', (event) => {
                 refreshSlots();
                 if (!slotSelect.value || slotSelect.disabled) {

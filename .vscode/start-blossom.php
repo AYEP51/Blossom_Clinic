@@ -47,6 +47,8 @@ if (portIsOpen($host, $port)) {
 
 echo "Starting Blossom Clinic with PHP " . PHP_VERSION . "...\n";
 echo "Ctrl+click {$url} when Laravel says the server is running.\n";
-chdir($root);
-passthru(escapeshellarg(PHP_BINARY) . ' artisan serve --host=' . $host . ' --port=' . $port, $exitCode);
+chdir($root . DIRECTORY_SEPARATOR . 'public');
+// Isolate Windows opcode caches so the website and IoT workers cannot contend.
+passthru(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=1 -d opcache.cache_id=blossom-site-' . $port . ' -S ' . $host . ':' . $port
+    . ' -t . ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php', $exitCode);
 exit($exitCode);

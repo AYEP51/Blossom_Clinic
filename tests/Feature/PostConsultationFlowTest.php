@@ -32,8 +32,8 @@ class PostConsultationFlowTest extends TestCase {
   }
   $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
    ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',1)->assertJsonPath('patients_ahead',1);
-  $this->get(route('patient.dashboard'))->assertOk()->assertSee('QR check-ins today')->assertDontSee('Upcoming Appointment');
-  $this->get(route('patient.queue.status',$second))->assertOk()->assertSee('Total ahead, including consultation');
+  $this->get(route('patient.dashboard'))->assertOk()->assertSee('Current visit stage')->assertDontSee('QR check-ins today')->assertDontSee('Upcoming Appointment');
+  $this->get(route('patient.queue.status',$second))->assertOk()->assertSee('Before your turn');
   $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))->assertRedirect();
   $this->actingAs($second->patient->user)->get(route('patient.queue.live',$second))
    ->assertOk()->assertJsonPath('checked_in_today',2)->assertJsonPath('waiting_ahead',0)
@@ -64,6 +64,8 @@ class PostConsultationFlowTest extends TestCase {
   $this->assertDatabaseMissing('users',['id'=>$staff->id]);
  }
  public function test_staff_station_saves_height_without_future_load_cell(): void {
+  // Exercise the entire station journey without the pauses of a physical visit.
+  $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
   $this->travelTo(\Carbon\Carbon::parse('2031-02-05 08:00:00'));
   config(['services.clinic_scanner.token'=>'test-scanner']);
   $patient=User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
@@ -74,15 +76,29 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
   $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
   $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
+  $this->postJson('/api/clinic/station/replay-measurement',[
+   'qr_code'=>'BC-NOT-THE-PATIENT','station_id'=>1,
+  ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
+  $queueNumber = $appointment->queue()->firstOrFail()->queue_number;
+  $this->get(route('staff.station.status'))->assertJsonPath('sensor_active',false);
+  $this->post(route('staff.station.reset'))->assertOk();
+  $this->postJson(route('staff.station.resume'),['appointment_id'=>$appointment->id])->assertOk();
+  $this->get(route('staff.station.status'))->assertJsonPath('status','scanned')->assertJsonPath('sensor_active',false);
+  $this->assertSame($queueNumber,$appointment->queue()->firstOrFail()->queue_number);
   $this->postJson('/api/clinic/station/heartbeat',['camera'=>true,'sensor'=>true,'height_calibrated'=>true,'weight_connected'=>false,'weight_calibrated'=>false,'live_height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
-  $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409);
+  $this->postJson('/api/clinic/station/replay-measurement',[
+   'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,
+  ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  // Retried delivery at the same station is safe and never issues another queue.
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->assertSame(1,$appointment->queue()->count());
   $this->get(route('staff.station.status'))->assertJsonPath('sensor_active',true)->assertJsonPath('height_calibrated',true)->assertJsonPath('weight_connected',false);
   $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',null);
   $this->assertEquals(168.4,$appointment->fresh()->height_cm);
   $this->assertNull($appointment->fresh()->weight_kg);
   $this->assertNull($appointment->fresh()->bmi);
   $this->get(route('staff.station.status'))->assertOk()->assertJsonPath('status','done');
+  $this->postJson(route('staff.station.resume'),['appointment_id'=>$appointment->id])->assertStatus(409);
   $this->get(route('clinic.vitals.latest'))->assertRedirect(route('staff.dashboard'));
   $this->actingAs($patient)->get(route('clinic.vitals.latest'))->assertOk()->assertJsonPath('appointment.height_cm',168.4)->assertJsonPath('appointment.bmi',null);
   $this->travelBack();
@@ -119,6 +135,14 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($doctorUser)->get(route('clinic.vitals.latest'))->assertOk()
    ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
    ->assertJsonPath('appointment.height_cm', null);
+  $this->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id]))
+   ->assertOk()->assertJsonPath('appointment.id',$appointment->id);
+  $this->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id+999]))
+   ->assertOk()->assertJsonPath('appointment',null);
+  $otherDoctor=User::factory()->create(['role'=>'doctor','password'=>'Test-login@123']);
+  $otherDoctor->doctor()->create(['doctor_name'=>'Other Doctor','specialization'=>'General','phone_number'=>'0123456789','email'=>$otherDoctor->email,'room'=>'Room 4']);
+  $this->actingAs($otherDoctor)->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id]))
+   ->assertOk()->assertJsonPath('appointment',null);
   $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
   $this->actingAs($admin)->get(route('clinic.vitals.latest'))->assertOk()
    ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
@@ -166,7 +190,7 @@ class PostConsultationFlowTest extends TestCase {
   $staff=User::factory()->create(['role'=>'staff','password'=>'Test-login@123']);
   $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
   $this->get(route('staff.station.status'))->assertJsonPath('today_bookings.0.scan_status','Awaiting QR');
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'auto_measure'=>true],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('sensor_active',true);
   $a->refresh();$number=$a->queue->queue_number;$this->assertNotEmpty($number);
   $this->get(route('staff.station.status'))->assertJsonPath('patient.queue_number',$number)->assertJsonPath('latest_queue_number',$number)->assertJsonPath('today_bookings.0.queue',$number)->assertJsonPath('camera_active',false);
   foreach([$user,$doctorUser,$admin] as $recipient) $this->assertFalse(\Illuminate\Support\Facades\DB::table('clinic_notifications')->where('user_id',$recipient->id)->where('message','like','%'.$number.'%')->exists());
@@ -185,7 +209,7 @@ class PostConsultationFlowTest extends TestCase {
    'weight_connected'=>true,'weight_calibrated'=>true,
    'height_prototype_mode'=>false,'live_height_cm'=>170,'live_weight_kg'=>65,
   ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
-  $this->post(route('staff.station.activate'))->assertOk();
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'auto_measure'=>true],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('already_checked_in',true)->assertJsonPath('queue_number',$number);
   $this->postJson('/api/clinic/vitals',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'height_cm'=>170,'weight_kg'=>65],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',22.49);
   $this->assertEquals(22.49,$a->fresh()->bmi);
   $this->get(route('admin.dashboard'))->assertRedirect(route('staff.dashboard'));
@@ -245,6 +269,24 @@ class PostConsultationFlowTest extends TestCase {
   $this->assertSame('awaiting_qr_scan',$reserved->fresh()->appointment_status);
   $this->post(route('patient.appointments.store'),['appointment_time'=>'18:00','symptom_details'=>['Fever']])->assertRedirect();
   $this->assertSame('active',$patient->patient->appointments()->latest('id')->firstOrFail()->qrCode->status);
+  $this->travelBack();
+ }
+ public function test_timely_offline_scan_is_reconciled_after_the_slot_once(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 16:40:00'));
+  config(['services.clinic_scanner.token'=>'test-scanner']);
+  $user = User::factory()->create(['role'=>'patient','password'=>'Test-login@123']);
+  $user->patient()->create(['patient_name'=>'Offline Test','ic_number'=>'TEST123456','phone_number'=>'0123456789','email'=>$user->email,'gender'=>'Other']);
+  $this->actingAs($user)->post(route('patient.appointments.store'),['appointment_time'=>'17:00','symptom_details'=>['Fever']])->assertRedirect();
+  $appointment = $user->patient->appointments()->firstOrFail();
+  $headers = ['X-Clinic-Scanner-Key'=>'test-scanner'];
+  $scan = ['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'auto_measure'=>true];
+  $this->travelTo(\Carbon\Carbon::parse('2031-02-05 17:05:00'));
+  app(\App\Services\ClinicNoShowService::class)->expireDue();
+  $this->postJson('/api/clinic/check-in',$scan+['captured_at'=>'2031-02-05T17:01:00+08:00'],$headers)->assertStatus(409);
+  $scan['captured_at'] = '2031-02-05T16:59:00+08:00';
+  $number = $this->postJson('/api/clinic/check-in',$scan,$headers)->assertOk()->assertJsonPath('sensor_active',true)->json('queue_number');
+  $this->postJson('/api/clinic/check-in',$scan,$headers)->assertOk()->assertJsonPath('queue_number',$number);
+  $this->assertNull($appointment->fresh()->missed_check_in_at);
   $this->travelBack();
  }
  public function test_notifications_are_unavailable_and_identity_documents_stay_private(): void {

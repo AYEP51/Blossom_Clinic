@@ -10,10 +10,12 @@ class HostedPaymentGateway
 {
     public function createCheckout(Payment $payment): Payment
     {
+        abort_if(config('deployment.mode') === 'fyp' && $payment->gateway_provider === 'Billplz FPX', 409,
+            'A live gateway invoice cannot be used for an FYP test payment.');
         // Create checkout function: prepares real Billplz FPX or local hosted checkout.
         $payment->loadMissing('appointment.patient', 'appointment.doctor');
 
-        abort_if(! $this->billplzConfigured() && ! app()->environment(['local', 'testing']), 503,
+        abort_if(! $this->billplzConfigured() && ! $this->allowsLocalCheckout(), 503,
             'The clinic payment gateway is not configured. Please contact reception.');
 
         if ($payment->checkout_url && $payment->gateway_provider === 'Billplz FPX') return $payment;
@@ -64,14 +66,21 @@ class HostedPaymentGateway
 
     public function usingLocalCheckout(Payment $payment): bool
     {
+        if ($payment->gateway_provider === 'Billplz FPX') return false;
         // Local checkout check: true when real Billplz keys are not configured.
         return $payment->gateway_provider === 'Blossom Hosted FPX' || ! $this->billplzConfigured();
+    }
+
+    public function allowsLocalCheckout(): bool
+    {
+        return app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
     }
 
     private function billplzConfigured(): bool
     {
         // Billplz setup check: confirms real payment API credentials exist.
-        return filled(config('services.billplz.api_key'))
+        return config('deployment.mode') !== 'fyp'
+            && filled(config('services.billplz.api_key'))
             && filled(config('services.billplz.collection_id'))
             && filled(config('services.billplz.signature_key'));
     }
