@@ -55,3 +55,17 @@ Most shared styling and behavior is plain `public/css/*` and `public/js/*` loade
 ## Release
 
 `composer install --no-dev --optimize-autoloader`, `npm ci`, `npm run build`, then `config:cache`, `view:cache`, and `clinic:deployment-check`. `clinic:deployment-check` requires production mode, HTTPS `APP_URL`, a built manifest, no `public/hot`, and an explicit `BLOSSOM_DEPLOYMENT_MODE` (`fyp` allows simulated checkout; `clinical` requires live gateway credentials).
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as markdown files under `.scratch/<feature>/` in this repo. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each label string equal to its name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
