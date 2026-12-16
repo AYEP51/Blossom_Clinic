@@ -1,11 +1,12 @@
 @php
-    $checkpoints = [
+    $checkpoints = $progress['steps'] ?? [
         ['title' => 'Booking', 'icon' => 'calendar-check', 'state' => $progress['bookingState']],
-        ['title' => 'Symptom pre-check', 'icon' => 'clipboard-check', 'state' => $progress['symptomState']],
         ['title' => 'QR check-in', 'icon' => 'scan-line', 'state' => $progress['queueState']],
         ['title' => 'Height & weight', 'icon' => 'ruler', 'state' => $progress['vitalsState']],
+        ['title' => 'Temperature', 'icon' => 'thermometer', 'state' => $progress['temperatureState'] ?? 'upcoming'],
         ['title' => 'Consultation', 'icon' => 'stethoscope', 'state' => $progress['consultationState']],
         ['title' => 'Payment', 'icon' => 'credit-card', 'state' => $progress['paymentState']],
+        ['title' => 'Medicine', 'icon' => 'pill', 'state' => $progress['medicineState'] ?? 'upcoming'],
         ['title' => 'Complete', 'icon' => 'flag-triangle-right', 'state' => $progress['endState']],
     ];
 @endphp
@@ -14,10 +15,13 @@
 <section class="panel patient-tracker" data-live-tracker data-progress-url="{{ route('patient.queue.progress', $appointment) }}">
     <div class="journey-heading">
         <div>
-            <span class="eyebrow">Your visit, step by step</span>
+            <span class="eyebrow">Your visit, step by step · {{ $progress['serviceTypeLabel'] ?? $appointment->serviceTypeLabel() }}</span>
             <h2>Your care journey</h2>
         </div>
-        <span class="live-indicator"><span></span> Live updates · every 15 sec</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $progress['serviceTypeLabel'] ?? $appointment->serviceTypeLabel() }}</span>
+            <span class="live-indicator"><span></span> Live updates · every 15 sec</span>
+        </div>
     </div>
 
     @if ($progress['queueStatus'] === 'waiting')

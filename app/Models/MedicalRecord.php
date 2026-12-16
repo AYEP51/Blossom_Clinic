@@ -17,14 +17,22 @@ class MedicalRecord extends Model
         'diagnosis',
         'treatment',
         'medicine',
+        'medicine_items',
+        'consultation_fee',
         'notes',
         'prescription_record',
         'follow_up_at',
+        'follow_up_date',
+        'medicine_dispensed_at',
         'record_date',
     ];
 
     protected $casts = [
+        'medicine_items' => 'array',
+        'consultation_fee' => 'decimal:2',
         'follow_up_at' => 'datetime',
+        'follow_up_date' => 'date',
+        'medicine_dispensed_at' => 'datetime',
         'record_date' => 'date',
     ];
 

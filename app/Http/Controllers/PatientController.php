@@ -11,11 +11,13 @@ use App\Services\AppointmentPaymentService;
 use App\Services\ClinicNoShowService;
 use App\Services\HostedPaymentGateway;
 use App\Support\ClinicCodes;
+use App\Support\ClinicHours;
 use App\Support\ClinicInputRules;
 use App\Support\ClinicProfile;
 use App\Support\QueueProgress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -32,7 +34,7 @@ class PatientController extends Controller
 
         $patient = $this->patient();
         $appointments = $patient->appointments()
-            ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
+            ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening'])
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
@@ -44,15 +46,29 @@ class PatientController extends Controller
         $journeyAppointment = $activeAppointment ?? $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status === 'completed');
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
+        $upcomingFollowUps = $patient->medicalRecords()
+            ->with(['doctor', 'appointment'])
+            ->where(function ($query) {
+                $query->whereDate('follow_up_date', '>=', today())
+                    ->orWhere(function ($nested) {
+                        $nested->whereNull('follow_up_date')
+                            ->whereDate('follow_up_at', '>=', today());
+                    });
+            })
+            ->orderByRaw('COALESCE(follow_up_date, DATE(follow_up_at)) ASC')
+            ->get();
 
         return view('patient.dashboard', [
             'patient' => $patient,
             'appointments' => $appointments,
+            'recentAppointments' => $appointments->take(5),
+            'recordsCount' => $patient->medicalRecords()->count(),
             'activeAppointment' => $activeAppointment,
             'activeQueue' => $activeQueue,
             'missedAppointment' => $missedAppointment,
             'journeyAppointment' => $journeyAppointment,
             'journeyProgress' => $journeyProgress,
+            'upcomingFollowUps' => $upcomingFollowUps,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
             'checkedInToday' => $journeyProgress['checkedInToday'] ?? ClinicQueue::whereDate('check_in_time', today())->count(),
             'outstandingPayment' => $appointments
@@ -63,9 +79,9 @@ class PatientController extends Controller
         ]);
     }
 
-    public function createAppointment()
+    public function createAppointment(Request $request)
     {
-        // Booking page: shows today's available time slots and symptoms list.
+        // Booking page: shows today's available 2-hour windows (max 10 patients) and symptoms list.
         app(ClinicNoShowService::class)->expireDue();
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
@@ -77,13 +93,22 @@ class PatientController extends Controller
             ->groupBy(fn ($appointment) => $appointment->appointment_date->format('Y-m-d'))
             ->map(fn ($items) => $items->map(fn ($appointment) => \Carbon\Carbon::parse($appointment->appointment_time)->format('H:i'))->values());
 
+        $slotWindows = ClinicHours::slotWindowSummary($today);
+        $availableWindows = ClinicHours::availableSlotWindows($today);
+        $selectedServiceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : old('service_type', 'outpatient');
+
         return view('patient.appointments.create', [
-            'bookingOpen' => \App\Support\ClinicHours::isOpen(),
-            'nextOpening' => \App\Support\ClinicHours::nextOpening(),
+            'bookingOpen' => ClinicHours::isOpen(),
+            'nextOpening' => ClinicHours::nextOpening(),
             'patient' => $this->patient(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
             'timeSlots' => array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all())),
             'bookedSlots' => $bookedSlots,
+            'slotWindows' => $slotWindows,
+            'availableWindows' => $availableWindows,
+            'selectedServiceType' => $selectedServiceType,
             'today' => $today,
         ]);
     }
@@ -94,7 +119,7 @@ class PatientController extends Controller
         app(ClinicNoShowService::class)->expireDue();
         $patient = $this->patient();
         $search = $request->query('search');
-        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
+        $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening']);
         $this->applyAppointmentSearch($query, $search);
         $appointments = $query->orderByDesc('appointment_date')->orderByDesc('appointment_time')->orderByDesc('id')->get();
 
@@ -109,60 +134,147 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
-        if (! \App\Support\ClinicHours::isOpen()) {
+        if (! ClinicHours::isOpen()) {
             return back()->withErrors(['appointment_time' => 'Bookings are closed. Please book during clinic hours, Monday to Saturday, 8:00 AM–11:00 PM (Malaysia time).']);
         }
-        // Appointment booking function: saves an available same-day clinic slot.
+        // Appointment booking function: reserves a same-day 2-hour window (max 10 patients) or legacy exact slot.
         $today = today()->toDateString();
+        $hasSlotWindow = $request->filled('slot_window');
 
-        $validated = $request->validate([
-            'appointment_time' => ['required', 'date_format:H:i', Rule::in($this->todayTimeSlots())],
+        $rules = [
+            'service_type' => ['nullable', Rule::in(['outpatient', 'medical_checkup'])],
             'symptom_details' => ['required', 'array', 'min:1'],
             'symptom_details.*' => ['string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        ];
+        if ($hasSlotWindow) {
+            $rules['slot_window'] = ['required', Rule::in(array_keys(ClinicHours::SLOT_WINDOWS))];
+            $rules['appointment_time'] = ['nullable', 'date_format:H:i'];
+        } else {
+            $rules['appointment_time'] = ['required', 'date_format:H:i', Rule::in($this->todayTimeSlots())];
+        }
+
+        $validated = $request->validate($rules);
 
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
-        $activeSlotKey = ClinicCodes::activeSlotKey($today, $validated['appointment_time']);
+        $serviceType = $validated['service_type'] ?? 'outpatient';
+        $slotWindow = $hasSlotWindow
+            ? $validated['slot_window']
+            : ClinicHours::windowForTime($validated['appointment_time']);
+
+        if (! $slotWindow || ! isset(ClinicHours::SLOT_WINDOWS[$slotWindow])) {
+            return back()->withErrors(['appointment_time' => 'Please choose a valid clinic time slot between 8:00 AM and 10:00 PM.'])->withInput();
+        }
+
+        $windowSummary = ClinicHours::slotWindowSummary($today)[$slotWindow] ?? null;
+        if ($hasSlotWindow && (! $windowSummary || $windowSummary['is_past'])) {
+            return back()->withErrors(['slot_window' => 'This time slot window has already closed. Please choose an open slot.'])->withInput();
+        }
+        if ($windowSummary && $windowSummary['is_full']) {
+            $errorKey = $hasSlotWindow ? 'slot_window' : 'appointment_time';
+            return back()->withErrors([$errorKey => 'This time slot is full (10/10 patients). Please choose another available slot.'])->withInput();
+        }
+
+        $appointmentTime = $hasSlotWindow
+            ? ClinicHours::SLOT_WINDOWS[$slotWindow]['start']
+            : $validated['appointment_time'];
+        $activeSlotKey = $hasSlotWindow
+            ? null
+            : ClinicCodes::activeSlotKey($today, $validated['appointment_time']);
         $patientId = $this->patient()->id;
-        $appointment = DB::transaction(function () use ($today, $validated, $activeSlotKey, $patientId) {
-            if (Appointment::where('active_slot_key', $activeSlotKey)->lockForUpdate()->exists()) {
-                return null;
-            }
 
-            $appointment = Appointment::create([
-                'patient_id' => $patientId,
-                'doctor_id' => null,
-                'appointment_date' => $today,
-                'appointment_time' => $validated['appointment_time'],
-                'active_slot_key' => $activeSlotKey,
-                'symptom_details' => $validated['symptom_details'],
-                'reason' => $validated['reason'] ?? 'Consultation for selected symptoms',
-                'appointment_status' => 'awaiting_qr_scan',
-            ]);
+        $outcome = Cache::lock("clinic-booking-{$today}-{$slotWindow}", 10)
+            ->block(5, fn () => DB::transaction(function () use ($today, $validated, $serviceType, $slotWindow, $appointmentTime, $activeSlotKey, $patientId, $hasSlotWindow) {
+                if (! $hasSlotWindow && $activeSlotKey && Appointment::where('active_slot_key', $activeSlotKey)->lockForUpdate()->exists()) {
+                    return ['error' => 'This appointment date and time is already booked. Please choose another slot.', 'field' => 'appointment_time'];
+                }
 
-            $appointment->queue()->create([
-                'queue_status' => 'awaiting_scan',
-                'room' => 'Pending doctor',
-            ]);
+                $bookedInWindow = \App\Support\ClinicHours::slotWindowSummary($today)[$slotWindow]['booked'] ?? 0;
 
-            $appointment->qrCode()->create([
-                'patient_id' => $patientId,
-                'qr_code' => ClinicCodes::uniqueQrCode('BC'),
-                'status' => 'active',
-            ]);
+                if ($bookedInWindow >= ClinicHours::SLOT_CAPACITY) {
+                    return [
+                        'error' => 'This time slot is full (10/10 patients). Please choose another available slot.',
+                        'field' => $hasSlotWindow ? 'slot_window' : 'appointment_time',
+                    ];
+                }
 
-            return $appointment;
-        });
+                $appointment = Appointment::create([
+                    'patient_id' => $patientId,
+                    'doctor_id' => null,
+                    'appointment_date' => $today,
+                    'appointment_time' => $appointmentTime,
+                    'slot_window' => $hasSlotWindow ? $slotWindow : null,
+                    'service_type' => $serviceType,
+                    'active_slot_key' => $activeSlotKey,
+                    'symptom_details' => $validated['symptom_details'],
+                    'reason' => $validated['reason'] ?? ($serviceType === 'medical_checkup' ? 'Medical checkup screening' : 'Consultation for selected symptoms'),
+                    'appointment_status' => 'awaiting_qr_scan',
+                ]);
 
-        if (! $appointment) {
+                $appointment->queue()->create([
+                    'queue_status' => 'awaiting_scan',
+                    'room' => 'Pending doctor',
+                ]);
+
+                $appointment->qrCode()->create([
+                    'patient_id' => $patientId,
+                    'qr_code' => ClinicCodes::uniqueQrCode('BC'),
+                    'status' => 'active',
+                ]);
+
+                return ['appointment' => $appointment];
+            }));
+
+        if (isset($outcome['error'])) {
             return back()
-                ->withErrors(['appointment_time' => 'This appointment date and time is already booked. Please choose another slot.'])
+                ->withErrors([$outcome['field'] => $outcome['error']])
                 ->withInput();
         }
 
-        return redirect()->route('patient.queue.status', $appointment);
+        return redirect()->route('patient.queue.status', $outcome['appointment']);
+    }
+
+    public function outpatient()
+    {
+        app(ClinicNoShowService::class)->expireDue();
+        $patient = $this->patient();
+        $appointments = $patient->appointments()
+            ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening'])
+            ->where('service_type', 'outpatient')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
+            ->get();
+        $activeVisit = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status !== 'cancelled');
+
+        return view('patient.outpatient', [
+            'patient' => $patient,
+            'appointments' => $appointments,
+            'activeVisit' => $activeVisit,
+            'progress' => $activeVisit ? QueueProgress::build($activeVisit) : null,
+        ]);
+    }
+
+    public function medicalCheckup()
+    {
+        app(ClinicNoShowService::class)->expireDue();
+        $patient = $this->patient();
+        $appointments = $patient->appointments()
+            ->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening'])
+            ->where('service_type', 'medical_checkup')
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
+            ->get();
+        $activeVisit = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status !== 'cancelled');
+
+        return view('patient.medical-checkup', [
+            'patient' => $patient,
+            'appointments' => $appointments,
+            'activeVisit' => $activeVisit,
+            'progress' => $activeVisit ? QueueProgress::build($activeVisit) : null,
+        ]);
     }
 
     public function payment(Appointment $appointment)
@@ -361,13 +473,16 @@ class PatientController extends Controller
         $patient = $this->patient();
         $record = $medicalRecord?->exists
             ? $medicalRecord
-            : $patient->medicalRecords()->with(['doctor', 'appointment.payment'])->latest('record_date')->first();
+            : $patient->medicalRecords()->with(['doctor', 'appointment.payment', 'appointment.screening'])->latest('record_date')->first();
 
         abort_if($record && $record->patient_id !== $patient->id, 404);
 
+        $record?->load(['doctor', 'appointment.payment', 'appointment.queue', 'appointment.screening']);
+
         return view('patient.records.report', [
             'patient' => $patient,
-            'record' => $record?->load(['doctor', 'appointment.payment', 'appointment.queue']),
+            'record' => $record,
+            'screeningChecklist' => $record?->appointment?->screening?->patientSafeSummary(),
         ]);
     }
 

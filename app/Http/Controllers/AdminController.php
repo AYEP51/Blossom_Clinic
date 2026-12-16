@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AppointmentScreening;
 use App\Models\ClinicExpense;
 use App\Models\ClinicQueue;
 use App\Models\Doctor;
@@ -242,6 +243,10 @@ class AdminController extends Controller
 
     public function updateDoctor(Request $request, Doctor $doctor)
     {
+        if ($request->filled('password') || $request->filled('password_confirmation')) {
+            abort(403, 'Admin cannot edit or change a doctor password.');
+        }
+
         // Update doctor function: saves edited doctor account information.
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
@@ -270,11 +275,15 @@ class AdminController extends Controller
 
     public function appointments(Request $request)
     {
-        // Appointment management page: groups appointment records by patient ID.
+        // Appointment management page: groups appointment records by patient ID with visit type filtering.
         $search = trim((string) $request->query('search'));
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
         $idSearch = $this->idSearch($search);
-        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'medicalRecord'])
+        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening'])
             ->when($request->filled('status'), fn ($q) => $q->where('appointment_status', $request->query('status')))
+            ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
             ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
@@ -296,14 +305,15 @@ class AdminController extends Controller
             'appointments' => $appointments,
             'appointmentRows' => $appointmentRows,
             'search' => $search,
+            'serviceType' => $serviceType,
         ]);
     }
 
     public function showAppointment(Appointment $appointment)
     {
-        // Appointment detail page: shows one appointment with patient, doctor, payment, queue.
+        // Appointment detail page: shows one appointment with patient, doctor, payment, queue, and screening.
         return view('admin.appointments.show', [
-            'appointment' => $appointment->load(['patient', 'doctor', 'payment', 'queue', 'medicalRecord']),
+            'appointment' => $appointment->load(['patient', 'doctor', 'payment', 'queue', 'medicalRecord', 'screening.recorder']),
         ]);
     }
 
@@ -639,45 +649,29 @@ class AdminController extends Controller
         return redirect()->route('admin.payments.index')->with('status', 'Payment record deleted permanently.');
     }
 
-    public function reports()
+    public function reports(Request $request)
     {
-        // Report page: shows clinic income, doctor workload, and completed reports.
-        $paidPayments = Payment::where('payment_status', 'paid')
-            ->with(['appointment.patient', 'appointment.doctor'])
-            ->orderByDesc('payment_date')
-            ->orderByDesc('id')
-            ->get();
-        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
-            ->orderByDesc('appointment_date')
-            ->orderByDesc('appointment_time')->orderByDesc('id')
-            ->get();
+        // Report page: full clinic income, role-based Doctor/Staff/Admin breakdowns by name, and printable reports.
+        return view('admin.reports.index', $this->buildRoleReports($request));
+    }
 
-        return view('admin.reports.index', [
-            'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
-            'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
-            'incomeYear' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->sum('payment_amount'),
-            'paymentByDoctor' => $paidPayments
-                ->groupBy(fn ($payment) => $payment->appointment->doctor?->doctor_name ?? 'Next available doctor')
-                ->map(fn ($items) => $items->sum('payment_amount')),
-            'patientsHandledByDoctor' => $appointments
-                ->where('appointment_status', 'completed')
-                ->groupBy(fn ($appointment) => $appointment->doctor?->doctor_name ?? 'Next available doctor')
-                ->map(fn ($items) => $items->count()),
-            'completedReports' => $appointments->whereNotNull('medicalRecord'),
-            'recentPayments' => $paidPayments->take(8),
-        ]);
+    public function printOverallReport(Request $request)
+    {
+        // Single-page landscape overall report with compact tables across Doctors, Staff, Admins, and Visits.
+        return view('admin.reports.print-overall', $this->buildRoleReports($request));
     }
 
     public function printReports()
     {
         // Print all reports: prepares all completed consultation reports for printing.
         return view('admin.reports.print', [
-            'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord'])
+            'appointments' => Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])
                 ->whereHas('medicalRecord')
                 ->orderByDesc('appointment_date')
                 ->orderByDesc('appointment_time')->orderByDesc('id')
                 ->get(),
             'single' => false,
+            'viewerRole' => 'admin',
         ]);
     }
 
@@ -685,15 +679,16 @@ class AdminController extends Controller
     {
         // Print one report: prepares a selected consultation report for printing.
         return view('admin.reports.print', [
-            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord'])]),
+            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])]),
             'single' => true,
+            'viewerRole' => 'admin',
         ]);
     }
 
     public function downloadReport(Appointment $appointment)
     {
         // Download one report: downloads a selected consultation report file.
-        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord']);
+        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
         abort_if(! $appointment->medicalRecord, 404);
 
         $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.html';
@@ -701,11 +696,136 @@ class AdminController extends Controller
             'appointments' => collect([$appointment]),
             'single' => true,
             'download' => true,
+            'viewerRole' => 'admin',
         ])->render();
 
         return response($html)
             ->header('Content-Type', 'text/html')
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    }
+
+    private function buildRoleReports(Request $request): array
+    {
+        $roleFilter = in_array($request->query('role'), ['all', 'doctor', 'staff', 'admin'], true)
+            ? $request->query('role')
+            : 'all';
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
+        $userName = trim((string) $request->query('user_name'));
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+
+        $paidPayments = Payment::where('payment_status', 'paid')
+            ->with(['appointment.patient', 'appointment.doctor'])
+            ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])
+            ->when($dateFrom, fn ($q) => $q->whereDate('appointment_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('appointment_date', '<=', $dateTo))
+            ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')->orderByDesc('id')
+            ->get();
+
+        $doctorReports = Doctor::orderBy('id')->get()
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'doctor'], true), fn ($col) => $col->filter(fn ($d) => stripos($d->doctor_name, $userName) !== false))
+            ->map(function (Doctor $doctor) use ($appointments) {
+                $docVisits = $appointments->where('doctor_id', $doctor->id)->where('appointment_status', '!=', 'cancelled');
+                $completed = $docVisits->filter(fn ($a) => $a->medicalRecord !== null);
+
+                return [
+                    'name' => $doctor->doctor_name,
+                    'email' => $doctor->email,
+                    'specialization' => $doctor->specialization,
+                    'room' => $doctor->room,
+                    'total_visits' => $docVisits->count(),
+                    'outpatient_count' => $docVisits->filter(fn ($a) => ($a->service_type ?? 'outpatient') === 'outpatient')->count(),
+                    'checkup_count' => $docVisits->where('service_type', 'medical_checkup')->count(),
+                    'completed_count' => $completed->count(),
+                    'follow_ups_count' => $completed->filter(fn ($a) => $a->medicalRecord?->follow_up_date || $a->medicalRecord?->follow_up_at)->count(),
+                    'revenue' => (float) $docVisits->sum(fn ($a) => $a->payment?->payment_status === 'paid' ? (float) $a->payment->payment_amount : 0),
+                ];
+            })->values();
+
+        $screeningsByRecorder = AppointmentScreening::with('appointment')
+            ->when($dateFrom, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->whereDate('appointment_date', '>=', $dateFrom)))
+            ->when($dateTo, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->whereDate('appointment_date', '<=', $dateTo)))
+            ->get()
+            ->groupBy('recorded_by');
+
+        $staffReports = User::where('role', 'staff')->orderBy('id')->get()
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'staff'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false))
+            ->map(function (User $staff) use ($screeningsByRecorder) {
+                $rows = $screeningsByRecorder->get($staff->id, collect());
+
+                return [
+                    'name' => $staff->name,
+                    'email' => $staff->email,
+                    'screenings_recorded' => $rows->count(),
+                    'temperatures_recorded' => $rows->filter(fn ($s) => $s->hasTemperature())->count(),
+                    'checkups_screened' => $rows->filter(fn ($s) => $s->appointment?->service_type === 'medical_checkup')->count(),
+                    'last_recorded_at' => $rows->max('updated_at'),
+                ];
+            })->values();
+
+        $expensesTotal = (float) ClinicExpense::when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
+            ->sum('amount');
+        $paidTotal = (float) $paidPayments->sum('payment_amount');
+        $completedReports = $appointments->filter(fn ($a) => $a->medicalRecord !== null)
+            ->when($userName !== '', function ($col) use ($userName) {
+                return $col->filter(function ($a) use ($userName) {
+                    return stripos((string) $a->doctor?->doctor_name, $userName) !== false
+                        || stripos((string) $a->patient?->patient_name, $userName) !== false
+                        || stripos((string) $a->screening?->recorder?->name, $userName) !== false;
+                });
+            })->values();
+
+        $adminReports = User::where('role', 'admin')->orderBy('id')->get()
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'admin'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false))
+            ->map(fn (User $admin) => [
+                'name' => $admin->name,
+                'email' => $admin->email,
+                'paid_revenue' => $paidTotal,
+                'expenses_total' => $expensesTotal,
+                'net_profit' => $paidTotal - $expensesTotal,
+                'outpatient_total' => $appointments->filter(fn ($a) => ($a->service_type ?? 'outpatient') === 'outpatient')->count(),
+                'checkup_total' => $appointments->where('service_type', 'medical_checkup')->count(),
+                'completed_reports' => $completedReports->count(),
+            ])->values();
+
+        return [
+            'roleFilter' => $roleFilter,
+            'serviceType' => $serviceType,
+            'userName' => $userName,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
+            'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
+            'incomeYear' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->sum('payment_amount'),
+            'paidTotal' => $paidTotal,
+            'expensesTotal' => $expensesTotal,
+            'netProfitTotal' => $paidTotal - $expensesTotal,
+            'outpatientCount' => $completedReports->filter(fn ($a) => ($a->service_type ?? 'outpatient') === 'outpatient')->count(),
+            'medicalCheckupCount' => $completedReports->where('service_type', 'medical_checkup')->count(),
+            'paymentByDoctor' => $paidPayments
+                ->groupBy(fn ($payment) => $payment->appointment->doctor?->doctor_name ?? 'Next available doctor')
+                ->map(fn ($items) => $items->sum('payment_amount')),
+            'patientsHandledByDoctor' => $appointments
+                ->where('appointment_status', 'completed')
+                ->groupBy(fn ($appointment) => $appointment->doctor?->doctor_name ?? 'Next available doctor')
+                ->map(fn ($items) => $items->count()),
+            'doctorReports' => $doctorReports,
+            'staffReports' => $staffReports,
+            'adminReports' => $adminReports,
+            'completedReports' => $completedReports,
+            'recentPayments' => $paidPayments->take(8),
+        ];
     }
 
     public function profile()
@@ -759,7 +879,7 @@ class AdminController extends Controller
     {
         // Dashboard summary data: prepares current clinic operations and financial snapshots.
         $today = today();
-        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue'])
+        $appointments = Appointment::with(['patient', 'doctor', 'payment', 'queue', 'screening'])
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
             ->take(8)
@@ -808,6 +928,14 @@ class AdminController extends Controller
 
         $todayAppointmentsCount = Appointment::whereDate('appointment_date', $today)
             ->where('appointment_status', '!=', 'cancelled')
+            ->count();
+        $outpatientTodayCount = Appointment::whereDate('appointment_date', $today)
+            ->where('appointment_status', '!=', 'cancelled')
+            ->where('service_type', 'outpatient')
+            ->count();
+        $medicalCheckupTodayCount = Appointment::whereDate('appointment_date', $today)
+            ->where('appointment_status', '!=', 'cancelled')
+            ->where('service_type', 'medical_checkup')
             ->count();
         $completedTodayCount = Appointment::whereDate('appointment_date', $today)
             ->where('appointment_status', 'completed')
@@ -901,6 +1029,10 @@ class AdminController extends Controller
             'profitChangePercent' => $profitChangePercent,
             'todayPaymentsCount' => Payment::where('payment_status', 'paid')->whereDate('payment_date', $today)->count(),
             'todayAppointmentsCount' => $todayAppointmentsCount,
+            'outpatientTodayCount' => $outpatientTodayCount,
+            'medicalCheckupTodayCount' => $medicalCheckupTodayCount,
+            'outpatientTotalCount' => Appointment::where('appointment_status', '!=', 'cancelled')->where('service_type', 'outpatient')->count(),
+            'medicalCheckupTotalCount' => Appointment::where('appointment_status', '!=', 'cancelled')->where('service_type', 'medical_checkup')->count(),
             'completedTodayCount' => $completedTodayCount,
             'completionRateToday' => $todayAppointmentsCount === 0 ? 0 : (int) round(($completedTodayCount / $todayAppointmentsCount) * 100),
             'activeQueueCount' => $activeQueueCount,

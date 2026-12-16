@@ -12,7 +12,7 @@ class QueueProgress
 
     public static function build(Appointment $appointment): array
     {
-        $appointment->loadMissing(['payment', 'queue', 'medicalRecord']);
+        $appointment->loadMissing(['payment', 'queue', 'medicalRecord', 'screening']);
 
         $now = now();
         $bookingActive = $appointment->appointment_status !== 'cancelled';
@@ -26,6 +26,7 @@ class QueueProgress
         $completed = $appointment->appointment_status === 'completed' && $settled;
         $medicalRecordReady = (bool) $appointment->medicalRecord;
         $symptomCount = count($appointment->symptom_details ?? []);
+        $screening = $appointment->screening;
 
         $nowServing = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
             ->whereDate('called_at', today())
@@ -79,24 +80,73 @@ class QueueProgress
 
         $bookingState = $bookingActive ? 'done' : 'pending';
         $symptomState = $symptomCount > 0 ? 'done' : 'active';
-        $vitalsState = $appointment->vitals_recorded_at ? 'done' : ($checkedIn && ! $consultationComplete ? 'active' : 'pending');
         $queueState = $checkedIn ? 'done' : ($bookingActive ? 'active' : 'pending');
+        $vitalsDone = (bool) $appointment->vitals_recorded_at;
+        $vitalsState = $vitalsDone ? 'done' : ($checkedIn && ! $consultationComplete ? 'active' : 'pending');
+
+        $tempDone = (bool) ($screening && $screening->hasTemperature());
+        $tempState = $tempDone ? 'done' : ($vitalsDone && ! $consultationComplete ? 'active' : 'pending');
+
+        $bpDone = (bool) ($screening && $screening->hasBloodPressure());
+        $bpState = $bpDone ? 'done' : ($tempDone && ! $consultationComplete ? 'active' : 'pending');
+
+        $urineDone = (bool) ($screening && $screening->hasUrineTest());
+        $urineState = $urineDone ? 'done' : ($bpDone && ! $consultationComplete ? 'active' : 'pending');
+
+        $eyesDone = (bool) ($screening && $screening->hasEyesTest());
+        $eyesState = $eyesDone ? 'done' : ($urineDone && ! $consultationComplete ? 'active' : 'pending');
+
+        $colourDone = (bool) ($screening && $screening->hasColourBlindnessTest());
+        $colourState = $colourDone ? 'done' : ($eyesDone && ! $consultationComplete ? 'active' : 'pending');
+
         $consultationState = $consultationComplete ? 'done' : ($inConsultation ? 'active' : 'pending');
         $paymentState = $settled ? 'done' : ($consultationComplete ? 'active' : 'pending');
+        $medicineState = $settled ? 'done' : ($consultationComplete ? 'active' : 'pending');
         $endState = $completed ? 'done' : 'pending';
 
-        $states = [$bookingState, $symptomState, $queueState, $vitalsState, $consultationState, $paymentState, $endState];
+        if ($appointment->isMedicalCheckup()) {
+            $steps = [
+                ['key' => 'booking', 'title' => 'Booking', 'icon' => 'calendar-check', 'state' => $bookingState],
+                ['key' => 'qr', 'title' => 'QR Check-In', 'icon' => 'scan-line', 'state' => $queueState],
+                ['key' => 'vitals', 'title' => 'Height & Weight', 'icon' => 'ruler', 'state' => $vitalsState],
+                ['key' => 'temperature', 'title' => 'Temperature', 'icon' => 'thermometer', 'state' => $tempState],
+                ['key' => 'blood_pressure', 'title' => 'Blood Pressure', 'icon' => 'heart-pulse', 'state' => $bpState],
+                ['key' => 'urine', 'title' => 'Urine Test', 'icon' => 'flask-conical', 'state' => $urineState],
+                ['key' => 'eyes', 'title' => 'Eyes Test', 'icon' => 'eye', 'state' => $eyesState],
+                ['key' => 'colour_blindness', 'title' => 'Colour Blindness', 'icon' => 'palette', 'state' => $colourState],
+                ['key' => 'consultation', 'title' => 'Consultation', 'icon' => 'stethoscope', 'state' => $consultationState],
+                ['key' => 'payment', 'title' => 'Payment', 'icon' => 'credit-card', 'state' => $paymentState],
+                ['key' => 'medicine', 'title' => 'Medicine', 'icon' => 'pill', 'state' => $medicineState],
+                ['key' => 'complete', 'title' => 'Complete', 'icon' => 'flag-triangle-right', 'state' => $endState],
+            ];
+        } else {
+            $steps = [
+                ['key' => 'booking', 'title' => 'Booking', 'icon' => 'calendar-check', 'state' => $bookingState],
+                ['key' => 'qr', 'title' => 'QR Check-In', 'icon' => 'scan-line', 'state' => $queueState],
+                ['key' => 'vitals', 'title' => 'Height & Weight', 'icon' => 'ruler', 'state' => $vitalsState],
+                ['key' => 'temperature', 'title' => 'Temperature', 'icon' => 'thermometer', 'state' => $tempState],
+                ['key' => 'consultation', 'title' => 'Consultation', 'icon' => 'stethoscope', 'state' => $consultationState],
+                ['key' => 'payment', 'title' => 'Payment', 'icon' => 'credit-card', 'state' => $paymentState],
+                ['key' => 'medicine', 'title' => 'Medicine', 'icon' => 'pill', 'state' => $medicineState],
+                ['key' => 'complete', 'title' => 'Complete', 'icon' => 'flag-triangle-right', 'state' => $endState],
+            ];
+        }
+
         $progressIndexes = [];
-        foreach ($states as $index => $state) {
-            if (in_array($state, ['active', 'done'], true)) {
+        foreach ($steps as $index => $step) {
+            if (in_array($step['state'], ['active', 'done'], true)) {
                 $progressIndexes[] = $index;
             }
         }
         $journeyPercent = $progressIndexes
-            ? (int) round((max($progressIndexes) / (count($states) - 1)) * 100)
+            ? (int) round((max($progressIndexes) / (count($steps) - 1)) * 100)
             : 0;
 
         return [
+            'serviceType' => $appointment->service_type ?? 'outpatient',
+            'serviceTypeLabel' => $appointment->serviceTypeLabel(),
+            'steps' => $steps,
+            'screeningSummary' => $screening?->patientSafeSummary(),
             'paid' => $settled,
             'queueNumber' => $queue?->queue_number,
             'queueStatus' => $queueStatus,
@@ -150,11 +200,17 @@ class QueueProgress
                 $completed => 'Finished',
                 default => 'Pending',
             },
+            'temperatureState' => $tempState,
+            'bpState' => $bpState,
+            'urineState' => $urineState,
+            'eyesState' => $eyesState,
+            'colourBlindnessState' => $colourState,
             'consultationState' => $consultationState,
             'consultationDetail' => $consultationComplete ? 'Doctor completed consultation' : ($inConsultation ? 'Doctor is with you' : 'Based on live queue'),
             'paymentState' => $paymentState,
             'paymentDetail' => $settled ? 'Invoice paid' : ($consultationComplete ? 'Invoice ready · pay now' : 'After consultation'),
             'paymentEta' => $settled ? 'Paid' : ($consultationComplete ? 'Pay now' : 'After consultation'),
+            'medicineState' => $medicineState,
             'endState' => $endState,
             'endDetail' => $endState === 'done' ? 'Visit complete' : 'After payment',
             'endEta' => $endState === 'done' ? 'Complete' : 'Last checkpoint',

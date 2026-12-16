@@ -28,54 +28,7 @@
         @endempty
 
         @foreach ($appointments as $appointment)
-            <section class="report-sheet print-report">
-                <div class="report-header">
-                    <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
-                    <div>
-                        <h2>Consultation Report</h2>
-                        <p class="muted">{{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</p>
-                    </div>
-                </div>
-
-                <div class="report-grid">
-                    <div class="report-section">
-                        <h3>Patient</h3>
-                        <p><strong>Name:</strong> {{ $appointment->patient->patient_name }}</p>
-                        <p><strong>IC:</strong> {{ $appointment->patient->ic_number }}</p>
-                        <p><strong>Phone:</strong> {{ $appointment->patient->phone_number }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Doctor</h3>
-                        <p><strong>Name:</strong> {{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</p>
-                        <p><strong>Specialization:</strong> {{ $appointment->doctor?->specialization ?? 'Assigned by queue' }}</p>
-                        <p><strong>Room:</strong> {{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Diagnosis</h3>
-                        <p>{{ $appointment->medicalRecord?->diagnosis ?? '-' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Medicine</h3>
-                        <p>{{ $appointment->medicalRecord?->medicine ?? '-' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Treatment</h3>
-                        <p>{{ $appointment->medicalRecord?->treatment ?? '-' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Prescription</h3>
-                        <p>{{ $appointment->medicalRecord?->prescription_record ?? '-' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Payment</h3>
-                        <p>{{ $appointment->payment?->payment_status ?? 'pending' }}</p>
-                    </div>
-                    <div class="report-section">
-                        <h3>Follow Up</h3>
-                        <p>{{ $appointment->medicalRecord?->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</p>
-                    </div>
-                </div>
-            </section>
+            @include('reports.clinical-report', ['appointment' => $appointment, 'viewerRole' => $viewerRole ?? 'admin'])
         @endforeach
     </main>
 </body>

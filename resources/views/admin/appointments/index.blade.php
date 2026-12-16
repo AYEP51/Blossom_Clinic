@@ -13,8 +13,13 @@
         </div>
         <form class="search-form" method="GET" action="{{ route('admin.appointments.index') }}">
             <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient, doctor, symptoms, date, queue, status, or reason">
+            <select name="service_type" aria-label="Filter visit type">
+                <option value="">All visit types</option>
+                <option value="outpatient" @selected(($serviceType ?? null) === 'outpatient')>Outpatient</option>
+                <option value="medical_checkup" @selected(($serviceType ?? null) === 'medical_checkup')>Medical Checkup</option>
+            </select>
             <select name="status" aria-label="Filter status"><option value="">All statuses</option><option value="booked" @selected(request("status") === "booked")>Booked</option><option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option><option value="waiting" @selected(request("status") === "waiting")>Waiting</option><option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option><option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option><option value="completed" @selected(request("status") === "completed")>Completed</option><option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option></select><button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
-            @if ($search || request("status"))
+            @if ($search || request("status") || ($serviceType ?? null))
                 <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
             @endif
         </form>
@@ -55,12 +60,13 @@
                                             <table class="data-table compact-table">
                                                 <thead>
                                                     <tr>
-                                                        <th>Date / Time</th>
+                                                        <th>Date / Slot</th>
+                                                        <th>Visit Type</th>
                                                         <th>Doctor</th>
                                                         <th>Symptoms</th>
-                                                        <th>Payment</th>
+                                                        <th>Fee &amp; Payment</th>
                                                         <th>Queue</th>
-                                                        <th>Height / Weight / BMI</th>
+                                                        <th>Metrics &amp; Temp</th>
                                                         <th>Status</th>
                                                         <th>Actions</th>
                                                     </tr>
@@ -68,12 +74,18 @@
                                                 <tbody>
                                                     @foreach ($row['appointments'] as $appointment)
                                                         <tr>
-                                                            <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span></td>
+                                                            <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                                            <td><span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
                                                             <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                                            <td><span class="status-pill">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
+                                                            <td>
+                                                                @if ($appointment->payment)
+                                                                    <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong><br>
+                                                                @endif
+                                                                <span class="status-pill">{{ $appointment->payment?->payment_status ?? 'pending' }}</span>
+                                                            </td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                            <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
+                                                            <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}<br><span class="muted">Temp: {{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</span></td>
                                                             <td><span class="status-pill">{{ $appointment->careStatus() }}</span></td>
                                                             <td class="action-bar">
                                                                 <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>

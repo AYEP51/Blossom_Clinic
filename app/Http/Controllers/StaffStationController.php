@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AppointmentScreening;
 use App\Models\User;
 use App\Services\ClinicNoShowService;
 use App\Services\ClinicStationMaintenance;
@@ -33,7 +34,7 @@ class StaffStationController extends Controller
         if (app(ClinicStationMaintenance::class)->resetPreviousDay($station)) {
             $station = DB::table('iot_stations')->find(1);
         }
-        $todayBookings = Appointment::with(['patient', 'queue'])
+        $todayBookings = Appointment::with(['patient', 'queue', 'screening'])
             ->whereDate('appointment_date', today())->orderByDesc('appointment_time')->orderByDesc('id')->get();
         $appointment = $station?->appointment_id
             ? $todayBookings->firstWhere('id', (int) $station->appointment_id) : null;
@@ -64,30 +65,40 @@ class StaffStationController extends Controller
             'today_bookings' => $todayBookings
                 ->map(fn ($visit) => [
                     'appointment_id' => $visit->id,
+                    'service_type' => $visit->service_type ?? 'outpatient',
+                    'service_type_label' => $visit->serviceTypeLabel(),
                     'queue' => $visit->queue?->queue_number,
                     'name' => $visit->patient?->patient_name ?? 'Patient unavailable',
-                    'slot' => $visit->appointment_time?->format('h:i A'),
+                    'slot' => $visit->slotWindowLabel(),
                     'arrived_at' => $visit->queue?->check_in_time?->format('h:i A'),
                     'height_cm' => $visit->height_cm,
                     'height_source' => $visit->height_source,
                     'prototype_demo_height_cm' => $visit->prototype_demo_height_cm,
                     'weight_kg' => $visit->weight_kg,
                     'bmi' => $visit->bmi,
+                    'screening' => $visit->screening?->clinicalSummary(),
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
                     'sensor_status' => $visit->vitals_recorded_at ? 'Height saved' : 'Awaiting sensor',
                     'can_resume' => $visit->queue?->check_in_time?->isToday()
                         && in_array($visit->queue?->queue_status, ['waiting', 'called'], true)
                         && $visit->height_cm === null && ! $station->appointment_id,
+                    'can_select' => $visit->queue?->check_in_time?->isToday()
+                        && in_array($visit->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true)
+                        && $visit->appointment_status !== 'cancelled',
                 ])->values(),
             'patient' => $appointment ? [
                 'name' => $appointment->patient->patient_name,
                 'appointment_id' => $appointment->id,
+                'service_type' => $appointment->service_type ?? 'outpatient',
+                'service_type_label' => $appointment->serviceTypeLabel(),
+                'slot_label' => $appointment->slotWindowLabel(),
                 'queue_number' => $appointment->queue?->queue_number,
                 'height_cm' => $appointment->height_cm,
                 'height_source' => $appointment->height_source,
                 'prototype_demo_height_cm' => $appointment->prototype_demo_height_cm,
                 'weight_kg' => $appointment->weight_kg,
                 'bmi' => $appointment->bmi,
+                'screening' => $appointment->screening?->clinicalSummary(),
             ] : null,
         ]);
     }
@@ -157,6 +168,118 @@ class StaffStationController extends Controller
             ]);
             return response()->json(['message' => 'Patient selected. Press Activate sensors to measure height.']);
         });
+    }
+
+    public function selectPatient(Request $request)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
+
+        return DB::transaction(function () use ($data) {
+            DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
+            $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($data['appointment_id'])->lockForUpdate()->first();
+            abort_unless($appointment && $appointment->appointment_date->isToday()
+                && $appointment->queue?->check_in_time?->isToday()
+                && $appointment->appointment_status !== 'cancelled', 409,
+                'Only checked-in patients for today can be loaded into screening.');
+
+            DB::table('iot_stations')->where('id', 1)->update([
+                'appointment_id' => $appointment->id,
+                'sensor_active' => false,
+                'camera_active' => false,
+                'qr_visible' => false,
+                'status' => $appointment->height_cm !== null ? 'done' : 'scanned',
+                'scanned_at' => $appointment->queue->check_in_time,
+                'measured_at' => $appointment->vitals_recorded_at,
+                'updated_at' => now(),
+            ]);
+
+            return response()->json(['message' => 'Patient loaded for screening station.']);
+        });
+    }
+
+    public function saveScreeningStep(Request $request, Appointment $appointment, string $step)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+
+        $allowedSteps = $appointment->isMedicalCheckup()
+            ? ['temperature', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
+            : ['temperature'];
+
+        abort_unless(in_array($step, $allowedSteps, true), 422, 'This screening step is not applicable to '.$appointment->serviceTypeLabel().'.');
+
+        $payload = match ($step) {
+            'temperature' => [
+                'temperature_c' => $request->validate(['temperature_c' => ['required', 'numeric', 'between:30,45']])['temperature_c'],
+                'temperature_recorded_at' => now(),
+            ],
+            'blood_pressure' => (function () use ($request) {
+                $data = $request->validate([
+                    'blood_pressure_systolic' => ['required_without:bp_systolic', 'integer', 'between:50,260'],
+                    'bp_systolic' => ['required_without:blood_pressure_systolic', 'integer', 'between:50,260'],
+                    'blood_pressure_diastolic' => ['required_without:bp_diastolic', 'integer', 'between:30,180'],
+                    'bp_diastolic' => ['required_without:blood_pressure_diastolic', 'integer', 'between:30,180'],
+                    'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
+                    'bp_notes' => ['nullable', 'string', 'max:255'],
+                ]);
+
+                return [
+                    'bp_systolic' => $data['bp_systolic'] ?? $data['blood_pressure_systolic'],
+                    'bp_diastolic' => $data['bp_diastolic'] ?? $data['blood_pressure_diastolic'],
+                    'pulse_bpm' => $data['pulse_bpm'] ?? null,
+                    'bp_notes' => $data['bp_notes'] ?? null,
+                    'bp_recorded_at' => now(),
+                ];
+            })(),
+            'urine_test' => (function () use ($request) {
+                $data = $request->validate([
+                    'urine_test_result' => ['required_without:urine_result', 'string', 'max:120'],
+                    'urine_result' => ['required_without:urine_test_result', 'string', 'max:120'],
+                    'urine_test_notes' => ['nullable', 'string', 'max:255'],
+                    'urine_notes' => ['nullable', 'string', 'max:255'],
+                ]);
+
+                return [
+                    'urine_result' => $data['urine_result'] ?? $data['urine_test_result'],
+                    'urine_notes' => $data['urine_notes'] ?? $data['urine_test_notes'] ?? null,
+                    'urine_recorded_at' => now(),
+                ];
+            })(),
+            'eyes_test' => (function () use ($request) {
+                $data = $request->validate([
+                    'eyes_test_left' => ['required_without:eyes_left', 'string', 'max:60'],
+                    'eyes_left' => ['required_without:eyes_test_left', 'string', 'max:60'],
+                    'eyes_test_right' => ['required_without:eyes_right', 'string', 'max:60'],
+                    'eyes_right' => ['required_without:eyes_test_right', 'string', 'max:60'],
+                    'eyes_test_notes' => ['nullable', 'string', 'max:255'],
+                    'eyes_notes' => ['nullable', 'string', 'max:255'],
+                ]);
+
+                return [
+                    'eyes_left' => $data['eyes_left'] ?? $data['eyes_test_left'],
+                    'eyes_right' => $data['eyes_right'] ?? $data['eyes_test_right'],
+                    'eyes_notes' => $data['eyes_notes'] ?? $data['eyes_test_notes'] ?? null,
+                    'eyes_recorded_at' => now(),
+                ];
+            })(),
+            'colour_blindness' => [
+                'colour_blindness_result' => $request->validate(['colour_blindness_result' => ['required', 'string', 'max:120']])['colour_blindness_result'],
+                'colour_blindness_notes' => $request->validate(['colour_blindness_notes' => ['nullable', 'string', 'max:255']])['colour_blindness_notes'] ?? null,
+                'colour_blindness_recorded_at' => now(),
+            ],
+        };
+
+        $payload['recorded_by'] = $request->user()->id;
+
+        $screening = AppointmentScreening::updateOrCreate(
+            ['appointment_id' => $appointment->id],
+            $payload
+        );
+
+        return response()->json([
+            'message' => ucfirst(str_replace('_', ' ', $step)).' saved to Supabase.',
+            'screening' => $screening->fresh()->clinicalSummary(),
+        ]);
     }
 
     public function reset(Request $request)

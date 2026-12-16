@@ -22,6 +22,8 @@
             ['label' => 'Dashboard', 'route' => route('patient.dashboard'), 'match' => 'patient.dashboard', 'icon' => 'layout-dashboard'],
             ['label' => 'My Appointments', 'route' => route('patient.appointments.index'), 'match' => 'patient.appointments.index', 'icon' => 'calendar-check'],
             ['label' => 'Book Appointment', 'route' => route('patient.appointments.create'), 'match' => 'patient.appointments.create|patient.appointments.store', 'icon' => 'calendar-plus'],
+            ['label' => 'Outpatient', 'route' => route('patient.outpatient'), 'match' => 'patient.outpatient', 'icon' => 'stethoscope'],
+            ['label' => 'Medical Checkup', 'route' => route('patient.medical-checkup'), 'match' => 'patient.medical-checkup', 'icon' => 'clipboard-plus'],
             ['label' => 'My Queue', 'route' => route('patient.queue.index'), 'match' => 'patient.queue.*', 'icon' => 'list-ordered'],
             ['label' => 'Payments', 'route' => route('patient.payments.index'), 'match' => 'patient.payments.*|patient.payment*', 'icon' => 'credit-card'],
             ['label' => 'Medical Records', 'route' => route('patient.records.index'), 'match' => 'patient.records.*', 'icon' => 'file-heart'],
@@ -89,6 +91,10 @@
                         </a>
                     @endforeach
                 </nav>
+                <div class="sidebar-footer-card" aria-hidden="true">
+                    <strong>Your Health, Our Priority</strong>
+                    <span>Bloom with love, heal with heart ✿</span>
+                </div>
                 <div class="sidebar-blossom-motif" aria-hidden="true">
                     <span class="motif-flower">✿</span><span class="motif-heart">♡</span><span class="motif-sparkle">✧</span>
                 </div>
@@ -102,6 +108,10 @@
                     <h1 class="page-title">@yield('page_title', $displayName)</h1>
                 </div>
                 <div class="topbar-actions">
+                    <form class="topbar-search" method="GET" action="{{ route('clinic.search') }}" role="search" aria-label="Quick clinic search">
+                        <i data-lucide="search" aria-hidden="true" style="width:15px;height:15px;color:#9d6b82;"></i>
+                        <input name="q" value="{{ request('q') }}" placeholder="Search...">
+                    </form>
                     <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
                     <details class="profile-menu">
                         <summary class="user-chip">
@@ -112,7 +122,10 @@
                                     {{ $initials }}
                                 @endif
                             </span>
-                            <span>{{ $displayName }}</span>
+                            <span style="text-align:left;line-height:1.2;">
+                                <span style="display:block;">{{ $displayName }}</span>
+                                <small style="display:block;font-size:.66rem;text-transform:capitalize;color:#8c6378;">{{ $user->role }}</small>
+                            </span>
                         </summary>
                         <div class="dropdown-panel">
                             <a class="dropdown-link" href="{{ route('account.settings') }}"><i data-lucide="settings"></i> Profile Settings</a>

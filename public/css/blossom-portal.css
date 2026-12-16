@@ -37,21 +37,213 @@ body.clinic-portal,body.clinic-station{--rose:#b52f67;--rose-dark:#92234f;--rose
 @media(max-width:480px){.finance-readout{grid-template-columns:1fr}.finance-readout>div{display:grid;grid-template-columns:1fr auto;gap:5px}.finance-readout small{grid-column:1/-1}.clinic-portal .search-form .btn{flex:1}.clinic-portal .data-table td{padding:12px}.clinic-station .header-actions{gap:.6rem;flex-wrap:wrap}}
 .clinic-portal :is(.metric-value,.metric-card strong,.data-table,.btn,.muted,.finance-summary,.finance-readout,.operations-panel,.booking-pass-copy,.clinical-patient-copy){font-family:'Segoe UI',system-ui,sans-serif}
 .clinic-portal .admin-live-summary span,.clinic-portal .admin-consulting-list>div{background:#fff9f7;border-color:#efdee5;color:#604353;border-radius:12px}
-/* Clear rose contrast, inspired by the sign-in screen; preserve its photograph. */
-body.clinic-portal:not(.auth-page),body.clinic-station{--bg:#fff0f5;--rose:#b52f67;--rose-dark:#92234f;--ink:#452237;--muted:#614958;--line:#dba4bd;background:#fff0f5;color:#452237}
-.clinic-portal .app-shell,.clinic-portal .content-shell{background:#fff0f5}
-.clinic-portal .sidebar{background:#fce2ed;border-right-color:#dba4bd}
-.clinic-portal .topbar,.clinic-station .station-header{background:#f9dce8;border-bottom-color:#dba4bd}
-.clinic-portal .nav-link{color:#593047}.clinic-portal .nav-link:hover{background:#f5cddd;color:#752247}
-.clinic-portal .nav-link.active{background:#b52f67;border-color:#b52f67;color:#fff}
-.clinic-portal :is(.panel,.metric-card,.booking-pass,.journey-card,.settings-card),.clinic-station .card{border-color:#dbb5c6;box-shadow:0 5px 20px #7627470a}
-.clinic-portal :is(.page-title,h2,h3,h4){color:#452237}
-.clinic-portal .muted,.clinic-portal .metric-card small,.clinic-station .intro p{color:#614958}
-.clinic-portal :is(.metric-icon,.welcome-icon,.journey-current-icon,.management-icon){background:#f9dce8;color:#92234f}
-.clinic-portal .data-table th{background:#f9dce8;color:#593047;border-bottom-color:#dba4bd}
-.clinic-portal .data-table td{color:#452237}.clinic-portal .data-table tbody tr:hover{background:#fff0f5}
-.clinic-portal :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-color:#c796ac;color:#452237;background:#fff9fc}
-.clinic-portal .btn-secondary{border-color:#c796ac;color:#842d58;background:#fff9fc}
-.clinic-portal .finance-period-tabs,.clinic-station :is(.measure-grid>div,.queue-strip>div){background:#fce2ed;border-color:#dba4bd}
-.clinic-portal .admin-profit-priority{border-color:#9bceb2;background:#f0fbf4}
-.clinic-portal .admin-profit-priority.is-loss{border-color:#e5a5b0;background:#fff0f1}
+/* Clear pastel-sakura design system aligned with Blossom Clinic mockups & dark mode support. */
+:root{
+    --sakura-bg:linear-gradient(155deg,#fff9fc 0%,#fdecf4 100%);
+    --sakura-surface:#ffffff;
+    --sakura-soft:#fff4f8;
+    --sakura-border:#f2dce7;
+    --sakura-rose:#e11d74;
+    --sakura-rose-deep:#be1460;
+    --sakura-ink:#2f1c28;
+    --sakura-muted:#7a5f6e;
+    --sakura-shadow:0 8px 24px rgba(190,20,96,.055);
+}
+body.clinic-portal:not(.auth-page),body.clinic-station{
+    --bg:#fdf4f8;
+    --rose:#e11d74;
+    --rose-dark:#be1460;
+    --ink:#2f1c28;
+    --muted:#7a5f6e;
+    --line:#f2dce7;
+    --card:#ffffff;
+    background:var(--sakura-bg);
+    color:var(--sakura-ink);
+}
+.clinic-portal .app-shell,.clinic-portal .content-shell{background:transparent}
+.clinic-portal .sidebar{
+    background:rgba(255,255,255,.95);
+    border-right:1px solid var(--sakura-border);
+    box-shadow:6px 0 28px rgba(190,20,96,.04);
+    padding:20px 14px;
+}
+.clinic-portal .sidebar-heading{border-bottom:1px solid #f5e6ee;padding-bottom:16px;margin-bottom:12px}
+.clinic-portal .nav-list{gap:4px}
+.clinic-portal .nav-link{
+    color:#5d4151;
+    border-radius:14px;
+    min-height:42px;
+    padding:9px 13px;
+    font-size:.84rem;
+    font-weight:600;
+    transition:background .16s ease,color .16s ease,transform .16s ease;
+}
+.clinic-portal .nav-link:hover{background:#fff0f6;color:#be1460;transform:translateX(2px)}
+.clinic-portal .nav-link.active{
+    background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);
+    border-color:transparent;
+    color:#fff;
+    box-shadow:0 6px 16px rgba(225,29,116,.24);
+}
+.clinic-portal .sidebar-footer-card{
+    margin-top:auto;
+    padding:14px;
+    border-radius:16px;
+    border:1px solid #f4d6e4;
+    background:linear-gradient(145deg,#fff8fb 0%,#ffeaf3 100%);
+    position:relative;
+    overflow:hidden;
+}
+.clinic-portal .sidebar-footer-card strong{display:block;font-size:.8rem;color:#7d214b}
+.clinic-portal .sidebar-footer-card span{display:block;font-size:.72rem;color:#7a5f6e;margin-top:2px}
+.clinic-portal .topbar,.clinic-station .station-header{
+    background:rgba(255,255,255,.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--sakura-border);
+    padding:14px clamp(18px,3vw,36px);
+}
+.clinic-portal .topbar-search{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#fff9fc;
+    border:1px solid #f0d7e4;
+    border-radius:999px;
+    padding:5px 14px;
+    min-width:210px;
+    max-width:310px;
+}
+.clinic-portal .topbar-search input{
+    border:0!important;
+    background:transparent!important;
+    min-height:28px!important;
+    padding:2px 0!important;
+    font-size:.82rem!important;
+    width:100%;
+    outline:none!important;
+    box-shadow:none!important;
+}
+.clinic-portal .main-content{padding:20px clamp(16px,2.8vw,32px);max-width:1520px}
+.clinic-portal :is(.panel,.metric-card,.booking-pass,.journey-card,.settings-card,.bento-card),.clinic-station .card{
+    background:var(--sakura-surface);
+    border:1px solid var(--sakura-border);
+    border-radius:20px;
+    box-shadow:var(--sakura-shadow);
+}
+.clinic-portal .panel{padding:20px}
+.clinic-portal :is(.page-title,h2,h3,h4){color:var(--sakura-ink)}
+.clinic-portal .muted,.clinic-portal .metric-card small,.clinic-station .intro p{color:var(--sakura-muted)}
+.clinic-portal :is(.metric-icon,.welcome-icon,.journey-current-icon,.management-icon){
+    background:linear-gradient(145deg,#ffeef5,#ffdceb);
+    color:#d41c6b;
+    border-radius:14px;
+}
+.clinic-portal .btn-primary{
+    background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);
+    border-color:transparent;
+    box-shadow:0 5px 14px rgba(225,29,116,.2);
+}
+.clinic-portal .btn-primary:hover{
+    background:linear-gradient(135deg,#e11d74 0%,#b8135a 100%);
+    box-shadow:0 7px 18px rgba(225,29,116,.28);
+}
+.clinic-portal .btn-secondary{border-color:#efd2e0;color:#9d2459;background:#fffafd}
+.clinic-portal .btn-secondary:hover{background:#fff0f6}
+.clinic-portal .data-table th{background:#fff3f8;color:#6e3a56;border-bottom-color:#f2dce7;padding:11px 12px}
+.clinic-portal .data-table td{color:var(--sakura-ink);padding:11px 12px}
+.clinic-portal .data-table tbody tr:hover{background:#fff8fb}
+.clinic-portal :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-color:#e9c9d8;color:var(--sakura-ink);background:#fffcfe}
+.clinic-portal .finance-period-tabs,.clinic-station :is(.measure-grid>div,.queue-strip>div){background:#fff0f6;border-color:#f2dce7}
+.clinic-portal .admin-profit-priority{border-color:#b8e5cc;background:#f3fcf6}
+.clinic-portal .admin-profit-priority.is-loss{border-color:#f1b8c2;background:#fff1f3}
+
+/* Sakura hero banner & bento grid components */
+.sakura-hero{
+    position:relative;
+    overflow:hidden;
+    border-radius:22px;
+    border:1px solid #f4d3e3;
+    background:linear-gradient(115deg,#fff6fa 0%,#ffe8f2 62%,#ffd8ea 100%);
+    padding:22px 26px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:18px;
+    flex-wrap:wrap;
+    box-shadow:0 8px 24px rgba(225,29,116,.06);
+}
+.sakura-hero-copy{position:relative;z-index:2;max-width:650px}
+.sakura-hero-copy h2{margin:0;font-size:clamp(1.35rem,2.4vw,1.85rem);font-weight:800;letter-spacing:-.03em;color:#2f1c28}
+.sakura-hero-copy p{margin:4px 0 0;color:#725565;font-size:.9rem}
+.sakura-hero-actions{position:relative;z-index:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sakura-hero-art{position:absolute;right:-6px;top:-10px;width:230px;height:145px;opacity:.92;pointer-events:none}
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px}
+.kpi-card-highlight{
+    background:linear-gradient(135deg,#fff0f6 0%,#ffd7e8 55%,#ffc7df 100%)!important;
+    border-color:#f3a8cb!important;
+    box-shadow:0 10px 26px rgba(225,29,116,.13)!important;
+}
+.kpi-card-highlight .metric-icon{background:linear-gradient(135deg,#f43f8e,#d41c6b)!important;color:#fff!important}
+.kpi-card-highlight .metric-value{color:#8c154a!important}
+.bento-3{display:grid;grid-template-columns:minmax(250px,1fr) minmax(290px,1.25fr) minmax(230px,.95fr);gap:16px}
+.bento-2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:16px}
+.quick-action-stack{display:grid;gap:9px}
+.quick-action-btn{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px;border-radius:14px;text-decoration:none;font-weight:650;font-size:.84rem;
+    color:#701f45;background:#fff4f8;border:1px solid #f4d6e4;transition:all .15s ease;
+}
+.quick-action-btn:hover{background:#ffe5f0;border-color:#e89fc0;transform:translateY(-1px)}
+.quick-action-btn span{display:inline-flex;align-items:center;gap:9px}
+.care-promo-card{
+    position:relative;overflow:hidden;border-radius:20px;padding:20px;
+    border:1px solid #f2b7d2;
+    background:linear-gradient(145deg,#ffeaf3 0%,#ffd4e7 100%);
+    display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+}
+.care-promo-card h3{margin:0;font-size:1.15rem;color:#7a1847}
+.care-promo-card p{margin:0;font-size:.84rem;color:#683e54}
+.service-donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.service-donut-legend{display:grid;gap:8px;flex:1;min-width:150px}
+.service-donut-item{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.84rem}
+.service-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.profile-summary-meta{display:grid;gap:6px;margin:12px 0;font-size:.83rem;color:#5d4352}
+.profile-summary-meta div{display:flex;align-items:center;gap:8px}
+
+@media(max-width:1120px){
+    .bento-3{grid-template-columns:1fr 1fr}
+}
+@media(max-width:860px){
+    .bento-3,.bento-2{grid-template-columns:1fr}
+    .clinic-portal .topbar-search{display:none}
+}
+
+/* Dark mode refinement keeping crisp contrast */
+html[data-theme="dark"] body.clinic-portal:not(.auth-page),html[data-theme="dark"] body.clinic-station{
+    --sakura-bg:linear-gradient(155deg,#181116 0%,#22161e 100%);
+    --sakura-surface:#251a22;
+    --sakura-border:#402a37;
+    --sakura-ink:#f9edf3;
+    --sakura-muted:#caaebe;
+    background:var(--sakura-bg);
+    color:var(--sakura-ink);
+}
+html[data-theme="dark"] .clinic-portal .sidebar{background:#1f151c;border-right-color:#402a37}
+html[data-theme="dark"] .clinic-portal .topbar{background:rgba(31,21,28,.9);border-bottom-color:#402a37}
+html[data-theme="dark"] .clinic-portal .nav-link{color:#dfcad5}
+html[data-theme="dark"] .clinic-portal .nav-link:hover{background:#34212d;color:#ff89bd}
+html[data-theme="dark"] .clinic-portal .sakura-hero,
+html[data-theme="dark"] .clinic-portal .care-promo-card,
+html[data-theme="dark"] .clinic-portal .sidebar-footer-card,
+html[data-theme="dark"] .clinic-portal .kpi-card-highlight{
+    background:linear-gradient(135deg,#331d29 0%,#482237 100%)!important;
+    border-color:#5d2f48!important;
+}
+html[data-theme="dark"] .clinic-portal .sakura-hero-copy h2,
+html[data-theme="dark"] .clinic-portal .care-promo-card h3{color:#fff}
+html[data-theme="dark"] .clinic-portal .sakura-hero-copy p,
+html[data-theme="dark"] .clinic-portal .care-promo-card p{color:#e2c3d3}
+html[data-theme="dark"] .clinic-portal .quick-action-btn,
+html[data-theme="dark"] .clinic-portal .topbar-search{background:#2d1f28;border-color:#4c3141;color:#f5dfe9}
+html[data-theme="dark"] .clinic-portal .data-table th{background:#31202b;color:#f3cfe0}
+html[data-theme="dark"] .clinic-portal .data-table tbody tr:hover{background:#2e1f28}

@@ -6,31 +6,44 @@
 
 @section('content')
     <script src="{{ asset('js/admin-flow.js') }}" defer></script>
+    @php
+        $totalServiceVisits = max(1, ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0));
+        $outpatientPct = (int) round((($outpatientTotalCount ?? 0) / $totalServiceVisits) * 100);
+        $checkupPct = max(0, 100 - $outpatientPct);
+        $ringCircumference = 2 * 3.14159 * 42;
+        $outpatientArc = ($outpatientPct / 100) * $ringCircumference;
+    @endphp
     <div class="grid admin-dashboard">
-        <section class="admin-stat-grid" aria-label="Clinic overview metrics">
+        @include('partials.sakura-hero', [
+            'greeting' => 'Welcome back, Admin!',
+            'subtitle' => "Here's what's happening across Blossom Clinic operations today.",
+            'badge' => now()->format('D, d M Y'),
+            'actions' => [
+                ['label' => 'Print Overall Report (1 Page)', 'url' => route('admin.reports.print-overall'), 'class' => 'btn-primary btn-small', 'icon' => 'printer'],
+                ['label' => 'Clinic Reports', 'url' => route('admin.reports.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'chart-no-axes-combined'],
+            ],
+        ])
+
+        <section class="kpi-strip" aria-label="Clinic overview metrics">
             <article class="metric-card luxury-metric admin-profit-priority {{ $profitMonth < 0 ? 'is-loss' : 'is-profit' }}">
                 <span class="metric-icon"><i data-lucide="{{ $profitMonth < 0 ? 'trending-down' : 'trending-up' }}"></i></span>
-                <div><span class="muted">{{ $profitMonth < 0 ? 'Net loss this month' : 'Net profit this month' }}</span><strong class="metric-value">RM {{ number_format(abs($profitMonth), 2) }}</strong><small class="profit-comparison {{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'is-down' : '' }}">@if($profitChangePercent !== null){{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last month @else No previous-month comparison @endif</small><small>{{ $graphMonth }} {{ $graphYear }}</small></div>
+                <div><span class="muted">{{ $profitMonth < 0 ? 'Net loss this month' : 'Net profit this month' }}</span><strong class="metric-value">RM {{ number_format(abs($profitMonth), 2) }}</strong><small class="profit-comparison {{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'is-down' : '' }}">@if($profitChangePercent !== null){{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last month @else No previous-month comparison @endif</small></div>
             </article>
-            <article class="metric-card luxury-metric metric-rose">
+            <article class="metric-card luxury-metric kpi-card-highlight">
                 <span class="metric-icon"><i data-lucide="banknote"></i></span>
-                <div><strong class="metric-value">RM {{ number_format($revenueToday, 2) }}</strong><span class="muted">Collected today</span><small>{{ $todayPaymentsCount }} successful payment{{ $todayPaymentsCount === 1 ? '' : 's' }}</small></div>
-            </article>
-            <article class="metric-card luxury-metric metric-amber">
-                <span class="metric-icon"><i data-lucide="receipt"></i></span>
-                <div><strong class="metric-value">RM {{ number_format($expenseMonth, 2) }}</strong><span class="muted">Expenses logged</span><small>{{ $graphMonth }} {{ $graphYear }}</small></div>
+                <div><strong class="metric-value">RM {{ number_format($revenueToday, 2) }}</strong><span class="muted">Collected today</span><small>{{ $todayPaymentsCount }} paid payment{{ $todayPaymentsCount === 1 ? '' : 's' }}</small></div>
             </article>
             <article class="metric-card luxury-metric metric-lilac">
                 <span class="metric-icon"><i data-lucide="calendar-check-2"></i></span>
-                <div><strong class="metric-value">{{ $todayAppointmentsCount }}</strong><span class="muted">Today's appointments</span><small>{{ $completedTodayCount }} completed</small></div>
+                <div><strong class="metric-value">{{ $todayAppointmentsCount }}</strong><span class="muted">Today's appointments</span><small>{{ $outpatientTodayCount ?? 0 }} Outpatient · {{ $medicalCheckupTodayCount ?? 0 }} Checkup</small></div>
             </article>
             <article class="metric-card luxury-metric metric-blue">
                 <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
-                <div><strong class="metric-value">{{ $activeQueueCount }}</strong><span class="muted">Active queue</span><small>{{ $awaitingCheckinCount }} awaiting QR check-in</small></div>
+                <div><strong class="metric-value">{{ $activeQueueCount }}</strong><span class="muted">Active queue</span><small>{{ $awaitingCheckinCount }} awaiting QR · {{ $completedTodayCount }} done</small></div>
             </article>
             <article class="metric-card luxury-metric metric-sage">
                 <span class="metric-icon"><i data-lucide="users-round"></i></span>
-                <div><strong class="metric-value">{{ $patientCount }} <span class="metric-divider">/</span> {{ $doctorCount }}</strong><span class="muted">Patients / doctors</span><small>Connected clinic accounts</small></div>
+                <div><strong class="metric-value">{{ $patientCount }} <span class="metric-divider">/</span> {{ $doctorCount }}</strong><span class="muted">Patients / doctors</span><small>RM {{ number_format($expenseMonth, 2) }} expenses ({{ $graphMonth }})</small></div>
             </article>
         </section>
 
@@ -77,7 +90,33 @@
                 <script type="application/json" id="finance-chart-data">@json(['day' => $dailyGraph->values(), 'month' => $monthlyGraph->values()])</script>
             </article>
 
-            <article class="panel operations-panel" data-admin-flow-url="{{ route('admin.dashboard.flow') }}">
+            <div class="grid" style="gap:16px;">
+                <article class="panel">
+                    <div class="panel-title">
+                        <div><span class="eyebrow">Visit mix</span><h2>Service distribution</h2></div>
+                        <a class="text-link" href="{{ route('admin.appointments.index') }}">All visits &rarr;</a>
+                    </div>
+                    <div class="service-donut-wrap">
+                        <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Outpatient vs Medical Checkup distribution">
+                            <circle cx="56" cy="56" r="42" fill="none" stroke="#fce2ee" stroke-width="16"></circle>
+                            <circle cx="56" cy="56" r="42" fill="none" stroke="#d41c6b" stroke-width="16" stroke-dasharray="{{ number_format($outpatientArc, 2, '.', '') }} {{ number_format($ringCircumference, 2, '.', '') }}" stroke-linecap="round" transform="rotate(-90 56 56)"></circle>
+                            <text x="56" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="#2f1c28">{{ ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0) }}</text>
+                            <text x="56" y="68" text-anchor="middle" font-size="9" fill="#7a5f6e">Visits</text>
+                        </svg>
+                        <div class="service-donut-legend">
+                            <div class="service-donut-item">
+                                <span><i class="service-dot" style="background:#d41c6b;"></i>Outpatient</span>
+                                <strong>{{ $outpatientTotalCount ?? 0 }} ({{ $outpatientPct }}%)</strong>
+                            </div>
+                            <div class="service-donut-item">
+                                <span><i class="service-dot" style="background:#f9a8d4;"></i>Medical Checkup</span>
+                                <strong>{{ $medicalCheckupTotalCount ?? 0 }} ({{ $checkupPct }}%)</strong>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel operations-panel" data-admin-flow-url="{{ route('admin.dashboard.flow') }}">
                 <div class="panel-title">
                     <div><span class="eyebrow">Live clinic pulse</span><h2>Today's care flow</h2></div>
                     <span class="live-indicator"><span></span> Today</span>
@@ -110,8 +149,9 @@
                         <p class="muted">No consultation is active at the moment.</p>
                     @endforelse
                 </div>
-                <div class="operations-bottom"><span><i data-lucide="users-round"></i> {{ $graphPatients }} patient visits over the last 7 days</span><a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a></div>
+                <div class="operations-bottom"><span><i data-lucide="users-round"></i> {{ $graphPatients }} patient visits over the last 7 days</span><div class="action-bar"><a href="{{ route('admin.reports.print-overall') }}" style="margin-right:10px;">Print overall report <i data-lucide="printer"></i></a><a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a></div></div>
             </article>
+            </div>
         </section>
 
 <section class="panel management-hub">

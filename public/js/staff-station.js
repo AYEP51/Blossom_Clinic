@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const value = (id, data) => { el(id).textContent = data ?? '—'; };
   let previewVisible = false, previewFailed = false, previewReady = false, previewHiddenByStaff = false, retryTimer = null;
   let currentStatus = 'ready', scanActive = false;
-  let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null;
+  let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, loadedFormAppointment = null;
   const measurementSteps = {
     waiting_sensor: ['Sensor active · waiting for USB sensor', 'Connect the height sensor USB. The reading will continue automatically.'],
     clear_surface: ['Sensor active · clear the surface', 'Remove the object beneath the sensor for a few seconds.'],
@@ -136,10 +136,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const arrivalBody = el('today-arrivals');
       arrivalBody.replaceChildren();
       if (!arrivals.length) {
-        const row = arrivalBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 10; cell.textContent = 'No bookings today.';
+        const row = arrivalBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 12; cell.textContent = 'No bookings today.';
       } else arrivals.forEach(visit => {
         const row = arrivalBody.insertRow();
-        [visit.slot, visit.name, visit.queue, visit.arrived_at, visit.scan_status, visit.sensor_status, visit.height_cm == null ? '—' : visit.height_cm + ' cm', visit.weight_kg == null ? '—' : visit.weight_kg + ' kg', visit.bmi ?? '—'].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        const scr = visit.screening;
+        const scrText = visit.service_type === 'medical_checkup'
+          ? `${scr?.completed_count ?? 0}/5`
+          : (scr?.temperature_done ? `${scr.temperature_c} °C ✓` : '0/1');
+        [visit.slot, visit.service_type_label, visit.name, visit.queue, visit.arrived_at, visit.scan_status, visit.sensor_status, visit.height_cm == null ? '—' : visit.height_cm + ' cm', visit.weight_kg == null ? '—' : visit.weight_kg + ' kg', visit.bmi ?? '—', scrText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
         const actionCell = row.insertCell();
         if (visit.can_resume) {
           const button = document.createElement('button');
@@ -148,14 +152,30 @@ document.addEventListener('DOMContentLoaded', () => {
           button.textContent = 'Resume height';
           button.addEventListener('click', () => action(root.dataset.resumeUrl, { appointment_id: visit.appointment_id }));
           actionCell.append(button);
+        } else if (visit.can_select) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'resume-patient';
+          button.textContent = currentAppointment === visit.appointment_id ? 'Active' : 'Screen';
+          button.addEventListener('click', () => action(root.dataset.selectUrl, { appointment_id: visit.appointment_id }));
+          actionCell.append(button);
         } else actionCell.textContent = '—';
       });
       el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
       if (patient) {
         value('patient-name', patient.name); value('queue-number', patient.queue_number);
         value('appointment-id', '#' + patient.appointment_id);
+        value('patient-slot', patient.slot_label || 'Today');
+        const typeEl = el('patient-service-type');
+        typeEl.textContent = patient.service_type_label || 'Outpatient';
+        typeEl.className = 'visit-type-pill ' + (patient.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
         value('height', patient.height_cm ?? demoHeight); value('weight', patient.weight_kg); value('bmi', patient.bmi);
-      } else { ['height','weight','bmi'].forEach(id => value(id, null)); }
+        renderScreeningPanel(patient);
+      } else {
+        ['height','weight','bmi'].forEach(id => value(id, null));
+        loadedFormAppointment = null;
+        renderScreeningPanel(null);
+      }
       // Let staff arm the measurement after a valid QR even if USB is
       // reconnecting; the bridge will save the reading when it returns.
       el('activate-sensors').disabled = sensorRequestPending || !patient || (!data.height_calibrated && !data.height_prototype_mode) || ['measuring', 'done'].includes(data.status);
@@ -168,6 +188,85 @@ document.addEventListener('DOMContentLoaded', () => {
       else message('Waiting for a booking QR scan.');
     } catch (error) { message(error.message); }
   }
+  function renderScreeningPanel(patient) {
+    const wrap = el('screening-forms-wrap');
+    const stepper = el('screening-stepper');
+    const badge = el('screening-progress-badge');
+    const checkupPanel = el('checkup-screening-panel');
+    const outpatientBox = el('outpatient-handoff-box');
+    if (!patient) {
+      wrap.hidden = true;
+      stepper.replaceChildren();
+      badge.textContent = 'Select or scan a patient';
+      el('screening-guidance').textContent = 'Scan a patient QR or click Screen in Today\'s bookings below to record temperature (and medical checkup tests when applicable).';
+      return;
+    }
+    wrap.hidden = false;
+    const isCheckup = patient.service_type === 'medical_checkup';
+    const scr = patient.screening || {};
+    checkupPanel.hidden = !isCheckup;
+    outpatientBox.hidden = isCheckup;
+
+    const steps = isCheckup
+      ? [
+          ['QR Check-In', true],
+          ['Height & Weight', patient.height_cm != null],
+          ['Temperature', !!scr.temperature_done],
+          ['Blood Pressure', !!scr.bp_done],
+          ['Urine Test', !!scr.urine_done],
+          ['Eyes Test', !!scr.eyes_done],
+          ['Colour Blindness', !!scr.colour_blindness_done],
+        ]
+      : [
+          ['QR Check-In', true],
+          ['Height & Weight', patient.height_cm != null],
+          ['Temperature', !!scr.temperature_done],
+        ];
+    stepper.replaceChildren(...steps.map(([label, done]) => {
+      const pill = document.createElement('span');
+      pill.className = 'screening-pill' + (done ? ' done' : '');
+      pill.textContent = (done ? '✓ ' : '') + label;
+      return pill;
+    }));
+    badge.textContent = isCheckup ? `Medical Checkup · ${scr.completed_count ?? 0}/5` : `Outpatient · ${scr.temperature_done ? 'Done' : 'Temp pending'}`;
+    el('screening-guidance').textContent = isCheckup
+      ? 'Enter each clinical screening test below and press Enter or Done. Each saved test turns green immediately on the patient\'s live journey tracker.'
+      : 'Enter the patient\'s Temperature and press Done. Once saved, the patient proceeds to Doctor Consultation.';
+
+    const setStepState = (formId, badgeId, done, doneLabel) => {
+      el(formId).classList.toggle('done', !!done);
+      el(badgeId).textContent = done ? `✓ ${doneLabel}` : 'Pending';
+    };
+    setStepState('form-temperature', 'badge-temperature', scr.temperature_done, scr.temperature_c != null ? `${scr.temperature_c} °C` : 'Saved');
+    setStepState('form-blood-pressure', 'badge-blood-pressure', scr.bp_done, scr.bp_systolic ? `${scr.bp_systolic}/${scr.bp_diastolic}` : 'Saved');
+    setStepState('form-urine-test', 'badge-urine-test', scr.urine_done, scr.urine_result || 'Saved');
+    setStepState('form-eyes-test', 'badge-eyes-test', scr.eyes_done, scr.eyes_left ? `${scr.eyes_left} / ${scr.eyes_right}` : 'Saved');
+    setStepState('form-colour-blindness', 'badge-colour-blindness', scr.colour_blindness_done, scr.colour_blindness_result || 'Saved');
+
+    if (loadedFormAppointment !== patient.appointment_id) {
+      loadedFormAppointment = patient.appointment_id;
+      el('input-temperature-c').value = scr.temperature_c ?? '';
+      el('input-bp-sys').value = scr.bp_systolic ?? '';
+      el('input-bp-dia').value = scr.bp_diastolic ?? '';
+      el('input-pulse-bpm').value = scr.pulse_bpm ?? '';
+      el('input-urine-result').value = scr.urine_result ?? '';
+      el('input-urine-notes').value = scr.urine_notes ?? '';
+      el('input-eyes-left').value = scr.eyes_left ?? '';
+      el('input-eyes-right').value = scr.eyes_right ?? '';
+      el('input-eyes-notes').value = scr.eyes_notes ?? '';
+      el('input-colour-result').value = scr.colour_blindness_result ?? '';
+      el('input-colour-notes').value = scr.colour_blindness_notes ?? '';
+    }
+  }
+  document.querySelectorAll('#screening-forms-wrap form[data-step]').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentAppointment) return;
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const url = `${root.dataset.screeningBaseUrl}/${currentAppointment}/screening/${form.dataset.step}`;
+      await action(url, payload);
+    });
+  });
   async function action(url, body = null) {
     try {
       const response = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : null });

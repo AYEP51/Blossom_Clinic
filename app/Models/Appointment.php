@@ -17,6 +17,8 @@ class Appointment extends Model
         'doctor_id',
         'appointment_date',
         'appointment_time',
+        'slot_window',
+        'service_type',
         'active_slot_key',
         'symptom_details',
         'reason',
@@ -102,5 +104,60 @@ class Appointment extends Model
     {
         // Appointment report: completed appointment can have one medical report.
         return $this->hasOne(MedicalRecord::class);
+    }
+
+    public function screening()
+    {
+        return $this->hasOne(AppointmentScreening::class);
+    }
+
+    public function isMedicalCheckup(): bool
+    {
+        return $this->service_type === 'medical_checkup';
+    }
+
+    public function isOutpatient(): bool
+    {
+        return ! $this->isMedicalCheckup();
+    }
+
+    public function serviceTypeLabel(): string
+    {
+        return $this->isMedicalCheckup() ? 'Medical Checkup' : 'Outpatient';
+    }
+
+    public function slotWindowLabel(): string
+    {
+        if ($this->slot_window && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window])) {
+            return \App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window]['label'];
+        }
+
+        return \Carbon\Carbon::parse($this->appointment_time)->format('h:i A');
+    }
+
+    public function checkInWindowStart(): ?\Carbon\Carbon
+    {
+        $tz = config('app.timezone');
+        $date = $this->appointment_date->format('Y-m-d');
+
+        if ($this->slot_window && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window])) {
+            $startTime = \App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window]['start'] . ':00';
+            return \Carbon\Carbon::createFromFormat('Y-m-d H:i:s', "{$date} {$startTime}", $tz);
+        }
+
+        return null;
+    }
+
+    public function checkInDeadline(): \Carbon\Carbon
+    {
+        $tz = config('app.timezone');
+        $date = $this->appointment_date->format('Y-m-d');
+
+        if ($this->slot_window && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window])) {
+            $endTime = \App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window]['end'] . ':00';
+            return \Carbon\Carbon::createFromFormat('Y-m-d H:i:s', "{$date} {$endTime}", $tz);
+        }
+
+        return \Carbon\Carbon::createFromFormat('Y-m-d H:i:s', "{$date} " . $this->appointment_time->format('H:i:s'), $tz);
     }
 }

@@ -15,7 +15,7 @@ class ClinicActivityController extends Controller
         abort_unless(in_array($user->role, ['patient', 'doctor', 'admin'], true), 403);
         $request->validate(['appointment_id' => ['sometimes', 'integer', 'min:1']]);
         $selectedVisit = $request->integer('appointment_id') ?: null;
-        $query = Appointment::with('patient')->whereDate('appointment_date', today())
+        $query = Appointment::with(['patient', 'screening'])->whereDate('appointment_date', today())
             ->where('appointment_status', '!=', 'cancelled');
         if ($selectedVisit) {
             $query->whereKey($selectedVisit);
@@ -61,6 +61,7 @@ class ClinicActivityController extends Controller
             'height_source' => $appointment->height_source,
             'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
             'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
+            'temperature_c' => $appointment->screening?->temperature_c === null ? null : (float) $appointment->screening->temperature_c,
             'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
             'prototype_demo_height_cm' => $demoHeight ?? ($appointment->prototype_demo_height_cm === null ? null : (float) $appointment->prototype_demo_height_cm),
             'prototype_object_height_cm' => $appointment->prototype_object_height_cm === null ? null : (float) $appointment->prototype_object_height_cm,

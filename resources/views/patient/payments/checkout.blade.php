@@ -20,19 +20,19 @@
     <div class="detail-grid">
         <div class="detail-item">
             <span>Appointment ID</span>
-            <strong>#{{ $appointment->id }}</strong>
+            <strong>#{{ $appointment->id }} ({{ $appointment->serviceTypeLabel() }})</strong>
         </div>
         <div class="detail-item">
             <span>Patient</span>
             <strong>{{ $appointment->patient->patient_name ?? '-' }}</strong>
         </div>
         <div class="detail-item">
-            <span>Payment Method</span>
-            <strong>FPX Online Banking</strong>
+            <span>Slot &amp; Method</span>
+            <strong>{{ $appointment->slotWindowLabel() }} · FPX Online Banking</strong>
         </div>
         <div class="detail-item">
             <span>Total Amount</span>
-            <strong>RM {{ number_format($payment->payment_amount, 2) }}</strong>
+            <strong style="color:#be1460;">RM {{ number_format($payment->payment_amount, 2) }}</strong>
         </div>
     </div>
 </section>

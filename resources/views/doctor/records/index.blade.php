@@ -41,6 +41,11 @@
         <section class="panel">
             <div class="panel-title">
                 <h2>Consultation History</h2>
+                <div class="action-bar">
+                    <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.records.index', ['search' => $search]) }}">All</a>
+                    <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.records.index', ['service_type' => 'outpatient', 'search' => $search]) }}">Outpatient</a>
+                    <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.records.index', ['service_type' => 'medical_checkup', 'search' => $search]) }}">Medical Checkup</a>
+                </div>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.records.index') }}">
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, diagnosis, treatment, medicine, notes, payment, date, or queue">
@@ -54,13 +59,14 @@
                     <thead>
                         <tr>
                             <th>Date</th>
+                            <th>Visit Type</th>
                             <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Diagnosis</th>
                             <th>Medicine</th>
-                            <th>Height</th><th>Weight</th><th>BMI</th>
+                            <th>Height</th><th>Weight</th><th>BMI</th><th>Temp</th>
+                            <th>Fee (RM)</th>
                             <th>Follow-Up</th>
-                            <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -68,6 +74,7 @@
                         @forelse ($records as $record)
                             <tr>
                                 <td>{{ $record->record_date->format('M d, Y') }}</td>
+                                <td><span class="status-pill {{ $record->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $record->appointment?->serviceTypeLabel() ?? 'Outpatient' }}</span></td>
                                 <td><strong>#{{ $record->patient->id }}</strong></td>
                                 <td>{{ $record->patient->patient_name }}</td>
                                 <td>{{ $record->diagnosis }}</td>
@@ -75,8 +82,9 @@
                                 <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
                                 <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
                                 <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>
-                                <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
-                                <td><span class="status-pill success">report generated</span></td>
+                                <td>{{ $record->appointment?->screening?->temperature_c !== null ? number_format((float) $record->appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
+                                <td>RM {{ number_format((float) ($record->consultation_fee ?? $record->appointment?->payment?->payment_amount ?? 80), 2) }}</td>
+                                <td>{{ $record->follow_up_date?->format('M d, Y') ?? $record->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
                                     <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="printer"></i> Print</a>
                                     <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="download"></i> Download</a>
@@ -84,7 +92,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="11">No reports generated yet.</td>
+                                <td colspan="13">No reports generated yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

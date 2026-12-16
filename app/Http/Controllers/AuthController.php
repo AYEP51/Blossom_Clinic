@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClinicFeedback;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\ClinicProfile;
@@ -21,12 +22,51 @@ class AuthController extends Controller
 {
     public function showHome()
     {
+        $feedbacks = ClinicFeedback::latest('id')->take(24)->get();
+        if ($feedbacks->isEmpty()) {
+            $feedbacks = collect([
+                new ClinicFeedback(['reviewer_name' => 'Aisyah Binti Rahman', 'visit_type' => 'medical_checkup', 'rating' => 5, 'comment' => 'The 12-step medical checkup tracking is super clear. Every test from QR scan to colour blindness turned green live on my phone!']),
+                new ClinicFeedback(['reviewer_name' => 'Muhammad Amirul', 'visit_type' => 'outpatient', 'rating' => 5, 'comment' => 'Booked the 10-12 slot, scanned QR at reception, did height, weight & temperature in minutes, and Dr. Arif was really thorough.']),
+                new ClinicFeedback(['reviewer_name' => 'Nur Maisarah', 'visit_type' => 'medical_checkup', 'rating' => 5, 'comment' => 'Love how fast and clean the clinic is. Dr. Ilyana explained everything well and my Blossom invoice report downloaded neatly.']),
+                new ClinicFeedback(['reviewer_name' => 'Daniel Tan', 'visit_type' => 'outpatient', 'rating' => 5, 'comment' => 'Zero messy queues. Knowing the exact doctor room, FPX payment verification, and follow-up date on the dashboard feels truly modern.']),
+            ]);
+        }
+
+        $totalReviews = ClinicFeedback::count();
+        $averageRating = $totalReviews > 0
+            ? number_format((float) ClinicFeedback::avg('rating'), 1)
+            : '5.0';
+
         return view('welcome', [
             'clinicInfo' => ClinicProfile::details(),
             'services' => config('clinic.services'),
             'mapEmbedUrl' => ClinicProfile::mapEmbedUrl(),
             'directionsUrl' => ClinicProfile::directionsUrl(),
+            'feedbacks' => $feedbacks,
+            'averageRating' => $averageRating,
+            'reviewCount' => $totalReviews > 0 ? $totalReviews : $feedbacks->count(),
         ]);
+    }
+
+    public function storeFeedback(Request $request)
+    {
+        $validated = $request->validate([
+            'reviewer_name' => ['required', 'string', 'max:80'],
+            'visit_type' => ['required', Rule::in(['outpatient', 'medical_checkup', 'general'])],
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['required', 'string', 'min:5', 'max:600'],
+        ]);
+
+        ClinicFeedback::create([
+            'user_id' => Auth::id(),
+            'reviewer_name' => trim($validated['reviewer_name']),
+            'visit_type' => $validated['visit_type'],
+            'rating' => (int) $validated['rating'],
+            'comment' => trim($validated['comment']),
+        ]);
+
+        return redirect(route('home') . '#reviews')
+            ->with('feedback_status', 'Thank you! Your feedback has been published on Blossom Clinic.');
     }
 
     public function showLogin()

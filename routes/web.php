@@ -7,8 +7,9 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PatientController;
 use Illuminate\Support\Facades\Route;
 
-// Public clinic home page. Signed-in users can also return here from any dashboard.
+// Public clinic home page and patient feedback submission.
 Route::get('/', [AuthController::class, 'showHome'])->name('home');
+Route::post('/feedback', [AuthController::class, 'storeFeedback'])->middleware('throttle:5,1')->name('home.feedback.store');
 
 // Guest routes: login, register, and forgot password pages before user signs in.
 Route::middleware('guest')->group(function () {
@@ -39,6 +40,8 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/appointments', [PatientController::class, 'appointments'])->name('appointments.index');
     Route::get('/appointments/create', [PatientController::class, 'createAppointment'])->name('appointments.create');
     Route::post('/appointments', [PatientController::class, 'storeAppointment'])->name('appointments.store');
+    Route::get('/outpatient', [PatientController::class, 'outpatient'])->name('outpatient');
+    Route::get('/medical-checkup', [PatientController::class, 'medicalCheckup'])->name('medical-checkup');
     Route::get('/payments', [PatientController::class, 'payments'])->name('payments.index');
     Route::get('/appointments/{appointment}/payment', [PatientController::class, 'payment'])->name('payment');
     Route::post('/appointments/{appointment}/payment', [PatientController::class, 'pay'])->name('payment.pay');
@@ -125,6 +128,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('/expenses/{clinicExpense}', [AdminController::class, 'destroyExpense'])->name('expenses.destroy');
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports.index');
     Route::get('/reports/print', [AdminController::class, 'printReports'])->name('reports.print');
+    Route::get('/reports/print-overall', [AdminController::class, 'printOverallReport'])->name('reports.print-overall');
     Route::get('/reports/{appointment}/print', [AdminController::class, 'printReport'])->name('reports.print-one');
     Route::get('/reports/{appointment}/download', [AdminController::class, 'downloadReport'])->name('reports.download-one');
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
@@ -140,7 +144,9 @@ Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::post('/station/camera/stop', [\App\Http\Controllers\StaffStationController::class, 'stopCamera'])->name('station.camera.stop');
     Route::post('/station/activate', [\App\Http\Controllers\StaffStationController::class, 'activate'])->name('station.activate');
     Route::post('/station/resume', [\App\Http\Controllers\StaffStationController::class, 'resume'])->name('station.resume');
+    Route::post('/station/select', [\App\Http\Controllers\StaffStationController::class, 'selectPatient'])->name('station.select');
     Route::post('/station/reset', [\App\Http\Controllers\StaffStationController::class, 'reset'])->name('station.reset');
+    Route::post('/appointments/{appointment}/screening/{step}', [\App\Http\Controllers\StaffStationController::class, 'saveScreeningStep'])->name('screening.save');
 });
 
 

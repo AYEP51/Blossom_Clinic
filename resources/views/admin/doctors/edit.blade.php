@@ -17,6 +17,7 @@
                 <div class="field"><label>Email</label><input name="email" type="email" value="{{ old('email', $doctor->email) }}" required></div>
                 <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
             </div>
+            <p class="muted" role="note">Password management is restricted: admins cannot edit or reset a doctor's password.</p>
             <div class="action-bar">
                 <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Doctor Detail</button>
                 <a class="btn btn-secondary" href="{{ route('admin.doctors.show', $doctor) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>

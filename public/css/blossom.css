@@ -374,7 +374,7 @@
 .journey-steps {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--steps-count, 7), minmax(88px, 1fr));
     gap: 0;
     margin: 27px 0 21px;
     padding: 0;
@@ -383,10 +383,16 @@
 .journey-scroll {
     width: 100%;
     min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
 }
 
 .journey-scroll-hint {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .78rem;
+    color: var(--muted);
 }
 
 .journey-steps::before,

@@ -21,17 +21,14 @@ class ClinicProfile
             ]);
         }
 
-        $latitude = (float) config('clinic.latitude');
-        $longitude = (float) config('clinic.longitude');
-        $bbox = implode(',', [
-            number_format($longitude - 0.025, 4, '.', ''),
-            number_format($latitude - 0.025, 4, '.', ''),
-            number_format($longitude + 0.025, 4, '.', ''),
-            number_format($latitude + 0.025, 4, '.', ''),
+        return 'https://maps.google.com/maps?' . http_build_query([
+            'q' => $address,
+            't' => '',
+            'z' => 15,
+            'ie' => 'UTF8',
+            'iwloc' => '',
+            'output' => 'embed',
         ]);
-
-        return 'https://www.openstreetmap.org/export/embed.html?bbox=' . rawurlencode($bbox)
-            . '&layer=mapnik&marker=' . rawurlencode($latitude . ',' . $longitude);
     }
 
     public static function directionsUrl(): string

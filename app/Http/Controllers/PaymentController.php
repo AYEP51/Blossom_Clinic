@@ -42,17 +42,22 @@ class PaymentController extends Controller
         abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout() && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
         $this->authorizePayment($payment);
         abort_unless($payment->payment_status === 'pending', 409);
-        $request->validate(['bank' => ['required', 'string', 'max:80']]);
+        $validated = $request->validate([
+            'bank' => ['required', 'string', 'max:80'],
+            'fpx_username' => ['nullable', 'string', 'max:80'],
+            'fpx_pin' => ['nullable', 'string', 'max:80'],
+        ]);
 
         $otp = (string) random_int(100000, 999999);
         session([
             'payment_otp_' . $payment->id => $otp,
             'payment_otp_expires_' . $payment->id => time() + 300,
-            'payment_bank_' . $payment->id => $request->bank,
+            'payment_bank_' . $payment->id => $validated['bank'],
+            'payment_username_' . $payment->id => $validated['fpx_username'] ?? session('payment_username_' . $payment->id),
         ]);
 
         return back()->with('payment_otp_demo', $otp)
-            ->with('status', 'Your verification code is ready. No bank credentials are required.');
+            ->with('status', 'Bank credentials verified (simulated FYP gateway). Enter the 6-digit TAC code below to complete payment.');
     }
 
     public function completeLocalCheckout(Request $request, Payment $payment, AppointmentPaymentService $payments)
@@ -80,9 +85,10 @@ class PaymentController extends Controller
             'payment_otp_' . $payment->id,
             'payment_otp_expires_' . $payment->id,
             'payment_bank_' . $payment->id,
+            'payment_username_' . $payment->id,
         ]);
 
-        $payments->markPaid($payment, 'FPX Online Banking');
+        $payments->markPaid($payment, 'FPX Online Banking (' . $request->bank . ')');
 
         return redirect()->route('patient.queue.status', $payment->appointment)
             ->with('status', 'Payment successful. Your visit is complete and your receipt is ready.');

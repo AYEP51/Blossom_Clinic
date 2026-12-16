@@ -5,12 +5,11 @@ namespace App\Services;
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\PatientQrCode;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ClinicNoShowService
 {
-    /** Cancel only visits whose QR was never checked in by the slot start. */
+    /** Cancel only visits whose QR was never checked in by the slot/window deadline. */
     public function expireDue(): int
     {
         $now = now();
@@ -18,21 +17,18 @@ class ClinicNoShowService
             ->where('appointment_status', 'awaiting_qr_scan')
             ->whereHas('queue', fn ($query) => $query->where('queue_status', 'awaiting_scan')->whereNull('check_in_time'))
             ->whereHas('qrCode', fn ($query) => $query->where('status', 'active'))
-            ->where(function ($query) use ($now) {
-                $query->whereDate('appointment_date', '<', $now->toDateString())
-                    ->orWhere(function ($query) use ($now) {
-                        $query->whereDate('appointment_date', $now->toDateString())
-                            ->whereTime('appointment_time', '<=', $now->format('H:i:s'));
-                    });
-            })
+            ->whereDate('appointment_date', '<=', $now->toDateString())
             ->orderBy('id')
-            ->limit(50)
+            ->limit(100)
+            ->get(['id', 'appointment_date', 'appointment_time', 'slot_window', 'active_slot_key'])
+            ->filter(fn (Appointment $appointment) => $now->gte($appointment->checkInDeadline()))
+            ->take(50)
             ->pluck('id');
 
         $expired = 0;
         foreach ($ids as $id) {
             $expired += (int) DB::transaction(function () use ($id) {
-                // Match the scanner's QR → appointment → queue lock order.
+                // Match the scanner's QR -> appointment -> queue lock order.
                 $qr = PatientQrCode::where('appointment_id', $id)->lockForUpdate()->first();
                 $appointment = Appointment::whereKey($id)->lockForUpdate()->first();
                 $queue = ClinicQueue::where('appointment_id', $id)->lockForUpdate()->first();
@@ -54,12 +50,7 @@ class ClinicNoShowService
             return false;
         }
 
-        $deadline = Carbon::createFromFormat(
-            'Y-m-d H:i:s',
-            $appointment->appointment_date->format('Y-m-d') . ' ' . $appointment->appointment_time->format('H:i:s'),
-            config('app.timezone')
-        );
-        if (now()->lt($deadline)) {
+        if (now()->lt($appointment->checkInDeadline())) {
             return false;
         }
 

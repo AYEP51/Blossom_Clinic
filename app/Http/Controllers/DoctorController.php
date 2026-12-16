@@ -17,13 +17,16 @@ use Illuminate\Validation\Rules\Password;
 
 class DoctorController extends Controller
 {
-    public function dashboard()
+    public function dashboard(Request $request)
     {
-        // Doctor dashboard: focuses the doctor's active consultation and next checked-in patient.
+        // Doctor dashboard: focuses the doctor's active consultation and separated Outpatient / Medical Checkup queues.
         app(ClinicNoShowService::class)->expireDue();
         $doctor = $this->doctor();
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
         $appointments = $doctor->appointments()
-            ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+            ->with(['patient', 'payment', 'queue', 'medicalRecord', 'screening'])
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
@@ -35,13 +38,19 @@ class DoctorController extends Controller
                     $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
                 }))
             ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
-            ->with('appointment.patient', 'appointment.payment')
+            ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
             ->orderBy('check_in_time')
             ->orderBy('id')
             ->get();
+        $filteredWaitingQueues = $serviceType
+            ? $waitingQueues->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
+            : $waitingQueues;
         $activeConsultation = $waitingQueues->first(fn ($queue) => $queue->queue_status === 'in_consultation')
             ?? $waitingQueues->first(fn ($queue) => $queue->queue_status === 'called');
-        $nextPatient = $waitingQueues->first(fn ($queue) => $queue->queue_status === 'waiting');
+        $nextPatient = $filteredWaitingQueues->first(fn ($queue) => $queue->queue_status === 'waiting')
+            ?? $waitingQueues->first(fn ($queue) => $queue->queue_status === 'waiting');
+        $outpatientWaitingCount = $waitingQueues->filter(fn ($q) => $q->queue_status === 'waiting' && ($q->appointment->service_type ?? 'outpatient') === 'outpatient')->count();
+        $checkupWaitingCount = $waitingQueues->filter(fn ($q) => $q->queue_status === 'waiting' && $q->appointment->service_type === 'medical_checkup')->count();
         $completedToday = $todayAppointments->filter(fn ($appointment) => $appointment->appointment_status === 'completed');
         $consultationDurations = $completedToday
             ->map(fn ($appointment) => $appointment->queue?->called_at && $appointment->queue?->completed_at
@@ -52,7 +61,12 @@ class DoctorController extends Controller
         return view('doctor.dashboard', [
             'doctor' => $doctor,
             'appointments' => $appointments,
-            'waitingQueues' => $waitingQueues,
+            'waitingQueues' => $filteredWaitingQueues,
+            'outpatientQueues' => $waitingQueues->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === 'outpatient')->values(),
+            'checkupQueues' => $waitingQueues->filter(fn ($q) => $q->appointment->service_type === 'medical_checkup')->values(),
+            'outpatientWaitingCount' => $outpatientWaitingCount,
+            'checkupWaitingCount' => $checkupWaitingCount,
+            'serviceType' => $serviceType,
             'activeConsultation' => $activeConsultation,
             'nextPatient' => $nextPatient,
             'todayCompleted' => $completedToday->count(),
@@ -65,14 +79,18 @@ class DoctorController extends Controller
 
     public function appointments(Request $request)
     {
-        // Appointment list: groups appointment records by patient ID.
+        // Appointment list: supports filtering by Outpatient / Medical Checkup and groups by patient + visit type or search.
         $doctor = $this->doctor();
         $search = trim((string) $request->query('search'));
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
         $appointments = Appointment::query()
-            ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+            ->with(['patient', 'payment', 'queue', 'medicalRecord', 'screening'])
             ->where(function ($query) use ($doctor) {
                 $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
             })
+            ->when($serviceType, fn ($query) => $query->where('service_type', $serviceType))
             ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
@@ -83,6 +101,8 @@ class DoctorController extends Controller
                 return [
                     'patient' => $items->first()->patient,
                     'appointments' => $items,
+                    'outpatientAppointments' => $items->filter(fn ($a) => ($a->service_type ?? 'outpatient') === 'outpatient')->values(),
+                    'checkupAppointments' => $items->filter(fn ($a) => $a->service_type === 'medical_checkup')->values(),
                     'latest' => $items->first(),
                     'dateRange' => $items->last()->appointment_date->format('M d, Y') . ' - ' . $items->first()->appointment_date->format('M d, Y'),
                 ];
@@ -95,31 +115,47 @@ class DoctorController extends Controller
             'appointments' => $appointments,
             'appointmentRows' => $appointmentRows,
             'search' => $search,
+            'serviceType' => $serviceType,
         ]);
     }
 
     public function queue(Request $request)
     {
-        // Patient queue page: separates waiting/called patients and completed patients.
+        // Patient queue page: separates Outpatient vs Medical Checkup queues cleanly in FCFS order.
         $doctor = $this->doctor();
         $search = $request->query('search');
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
+
+        $allWaiting = ClinicQueue::whereHas('appointment', fn ($query) => $query
+                ->whereDate('appointment_date', today())
+                ->where(function ($query) use ($doctor) {
+                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                }))
+            ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+            ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
+            ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
+            ->orderBy('check_in_time')
+            ->orderBy('id')
+            ->get();
+
+        $waitingQueues = $serviceType
+            ? $allWaiting->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
+            : $allWaiting;
 
         return view('doctor.queue.index', [
             'doctor' => $doctor,
-            'waitingQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
-                    ->where(function ($query) use ($doctor) {
-                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                    }))
-                ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
-                ->with('appointment.patient', 'appointment.payment')
-                ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
-                ->orderBy('check_in_time')
-                ->get(),
-            'completedQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query->where('doctor_id', $doctor->id))
+            'waitingQueues' => $waitingQueues,
+            'outpatientQueues' => $allWaiting->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === 'outpatient')->values(),
+            'checkupQueues' => $allWaiting->filter(fn ($q) => $q->appointment->service_type === 'medical_checkup')->values(),
+            'serviceType' => $serviceType,
+            'completedQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->where('doctor_id', $doctor->id)
+                    ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType)))
                 ->where('queue_status', 'completed')
                 ->whereDate('completed_at', today())
-                ->with('appointment.patient', 'appointment.payment', 'appointment.medicalRecord')
+                ->with('appointment.patient', 'appointment.payment', 'appointment.medicalRecord', 'appointment.screening')
                 ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
                 ->orderByDesc('completed_at')
                 ->get(),
@@ -133,9 +169,9 @@ class DoctorController extends Controller
 
     public function queueDetail(ClinicQueue $clinicQueue)
     {
-        // Queue detail page: opens the medicine and consultation form for one patient.
+        // Queue detail page: opens the medicine, fee, screening review, and consultation form for one patient.
         $doctor = $this->doctor();
-        $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord']);
+        $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord', 'appointment.screening']);
 
         abort_if($clinicQueue->appointment->doctor_id && $clinicQueue->appointment->doctor_id !== $doctor->id, 403);
 
@@ -149,20 +185,26 @@ class DoctorController extends Controller
 
     public function records(Request $request)
     {
-        // History report page: lists completed consultation records for this doctor.
+        // History report page: lists completed consultation records for this doctor with Outpatient / Medical Checkup separation.
         $doctor = $this->doctor();
         $search = trim((string) $request->query('search'));
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : null;
 
         return view('doctor.records.index', [
             'doctor' => $doctor,
+            'serviceType' => $serviceType,
             'records' => $doctor->medicalRecords()
-                ->with(['patient', 'appointment.payment', 'appointment.queue'])
+                ->with(['patient', 'appointment.payment', 'appointment.queue', 'appointment.screening'])
+                ->when($serviceType, fn ($query) => $query->whereHas('appointment', fn ($q) => $q->where('service_type', $serviceType)))
                 ->tap(fn ($query) => $this->applyRecordSearch($query, $search))
                 ->orderByDesc('record_date')->orderByDesc('id')
                 ->get(),
             'completedAppointments' => $doctor->appointments()
-                ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+                ->with(['patient', 'payment', 'queue', 'medicalRecord', 'screening'])
                 ->where('appointment_status', 'completed')
+                ->when($serviceType, fn ($query) => $query->where('service_type', $serviceType))
                 ->orderByDesc('appointment_date')
                 ->orderByDesc('appointment_time')->orderByDesc('id')
                 ->get(),
@@ -172,27 +214,29 @@ class DoctorController extends Controller
 
     public function printRecord(Appointment $appointment)
     {
-        // Print report function: shows one patient report in printable layout.
+        // Print report function: shows one patient report in detailed invoice layout (Doctor view).
         $this->authorizeDoctorReport($appointment);
 
         return view('admin.reports.print', [
-            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord'])]),
+            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])]),
             'single' => true,
+            'viewerRole' => 'doctor',
             'backRoute' => route('doctor.records.index'),
         ]);
     }
 
     public function downloadRecord(Appointment $appointment)
     {
-        // Download report function: downloads one patient report as an HTML file.
+        // Download report function: downloads one patient report as an HTML invoice file (Doctor view).
         $this->authorizeDoctorReport($appointment);
-        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord']);
+        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
 
         $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.html';
         $html = view('admin.reports.print', [
             'appointments' => collect([$appointment]),
             'single' => true,
             'download' => true,
+            'viewerRole' => 'doctor',
         ])->render();
 
         return response($html)
@@ -200,12 +244,15 @@ class DoctorController extends Controller
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
     }
 
-    public function callNext()
+    public function callNext(Request $request)
     {
-        // Call next patient: assigns the next waiting queue to this doctor and room.
+        // Call next patient: assigns the next waiting queue (FCFS, optionally filtered by visit type) and opens its area.
         $doctor = $this->doctor();
-        $outcome = DB::transaction(function () use ($doctor) {
-            // Serialize this doctor's Next action so two clicks cannot open two consultations.
+        $serviceType = in_array($request->input('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->input('service_type')
+            : null;
+
+        $result = DB::transaction(function () use ($doctor, $serviceType) {
             Doctor::whereKey($doctor->id)->lockForUpdate()->first();
 
             $hasActiveConsultation = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
@@ -215,12 +262,13 @@ class DoctorController extends Controller
                 ->exists();
 
             if ($hasActiveConsultation) {
-                return 'active';
+                return ['status' => 'active'];
             }
 
             $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->whereDate('appointment_date', today())
                     ->where('appointment_status', '!=', 'cancelled')
+                    ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
                     ->where(function ($query) use ($doctor) {
                         $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
                     }))
@@ -232,7 +280,7 @@ class DoctorController extends Controller
                 ->first();
 
             if (! $queue) {
-                return 'empty';
+                return ['status' => 'empty'];
             }
 
             $calledAt = now();
@@ -247,22 +295,26 @@ class DoctorController extends Controller
                 'appointment_status' => 'in_consultation',
             ]);
 
-            return 'called';
+            return ['status' => 'called', 'queue' => $queue];
         });
 
-        $redirect = redirect()->route('doctor.queue.index');
-        if ($outcome === 'active') {
-            return $redirect->with('status', 'Complete your current consultation before calling the next patient.');
+        if ($result['status'] === 'active') {
+            return redirect()->route('doctor.queue.index')->with('status', 'Complete your current consultation before calling the next patient.');
         }
 
-        return $outcome === 'empty'
-            ? $redirect->with('status', 'There are no checked-in patients waiting right now.')
-            : $redirect;
+        if ($result['status'] === 'empty') {
+            $label = $serviceType === 'medical_checkup' ? 'Medical Checkup' : ($serviceType === 'outpatient' ? 'Outpatient' : 'waiting');
+            return redirect()->route('doctor.queue.index')->with('status', "There are no {$label} patients waiting right now.");
+        }
+
+        $calledQueue = $result['queue'];
+        return redirect()->route('doctor.queue.show', $calledQueue)
+            ->with('status', "Called {$calledQueue->queue_number} ({$calledQueue->appointment->serviceTypeLabel()}).");
     }
 
     public function complete(Request $request, Appointment $appointment)
     {
-        // Complete consultation: saves diagnosis, treatment, medicine, and report.
+        // Complete consultation: saves diagnosis, treatment, medicine, custom fee, and optional follow-up date.
         $doctor = $this->doctor();
 
         abort_if($appointment->doctor_id !== $doctor->id, 403);
@@ -273,38 +325,60 @@ class DoctorController extends Controller
             'medicine' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
             'prescription_record' => ['nullable', 'string'],
+            'consultation_fee' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'follow_up_date' => ['nullable', 'date'],
             'follow_up_at' => ['nullable', 'date'],
         ]);
 
         abort_unless(in_array($appointment->queue?->queue_status, ['called', 'in_consultation']), 409, 'Call this patient before completing consultation.');
         DB::transaction(function () use ($appointment, $validated, $doctor) {
-        $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
-        $appointment->medicalRecord()->updateOrCreate(
-            ['appointment_id' => $appointment->id],
-            [
-                'patient_id' => $appointment->patient_id,
-                'doctor_id' => $doctor->id,
-                'diagnosis' => $validated['diagnosis'],
-                'treatment' => $validated['treatment'],
-                'medicine' => $validated['medicine'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'prescription_record' => $validated['prescription_record'] ?? null,
-                'follow_up_at' => $validated['follow_up_at'] ?? null,
-                'record_date' => today(),
-            ]
-        );
+            $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            $defaultFee = $appointment->isMedicalCheckup() ? 150.00 : 80.00;
+            $fee = isset($validated['consultation_fee']) && $validated['consultation_fee'] !== ''
+                ? round((float) $validated['consultation_fee'], 2)
+                : $defaultFee;
 
-                $invoice = $appointment->payment()->firstOrCreate(['appointment_id' => $appointment->id], [
-            'payment_amount' => 80, 'payment_method' => 'FPX Online Banking', 'payment_status' => 'pending',
-        ]);
-        $appointment->update(['appointment_status' => $invoice->payment_status === 'paid' ? 'completed' : 'payment_required']);
-        $appointment->queue?->update([
-            'queue_status' => 'completed',
-            'completed_at' => now(),
-        ]);
+            $followUpDate = ! empty($validated['follow_up_date'])
+                ? \Carbon\Carbon::parse($validated['follow_up_date'])->toDateString()
+                : (! empty($validated['follow_up_at']) ? \Carbon\Carbon::parse($validated['follow_up_at'])->toDateString() : null);
 
+            $followUpAt = ! empty($validated['follow_up_date'])
+                ? \Carbon\Carbon::parse($validated['follow_up_date'])->setTime(9, 0)
+                : (! empty($validated['follow_up_at']) ? \Carbon\Carbon::parse($validated['follow_up_at']) : null);
+
+            $appointment->medicalRecord()->updateOrCreate(
+                ['appointment_id' => $appointment->id],
+                [
+                    'patient_id' => $appointment->patient_id,
+                    'doctor_id' => $doctor->id,
+                    'diagnosis' => $validated['diagnosis'],
+                    'treatment' => $validated['treatment'],
+                    'medicine' => $validated['medicine'] ?? null,
+                    'consultation_fee' => $fee,
+                    'notes' => $validated['notes'] ?? null,
+                    'prescription_record' => $validated['prescription_record'] ?? null,
+                    'follow_up_date' => $followUpDate,
+                    'follow_up_at' => $followUpAt,
+                    'record_date' => today(),
+                ]
+            );
+
+            $existingPayment = $appointment->payment()->first();
+            $invoice = $appointment->payment()->updateOrCreate(
+                ['appointment_id' => $appointment->id],
+                [
+                    'payment_amount' => $fee,
+                    'payment_method' => $existingPayment?->payment_method ?: 'FPX Online Banking',
+                    'payment_status' => $existingPayment?->payment_status ?: 'pending',
+                ]
+            );
+            $appointment->update(['appointment_status' => $invoice->payment_status === 'paid' ? 'completed' : 'payment_required']);
+            $appointment->queue?->update([
+                'queue_status' => 'completed',
+                'completed_at' => now(),
+            ]);
         });
-        return redirect()->route('doctor.queue.index')->with('status', 'Consultation saved. The patient can now pay their invoice.');
+        return redirect()->route('doctor.queue.index')->with('status', 'Consultation and invoice fee saved. The patient can now pay their invoice.');
     }
 
     public function profile()

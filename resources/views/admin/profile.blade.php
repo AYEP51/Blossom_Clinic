@@ -52,4 +52,5 @@
             <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
         </form>
     </section>
+    @include('partials.profile-account-extras')
 @endsection

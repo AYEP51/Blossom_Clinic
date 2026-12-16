@@ -9,7 +9,12 @@
     <section class="panel">
         <div class="panel-title">
             <h2>Patient Pre-Check Appointments</h2>
-            <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}"><i data-lucide="list-checks"></i> View Patient Queue</a>
+            <div class="action-bar">
+                <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['search' => $search]) }}">All</a>
+                <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'outpatient', 'search' => $search]) }}">Outpatient</a>
+                <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'medical_checkup', 'search' => $search]) }}">Medical Checkup</a>
+                <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}"><i data-lucide="list-checks"></i> View Patient Queue</a>
+            </div>
         </div>
 
         <form class="search-form" method="GET" action="{{ route('doctor.appointments.index') }}">
@@ -58,24 +63,32 @@
                                             <table class="data-table compact-table">
                                                 <thead>
                                                     <tr>
-                                                        <th>Date / Time</th>
-                                                        <th>Patient</th>
+                                                        <th>Date / Slot</th>
+                                                        <th>Visit Type</th>
+                                                        <th>Temp</th>
                                                         <th>Symptoms</th>
                                                         <th>Queue</th>
                                                         <th>Status</th>
-                                                        <th>Payment</th>
+                                                        <th>Fee &amp; Payment</th>
                                                         <th>Action</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($row['appointments'] as $appointment)
                                                         <tr>
-                                                            <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span></td>
-                                                            <td>{{ $appointment->patient->patient_name }}<br><span class="muted">#{{ $appointment->patient->id }}</span></td>
+                                                            <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                                            <td><span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
+                                                            <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
                                                             <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                                             <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
                                                             <td><span class="status-pill">{{ $appointment->careStatus() }}</span></td>
-                                                            <td>{{ $appointment->payment?->payment_status ?? 'pending' }}</td>
+                                                            <td>
+                                                                @if ($appointment->payment)
+                                                                    <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong> ({{ $appointment->payment->payment_status }})
+                                                                @else
+                                                                    pending
+                                                                @endif
+                                                            </td>
                                                             <td>
                                                                 @if ($appointment->queue)
                                                                     <a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $appointment->queue) }}"><i data-lucide="file-pen-line"></i> Queue Detail</a>
