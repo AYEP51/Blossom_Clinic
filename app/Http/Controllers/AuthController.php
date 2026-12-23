@@ -6,6 +6,7 @@ use App\Models\ClinicFeedback;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\ClinicProfile;
+use App\Support\ClinicHours;
 use App\Support\ClinicInputRules;
 use App\Services\GoogleClinicMail;
 use Illuminate\Http\Request;
@@ -22,29 +23,67 @@ class AuthController extends Controller
 {
     public function showHome()
     {
-        $feedbacks = ClinicFeedback::latest('id')->take(24)->get();
+        $feedbacks = ClinicFeedback::latest('id')->take(40)->get();
         if ($feedbacks->isEmpty()) {
-            $feedbacks = collect([
-                new ClinicFeedback(['reviewer_name' => 'Aisyah Binti Rahman', 'visit_type' => 'medical_checkup', 'rating' => 5, 'comment' => 'The 12-step medical checkup tracking is super clear. Every test from QR scan to colour blindness turned green live on my phone!']),
-                new ClinicFeedback(['reviewer_name' => 'Muhammad Amirul', 'visit_type' => 'outpatient', 'rating' => 5, 'comment' => 'Booked the 10-12 slot, scanned QR at reception, did height, weight & temperature in minutes, and Dr. Arif was really thorough.']),
-                new ClinicFeedback(['reviewer_name' => 'Nur Maisarah', 'visit_type' => 'medical_checkup', 'rating' => 5, 'comment' => 'Love how fast and clean the clinic is. Dr. Ilyana explained everything well and my Blossom invoice report downloaded neatly.']),
-                new ClinicFeedback(['reviewer_name' => 'Daniel Tan', 'visit_type' => 'outpatient', 'rating' => 5, 'comment' => 'Zero messy queues. Knowing the exact doctor room, FPX payment verification, and follow-up date on the dashboard feels truly modern.']),
-            ]);
-        }
+            $samples = [
+                ['Aisyah Binti Rahman', 'medical_checkup', 5.0, 'Seronok sangat datang Blossom Clinic! Step medical checkup dari scan QR sampai colour blindness siap menyala hijau satu per satu dekat telefon 😍'],
+                ['Muhammad Amirul', 'outpatient', 5.0, 'Booking slot 10-12 memang smooth gila. Sampai je terus scan QR, check tinggi berat & suhu, kejap je terus jumpa Dr. Arif!'],
+                ['Nur Maisarah', 'medical_checkup', 5.0, 'Suka interface pink lembut dia, tak rasa stress langsung macam klinik biasa. Dr. Ilyana pun friendly sangat explain semua result 💚'],
+                ['Daniel Tan Wei Jie', 'outpatient', 5.0, 'Zero messy queues! Knowing the exact doctor room, FPX login verification, and follow-up date right on my dashboard feels truly modern.'],
+                ['Siti Khadijah', 'medical_checkup', 4.5, 'Staff semua laju & mesra. Urine test dengan eyes test terus update live. Cuma parking Seksyen 7 agak penuh sikit waktu lunch, tapi klinik memang tip-top!'],
+                ['Yep Zi Hao', 'outpatient', 5.0, 'Best smart clinic system I have ever tried! The QR check-in countdown reminded me before my window closed, and consultation took under 15 mins.'],
+                ['Sarah Nadia', 'outpatient', 5.0, 'Bayar guna Maybank2u FPX pun rasa secure sebab ada username, password & TAC code. Resit dengan cop bunga Blossom terus boleh print!'],
+                ['Hakim Iskandar', 'medical_checkup', 5.0, 'Capping 10 patients per 2-hour window is genius! Klinik tenang, tak sesak, and staff reception check BP & temperature dengan penuh teliti.'],
+                ['Farahiyah Zulkifli', 'outpatient', 5.0, 'Datang demam pagi-pagi, 8-10 AM terus dapat turn cepat. Harga ubat dengan consultation Dr. Batrisya pun berpatutan sangat.'],
+                ['Jason Lim Kah Seng', 'medical_checkup', 4.5, 'Brought my dad for annual screening. Loved that the patient portal hides sensitive blood/urine values while Doctor gets the full table!'],
+                ['Aina Farhana', 'medical_checkup', 5.0, 'Kali pertama nampak website klinik yang tunjuk progress warna merah -> kuning -> hijau masa checkup. Rasa macam VIP haha 🌸'],
+                ['Imran Hakim', 'outpatient', 4.0, 'Overall sangat bagus & moden. Cuma harap nanti boleh tambah pilihan slot hari Ahad juga untuk yang kerja Isnin-Sabtu. Keep it up Blossom!'],
+                ['Nurin Qistina', 'medical_checkup', 5.0, 'Medical checkup untuk masuk kerja jadi senang gila. Semua test siap dalam satu pusingan, lepas bayar terus dapat PDF invoice lengkap.'],
+                ['Kevin Rajendran', 'outpatient', 5.0, 'Super clean UI and super attentive team! Dr. Arif took time to answer every question and set my next week follow-up reminder automatically.'],
+                ['Hana Sofea', 'outpatient', 5.0, 'Sangat membantu untuk ibu-ibu yang bawa anak, tak perlu tunggu lama kat kaunter. Tengok je queue number live dari rumah dulu!'],
+                ['Zainab Al-Habsyi', 'medical_checkup', 4.5, 'Eyes test dengan colour blindness siap ada notes lengkap untuk doctor review. Recommended untuk executive checkup hujung tahun!'],
+                ['Aiman Syafiq', 'outpatient', 5.0, 'Paling best bila terlepas QR slot pagi tadi, sistem terus bagitau suruh rebook slot petang yang masih kosong. Tak payah beratur tanya kaunter!'],
+                ['Mei Ling Chong', 'medical_checkup', 5.0, 'Everything feels effortless—from Google sign-in to QR check-in, IoT height sensor, and instant billing. Truly deserves 5 stars!'],
+                ['Firdaus Mansor', 'outpatient', 4.0, 'Laju, kemas, dan staff sangat sopan. Ada 5 minit tunggu giliran masa peak hour 10-12 tapi still jauh lebih cepat daripada klinik lain.'],
+                ['Puteri Balqis', 'medical_checkup', 5.0, 'Dr. Ilyana lemah lembut sangat, segala checkup dari temperature ke blood pressure rasa selesa. Dashboard pun comel macam app kesihatan premium!'],
+                ['Rachel Ng Siew Mei', 'outpatient', 5.0, 'Love the follow-up calendar alert on my dashboard! Never forgot my review visit with Dr. Batrisya. Best clinic in Shah Alam!'],
+                ['Khairul Anuar', 'medical_checkup', 5.0, 'Report invoice ada tanda tangan bunga Blossom Clinic memang kemas macam hospital swasta. Mantap team Blossom! ✿'],
+            ];
 
-        $totalReviews = ClinicFeedback::count();
-        $averageRating = $totalReviews > 0
-            ? number_format((float) ClinicFeedback::avg('rating'), 1)
-            : '5.0';
+            $feedbacks = collect($samples)->map(fn ($row) => new ClinicFeedback([
+                'reviewer_name' => $row[0],
+                'visit_type' => $row[1],
+                'rating' => $row[2],
+                'comment' => $row[3],
+            ]));
+            $totalReviews = $feedbacks->count();
+            $averageRating = '5.0';
+            $count5 = $feedbacks->where('rating', 5.0)->count();
+            $count45 = $feedbacks->where('rating', 4.5)->count();
+            $count4 = $feedbacks->where('rating', 4.0)->count();
+        } else {
+            $allRatings = ClinicFeedback::pluck('rating')->map(fn ($r) => (float) $r);
+            $totalReviews = $allRatings->count();
+            $averageRating = $totalReviews > 0 ? number_format((float) $allRatings->avg(), 1) : '5.0';
+            $count5 = $allRatings->filter(fn ($r) => $r >= 4.8)->count();
+            $count45 = $allRatings->filter(fn ($r) => $r >= 4.3 && $r < 4.8)->count();
+            $count4 = $allRatings->filter(fn ($r) => $r < 4.3)->count();
+        }
 
         return view('welcome', [
             'clinicInfo' => ClinicProfile::details(),
             'services' => config('clinic.services'),
             'mapEmbedUrl' => ClinicProfile::mapEmbedUrl(),
             'directionsUrl' => ClinicProfile::directionsUrl(),
+            'todaySlots' => ClinicHours::slotWindowSummary(today()->toDateString()),
             'feedbacks' => $feedbacks,
             'averageRating' => $averageRating,
-            'reviewCount' => $totalReviews > 0 ? $totalReviews : $feedbacks->count(),
+            'reviewCount' => $totalReviews,
+            'ratingBreakdown' => [
+                '5.0' => $count5,
+                '4.5' => $count45,
+                '4.0' => $count4,
+            ],
         ]);
     }
 
@@ -53,20 +92,22 @@ class AuthController extends Controller
         $validated = $request->validate([
             'reviewer_name' => ['required', 'string', 'max:80'],
             'visit_type' => ['required', Rule::in(['outpatient', 'medical_checkup', 'general'])],
-            'rating' => ['required', 'integer', 'between:1,5'],
+            'rating' => ['required', 'numeric', 'min:1', 'max:5'],
             'comment' => ['required', 'string', 'min:5', 'max:600'],
         ]);
+
+        $normalizedRating = round(((float) $validated['rating']) * 2) / 2;
 
         ClinicFeedback::create([
             'user_id' => Auth::id(),
             'reviewer_name' => trim($validated['reviewer_name']),
             'visit_type' => $validated['visit_type'],
-            'rating' => (int) $validated['rating'],
+            'rating' => $normalizedRating,
             'comment' => trim($validated['comment']),
         ]);
 
         return redirect(route('home') . '#reviews')
-            ->with('feedback_status', 'Thank you! Your feedback has been published on Blossom Clinic.');
+            ->with('feedback_status', 'Thank you! Terima kasih atas maklum balas anda — ulasan anda telah dipaparkan.');
     }
 
     public function showLogin()
@@ -231,7 +272,7 @@ class AuthController extends Controller
     }
 
     $request->session()->put('password_reset_email', $validated['email']);
-    $request->session()->forget('password_reset_verified');
+    $request->session()->forget(['password_reset_verified', 'password_reset_attempts']);
 
     return redirect()->route('password.verify')->with([
         'status' => 'Verification code has been sent to your email.',
@@ -247,7 +288,7 @@ class AuthController extends Controller
 
         return view('auth.verify-password-code', [
             'email' => $request->session()->get('password_reset_email'),
-            'localCode' => $request->session()->get('local_verification_code'),
+            'localCode' => app()->environment(['local', 'testing']) ? $request->session()->get('local_verification_code') : null,
         ]);
     }
 
@@ -264,12 +305,28 @@ class AuthController extends Controller
             'code' => ['required', 'digits:6'],
         ], $this->validationMessages());
 
+        $attempts = (int) $request->session()->get('password_reset_attempts', 0);
         $reset = DB::table('password_reset_tokens')->where('email', $email)->first();
 
-        if (! $reset || now()->diffInMinutes($reset->created_at) > 15 || ! Hash::check($validated['code'], $reset->token)) {
+        if ($attempts >= 5 || ! $reset || \Carbon\Carbon::parse($reset->created_at)->addMinutes(15)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+            $request->session()->forget(['password_reset_verified', 'password_reset_attempts']);
+
+            return back()->withErrors(['code' => 'The verification code is invalid or expired. Please request a new code.']);
+        }
+
+        if (! Hash::check($validated['code'], $reset->token)) {
+            $attempts++;
+            $request->session()->put('password_reset_attempts', $attempts);
+            if ($attempts >= 5) {
+                DB::table('password_reset_tokens')->where('email', $email)->delete();
+                return back()->withErrors(['code' => 'Too many incorrect verification attempts. Please request a new code.']);
+            }
+
             return back()->withErrors(['code' => 'The verification code is invalid or expired.']);
         }
 
+        $request->session()->forget('password_reset_attempts');
         $request->session()->put('password_reset_verified', true);
 
         return redirect()->route('password.new')->with('status', 'Verification successful. Create your new password.');
@@ -307,10 +364,12 @@ class AuthController extends Controller
 
         User::where('email', $email)->update([
             'password' => Hash::make($validated['password']),
+            'remember_token' => Str::random(60),
         ]);
 
         DB::table('password_reset_tokens')->where('email', $email)->delete();
-        $request->session()->forget(['password_reset_email', 'password_reset_verified', 'local_verification_code']);
+        $request->session()->forget(['password_reset_email', 'password_reset_verified', 'password_reset_attempts', 'local_verification_code']);
+        $request->session()->regenerateToken();
 
         return redirect()->route('login')->with('status', 'Password updated. Please sign in with your new password.');
     }

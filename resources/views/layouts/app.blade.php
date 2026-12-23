@@ -128,7 +128,13 @@
                             </span>
                         </summary>
                         <div class="dropdown-panel">
-                            <a class="dropdown-link" href="{{ route('account.settings') }}"><i data-lucide="settings"></i> Profile Settings</a>
+                            <a class="dropdown-link" href="{{ route($user->role . '.profile', ['section' => 'profile']) }}"><i data-lucide="user-round"></i> My Profile</a>
+                            <a class="dropdown-link" href="{{ route($user->role . '.profile', ['section' => 'security']) }}"><i data-lucide="shield-check"></i> Security</a>
+                            <a class="dropdown-link" href="{{ route($user->role . '.profile', ['section' => 'privacy']) }}"><i data-lucide="file-lock-2"></i> Privacy &amp; Policy</a>
+                            <a class="dropdown-link" href="{{ route($user->role . '.profile', ['section' => 'help']) }}"><i data-lucide="life-buoy"></i> Help &amp; Support</a>
+                            @if ($user->role === 'admin')
+                                <a class="dropdown-link" href="{{ route('account.settings') }}"><i data-lucide="mail-check"></i> Clinic Email &amp; ID Desk</a>
+                            @endif
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button class="dropdown-link danger" type="submit"><i data-lucide="log-out"></i> Log Out</button>

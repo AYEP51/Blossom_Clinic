@@ -22,7 +22,7 @@ unsigned long lastSerialFrame = 0;
 bool forceUsb = false;
 
 void sendSerialFrame() {
-    if ((!forceUsb && WiFi.status() == WL_CONNECTED) || millis() - lastSerialFrame < 250) return;
+    if ((!forceUsb && WiFi.status() == WL_CONNECTED) || millis() - lastSerialFrame < 40) return;
     lastSerialFrame = millis();
     camera_fb_t *frame = esp_camera_fb_get();
     if (!frame) return;
@@ -32,7 +32,7 @@ void sendSerialFrame() {
     if (nativeJpeg) {
         jpeg = frame->buf;
         jpegLength = frame->len;
-    } else if (!frame2jpg(frame, 45, &jpeg, &jpegLength)) {
+    } else if (!frame2jpg(frame, 28, &jpeg, &jpegLength)) {
         esp_camera_fb_return(frame);
         return;
     }
@@ -88,7 +88,7 @@ esp_err_t streamHandler(httpd_req_t *request) {
         if (nativeJpeg) {
             jpeg = frame->buf;
             jpegLength = frame->len;
-        } else if (!frame2jpg(frame, 50, &jpeg, &jpegLength)) {
+        } else if (!frame2jpg(frame, 42, &jpeg, &jpegLength)) {
             esp_camera_fb_return(frame);
             break;
         }
@@ -125,7 +125,7 @@ void startServer() {
 }
 
 void setup() {
-    Serial.begin(921600);
+    Serial.begin(460800);
     camera_config_t camera = {};
     configurePins(camera);
     if (esp_camera_init(&camera) != ESP_OK) {
@@ -151,6 +151,9 @@ void setup() {
         return;
     }
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setMinSecurity(WIFI_AUTH_WPA_PSK);
     const int nearby = WiFi.scanNetworks(false, true);
     bool hotspotVisible = false;
     for (int i = 0; i < nearby; ++i) {
@@ -170,6 +173,7 @@ void setup() {
         Serial.println("\nWi-Fi connection timed out. Check the 2.4 GHz SSID and password.");
         return;
     }
+    WiFi.setSleep(false);
     Serial.printf("\nESP32-CAM IP: %s\n", WiFi.localIP().toString().c_str());
     if (MDNS.begin("blossom-cam")) MDNS.addService("http", "tcp", 81);
     startServer();
@@ -202,7 +206,7 @@ void loop() {
         lastIpAnnouncement = millis();
     }
     if (!forceUsb && strlen(WIFI_SSID) > 0 && WiFi.status() != WL_CONNECTED
-            && millis() - lastWifiAttempt >= 5000) {
+            && millis() - lastWifiAttempt >= 45000) {
         WiFi.reconnect();
         lastWifiAttempt = millis();
     }

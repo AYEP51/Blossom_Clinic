@@ -52,6 +52,7 @@ class PaymentController extends Controller
         session([
             'payment_otp_' . $payment->id => $otp,
             'payment_otp_expires_' . $payment->id => time() + 300,
+            'payment_otp_attempts_' . $payment->id => 0,
             'payment_bank_' . $payment->id => $validated['bank'],
             'payment_username_' . $payment->id => $validated['fpx_username'] ?? session('payment_username_' . $payment->id),
         ]);
@@ -74,8 +75,32 @@ class PaymentController extends Controller
         ]);
 
         $sessionOtp = session('payment_otp_' . $payment->id);
+        $attemptsKey = 'payment_otp_attempts_' . $payment->id;
+        $attempts = (int) session($attemptsKey, 0);
 
-        if (! $sessionOtp || time() > session('payment_otp_expires_' . $payment->id, 0) || $request->otp !== $sessionOtp) {
+        if (! $sessionOtp || $attempts >= 5 || time() > session('payment_otp_expires_' . $payment->id, 0)) {
+            session()->forget([
+                'payment_otp_' . $payment->id,
+                'payment_otp_expires_' . $payment->id,
+                $attemptsKey,
+            ]);
+
+            return back()
+                ->withInput($request->except('otp'))
+                ->withErrors(['otp' => 'Verification code expired or exceeded attempts. Request a new code.']);
+        }
+
+        if (! hash_equals((string) $sessionOtp, (string) $request->otp)) {
+            $attempts++;
+            session([$attemptsKey => $attempts]);
+            if ($attempts >= 5) {
+                session()->forget([
+                    'payment_otp_' . $payment->id,
+                    'payment_otp_expires_' . $payment->id,
+                    $attemptsKey,
+                ]);
+            }
+
             return back()
                 ->withInput($request->except('otp'))
                 ->withErrors(['otp' => 'Invalid or expired code. Select Get verification code and enter the new code.']);
@@ -84,6 +109,7 @@ class PaymentController extends Controller
         session()->forget([
             'payment_otp_' . $payment->id,
             'payment_otp_expires_' . $payment->id,
+            $attemptsKey,
             'payment_bank_' . $payment->id,
             'payment_username_' . $payment->id,
         ]);
@@ -121,6 +147,8 @@ class PaymentController extends Controller
 
     public function billplzCallback(Request $request, AppointmentPaymentService $payments)
     {
+        abort_if(config('deployment.mode') === 'fyp', 403, 'Live callbacks are disabled in FYP mode.');
+
         // Billplz callback function: updates payment status from real payment gateway.
         abort_unless(\App\Support\BillplzSignature::valid($request->all(), (string) config('services.billplz.signature_key')), 403, 'Invalid payment signature.');
         $reference = $request->input('id') ?? $request->input('billplz.id') ?? $request->input('reference_1');
@@ -129,6 +157,8 @@ class PaymentController extends Controller
         if (! $payment) {
             return response('Payment reference not found.', 404);
         }
+
+        abort_unless($payment->gateway_provider === 'Billplz FPX', 403, 'Invalid payment gateway provider.');
 
         $paid = filter_var($request->input('paid', $request->input('billplz.paid', false)), FILTER_VALIDATE_BOOLEAN);
         if ($paid && (int) $request->input('paid_amount', $request->input('amount', 0)) >= (int) round($payment->payment_amount * 100)) {

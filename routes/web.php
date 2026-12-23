@@ -23,7 +23,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password/verify', [AuthController::class, 'verifyPasswordCode'])->middleware('throttle:6,1')->name('password.verify.store');
     Route::get('/forgot-password/new-password', [AuthController::class, 'showNewPassword'])->name('password.new');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1')->name('password.update');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:3,1')->name('register.store');
     Route::get('/register/verify', [AuthController::class, 'showRegistrationVerification'])->name('register.verify');
@@ -62,6 +62,8 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/records', [PatientController::class, 'records'])->name('records.index');
     Route::get('/records/report', [PatientController::class, 'report'])->name('records.latest');
     Route::get('/records/{medicalRecord}/report', [PatientController::class, 'report'])->name('records.report');
+    Route::get('/records/{medicalRecord}/print', [PatientController::class, 'printReport'])->name('records.print');
+    Route::get('/records/{medicalRecord}/download', [PatientController::class, 'downloadReport'])->name('records.download');
     Route::get('/clinic-menu', [PatientController::class, 'menu'])->name('menu');
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
     Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
@@ -78,6 +80,7 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::post('/queue/call-next', [DoctorController::class, 'callNext'])->name('queue.call-next');
     Route::get('/queue/{clinicQueue}', [DoctorController::class, 'queueDetail'])->name('queue.show');
     Route::post('/appointments/{appointment}/complete', [DoctorController::class, 'complete'])->name('appointments.complete');
+    Route::put('/appointments/{appointment}/screening', [DoctorController::class, 'updateScreening'])->name('appointments.screening.update');
     Route::get('/records', [DoctorController::class, 'records'])->name('records.index');
     Route::get('/records/{appointment}/print', [DoctorController::class, 'printRecord'])->name('records.print');
     Route::get('/records/{appointment}/download', [DoctorController::class, 'downloadRecord'])->name('records.download');
@@ -88,6 +91,7 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
 // Admin routes: dashboard, account management, appointments, queue, payments, and reports.
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/staff', [\App\Http\Controllers\StaffStationController::class, 'staffAccounts'])->name('staff.index');
+    Route::get('/staff/create', [\App\Http\Controllers\StaffStationController::class, 'createStaffForm'])->name('staff.create');
     Route::post('/staff', [\App\Http\Controllers\StaffStationController::class, 'createStaff'])->name('staff.store');
     Route::get('/staff/{staff}/edit', [\App\Http\Controllers\StaffStationController::class, 'editStaff'])->name('staff.edit');
     Route::put('/staff/{staff}', [\App\Http\Controllers\StaffStationController::class, 'updateStaff'])->name('staff.update');
@@ -112,12 +116,14 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/appointments/{appointment}', [AdminController::class, 'showAppointment'])->name('appointments.show');
     Route::get('/appointments/{appointment}/edit', [AdminController::class, 'editAppointment'])->name('appointments.edit');
     Route::put('/appointments/{appointment}', [AdminController::class, 'updateAppointment'])->name('appointments.update');
+    Route::put('/appointments/{appointment}/screening', [AdminController::class, 'updateScreening'])->name('appointments.screening.update');
     Route::delete('/appointments/{appointment}', [AdminController::class, 'destroyAppointment'])->name('appointments.destroy');
     Route::get('/queue', [AdminController::class, 'queue'])->name('queue.index');
     Route::get('/queue/{clinicQueue}/edit', [AdminController::class, 'editQueue'])->name('queue.edit');
     Route::put('/queue/{clinicQueue}', [AdminController::class, 'updateQueue'])->name('queue.update');
     Route::delete('/queue/{clinicQueue}', [AdminController::class, 'destroyQueue'])->name('queue.destroy');
     Route::get('/payments', [AdminController::class, 'payments'])->name('payments.index');
+    Route::get('/payments/print', [AdminController::class, 'printPayments'])->name('payments.print');
     Route::get('/payments/{payment}', [AdminController::class, 'showPayment'])->name('payments.show');
     Route::get('/payments/{payment}/edit', [AdminController::class, 'editPayment'])->name('payments.edit');
     Route::put('/payments/{payment}', [AdminController::class, 'updatePayment'])->name('payments.update');
@@ -139,6 +145,10 @@ Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\StaffStationController::class, 'dashboard'])->name('dashboard');
     Route::get('/profile', [\App\Http\Controllers\StaffStationController::class, 'profile'])->name('profile');
     Route::put('/profile', [\App\Http\Controllers\StaffStationController::class, 'updateProfile'])->name('profile.update');
+    Route::post('/profile/password/code', [\App\Http\Controllers\AccountSettingsController::class, 'requestPasswordChangeCode'])->middleware('throttle:3,1')->name('profile.password.code');
+    Route::post('/profile/password/confirm', [\App\Http\Controllers\AccountSettingsController::class, 'confirmPasswordChangeCode'])->middleware('throttle:6,1')->name('profile.password.confirm');
+    Route::post('/profile/password/forgot-code', [\App\Http\Controllers\AccountSettingsController::class, 'requestInlineForgotCode'])->middleware('throttle:3,1')->name('profile.password.forgot.send');
+    Route::post('/profile/password/forgot-reset', [\App\Http\Controllers\AccountSettingsController::class, 'completeInlineForgotPassword'])->middleware('throttle:6,1')->name('profile.password.forgot.complete');
     Route::get('/station/status', [\App\Http\Controllers\StaffStationController::class, 'status'])->name('station.status');
     Route::post('/station/camera/start', [\App\Http\Controllers\StaffStationController::class, 'startCamera'])->name('station.camera.start');
     Route::post('/station/camera/stop', [\App\Http\Controllers\StaffStationController::class, 'stopCamera'])->name('station.camera.stop');
@@ -147,6 +157,7 @@ Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::post('/station/select', [\App\Http\Controllers\StaffStationController::class, 'selectPatient'])->name('station.select');
     Route::post('/station/reset', [\App\Http\Controllers\StaffStationController::class, 'reset'])->name('station.reset');
     Route::post('/appointments/{appointment}/screening/{step}', [\App\Http\Controllers\StaffStationController::class, 'saveScreeningStep'])->name('screening.save');
+    Route::post('/appointments/{appointment}/vital-signs', [\App\Http\Controllers\StaffStationController::class, 'saveVitalSigns'])->name('vital-signs.save');
 });
 
 
@@ -156,6 +167,10 @@ Route::middleware('auth')->group(function () {
     $c = \App\Http\Controllers\AccountSettingsController::class;
     Route::get('/account/settings', [$c,'index'])->name('account.settings');
     Route::post('/account/preferences', [$c,'preferences'])->name('account.preferences');
+    Route::post('/account/password/code', [$c,'requestPasswordChangeCode'])->middleware('throttle:3,1')->name('account.password.code');
+    Route::post('/account/password/confirm', [$c,'confirmPasswordChangeCode'])->middleware('throttle:6,1')->name('account.password.confirm');
+    Route::post('/account/password/forgot-code', [$c,'requestInlineForgotCode'])->middleware('throttle:3,1')->name('account.password.forgot.send');
+    Route::post('/account/password/forgot-reset', [$c,'completeInlineForgotPassword'])->middleware('throttle:6,1')->name('account.password.forgot.complete');
     Route::get('/account/identity/{id}', [$c,'document'])->name('account.identity.document');
     Route::post('/account/identity/{id}', [$c,'review'])->name('account.identity.review');
     Route::get('/auth/gmail-sender', [$c,'connect'])->name('account.gmail.connect');

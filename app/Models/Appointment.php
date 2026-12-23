@@ -126,6 +126,15 @@ class Appointment extends Model
         return $this->isMedicalCheckup() ? 'Medical Checkup' : 'Outpatient';
     }
 
+    public function resolvedSlotWindow(): ?string
+    {
+        if ($this->slot_window && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window])) {
+            return $this->slot_window;
+        }
+
+        return \App\Support\ClinicHours::windowForTime(\Carbon\Carbon::parse($this->appointment_time)->format('H:i'));
+    }
+
     public function slotWindowLabel(): string
     {
         if ($this->slot_window && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$this->slot_window])) {

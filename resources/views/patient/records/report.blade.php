@@ -12,11 +12,14 @@
             <a class="btn btn-primary" href="{{ route('patient.history') }}"><i data-lucide="eye" aria-hidden="true"></i> View History</a>
         </section>
     @else
-        @include('reports.clinical-report', ['appointment' => $record->appointment, 'viewerRole' => 'patient'])
+        <div class="report-view-frame no-table-search">
+            @include('reports.clinical-report', ['appointment' => $record->appointment, 'viewerRole' => 'patient'])
+        </div>
 
-        <div class="form-row" style="margin-top:18px; justify-content:center;">
-            <button class="btn btn-primary" type="button" onclick="window.print()"><i data-lucide="download" aria-hidden="true"></i> Download Official PDF Report</button>
-            <button class="btn btn-muted" type="button" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print Report</button>
+        <div class="action-bar no-print" style="margin-top:12px;justify-content:center;">
+            <a class="btn btn-secondary btn-small" href="{{ route('patient.records.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back to Medical Records</a>
+            <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}"><i data-lucide="file-down" aria-hidden="true"></i> Download PDF</a>
+            <button class="btn btn-secondary btn-small" type="button" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print Report</button>
         </div>
     @endif
 @endsection

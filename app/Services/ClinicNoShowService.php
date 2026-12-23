@@ -64,4 +64,25 @@ class ClinicNoShowService
 
         return true;
     }
+
+    /** Caller holds row locks; revokes an awaiting QR scanned outside its valid date or slot window. */
+    public function invalidateOutsideWindowLocked(Appointment $appointment, ClinicQueue $queue, PatientQrCode $qr): bool
+    {
+        if ($appointment->appointment_status !== 'awaiting_qr_scan'
+            || $queue->queue_status !== 'awaiting_scan'
+            || $qr->status !== 'active'
+            || $queue->check_in_time !== null) {
+            return false;
+        }
+
+        $invalidatedAt = now();
+        $appointment->update([
+            'appointment_status' => 'cancelled',
+            'active_slot_key' => null,
+            'missed_check_in_at' => $invalidatedAt,
+        ]);
+        $qr->update(['status' => 'revoked', 'revoked_at' => $invalidatedAt]);
+
+        return true;
+    }
 }

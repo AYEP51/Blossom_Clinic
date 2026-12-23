@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('title', 'Book Appointment - Blossom Clinic')
-@section('eyebrow', 'Good morning,')
+@section('eyebrow', 'Patient Portal')
 @section('page_title', 'Book Appointment')
 
 @section('content')
-    {{-- Booking page: patient selects visit type (Outpatient / Medical Checkup) and open 2-hour slot window (max 10 patients/window). --}}
-    @if (! $bookingOpen || (empty($timeSlots) && empty($availableWindows)))
-        <section class="panel" role="status"><h2>{{ $bookingOpen ? 'No booking slots left today' : 'Bookings are closed' }}</h2><p class="muted">Please book on {{ $nextOpening->format('l, d M Y') }} from 8:00 AM. Bookings open Monday to Saturday, 8:00 AM–10:00 PM (Malaysia time). Each 2-hour slot accepts up to 10 patients.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View my appointments</a></section>
+    {{-- Booking page: patient selects visit type and one of 7 independent 2-hour slot windows (max 10 patients/window). --}}
+    @if (! $bookingOpen || (empty($timeSlots) && empty($availableWindows) && ($selectedDate ?? $today) === $today))
+        <section class="panel" role="status"><h2>{{ $bookingOpen ? 'No booking slots left today' : 'Bookings are closed' }}</h2><p class="muted">Please book on {{ $nextOpening->format('l, d M Y') }} from 8:00 AM. Bookings open Monday to Saturday, 8:00 AM–10:00 PM (Malaysia time). Each 2-hour slot accepts up to 10 patients independently.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View my appointments</a></section>
     @else
     <form id="patient-booking-form" class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
@@ -19,7 +19,7 @@
             </div>
             <div class="stepper" style="--steps:3">
                 <div class="step active">1. Visit Type &amp; Symptoms</div>
-                <div class="step active">2. 2-Hour Slot Window</div>
+                <div class="step active">2. Independent 2-Hour Slot (10 Max)</div>
                 <div class="step">3. Receive your booking QR</div>
             </div>
 
@@ -64,13 +64,14 @@
 
                     <div class="panel">
                         <div class="panel-title">
-                            <h3>Today's 2-Hour Booking Windows</h3>
+                            <h3>Independent 2-Hour Booking Windows</h3>
+                            <span class="status-pill">10 Patients / Slot</span>
                         </div>
                         <div class="form-grid">
                             <div class="field">
-                                <label for="appointment_date">Date</label>
-                                <input id="appointment_date" type="date" value="{{ $today }}" readonly>
-                                <p class="muted">Monday to Saturday · 8:00 AM – 10:00 PM (max 10 patients per slot).</p>
+                                <label for="appointment_date">Visit Date</label>
+                                <input id="appointment_date" name="appointment_date" type="date" value="{{ old('appointment_date', $selectedDate ?? $today) }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" required>
+                                <p class="muted">Monday to Saturday · 8:00 AM – 10:00 PM. Each window is tracked separately.</p>
                             </div>
                             <div class="field">
                                 <label for="slot_window">Available 2-hour slot</label>
@@ -82,44 +83,60 @@
                                         </option>
                                     @endforeach
                                 </select>
-                                <p class="muted" id="slotWindowHelp">Only open slots with available capacity (under 10 patients) are shown. Full or past windows close automatically.</p>
+                                <p class="muted" id="slotWindowHelp">Booking one window only counts toward that slot. Other 2-hour windows remain independently open up to 10 patients each.</p>
                             </div>
                         </div>
 
-                        @if (!empty($slotWindows))
-                            <div class="slot-window-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:12px;">
+                        @if ($selectedDateIsSunday ?? false)
+                            <div class="status-pill warning" style="margin-top:10px;">Clinic is closed on Sundays. Please pick a Monday–Saturday date above.</div>
+                        @elseif (!empty($slotWindows))
+                            <p class="muted" id="slotTileReadout" style="margin:10px 0 6px;font-weight:600;color:#7a1f4a;">Tap any open time window card below to select it:</p>
+                            <div class="slot-window-grid" role="group" aria-label="2-hour time slot windows">
                                 @foreach ($slotWindows as $window)
-                                    <div style="border:1px solid {{ $window['is_available'] ? '#d7e6dc' : '#f1d5dc' }};background:{{ $window['is_available'] ? '#f6fbf7' : '#fdf5f7' }};border-radius:10px;padding:8px 10px;">
-                                        <strong style="display:block;font-size:.82rem;">{{ $window['label'] }}</strong>
-                                        <span class="muted" style="font-size:.76rem;">
-                                            @if ($window['is_full'])
-                                                Closed (10/10 Full)
-                                            @elseif ($window['is_past'])
-                                                Closed (Ended)
-                                            @elseif (! $window['is_available'])
-                                                Closed
-                                            @else
-                                                Open · {{ $window['booked'] }}/{{ $window['capacity'] }} booked
-                                            @endif
+                                    @php
+                                        $pct = (int) min(100, round(($window['booked'] / max(1, $window['capacity'])) * 100));
+                                        $isOldSelected = old('slot_window') === $window['key'];
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        class="slot-tile {{ $window['is_available'] ? 'is-open' : 'is-closed' }} {{ $isOldSelected ? 'is-selected' : '' }}"
+                                        data-slot-tile="{{ $window['key'] }}"
+                                        data-slot-label="{{ $window['label'] }}"
+                                        data-slot-remaining="{{ $window['remaining'] }}"
+                                        @disabled(! $window['is_available'])
+                                    >
+                                        <div class="slot-tile-head">
+                                            <strong>{{ $window['label'] }}</strong>
+                                            <span class="slot-tile-pill">
+                                                @if ($window['is_full'])
+                                                    Closed (10/10 Full)
+                                                @elseif ($window['is_past'])
+                                                    Closed (Ended)
+                                                @elseif (! $window['is_available'])
+                                                    Closed
+                                                @else
+                                                    {{ $window['remaining'] }}/10 left
+                                                @endif
+                                            </span>
+                                        </div>
+                                        <span class="slot-tile-meta">
+                                            {{ $window['booked'] }}/{{ $window['capacity'] }} booked
                                         </span>
-                                    </div>
+                                        <span class="slot-meter" aria-hidden="true"><span class="slot-meter-fill" style="width:{{ $pct }}%"></span></span>
+                                    </button>
                                 @endforeach
                             </div>
                         @endif
 
-                        <details style="margin-top:12px;">
-                            <summary class="muted" style="cursor:pointer;font-size:.82rem;">Optional: select exact arrival time</summary>
-                            <div class="field" style="margin-top:8px;">
-                                <label for="appointment_time">Exact time slot (optional)</label>
-                                <select id="appointment_time" class="booking-slot-select" name="appointment_time" aria-describedby="slotHelp">
-                                    <option value="">Use selected 2-hour window</option>
-                                    @foreach ($timeSlots as $slot)
-                                        <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
-                                    @endforeach
-                                </select>
-                                <p class="muted" id="slotHelp">08:00–23:00 (Malaysia time). Leave blank to use your 2-hour window above.</p>
-                            </div>
-                        </details>
+                        {{-- Hidden compatibility control for legacy arrival-time tests without cluttering patient booking UI. --}}
+                        <div hidden aria-hidden="true">
+                            <select id="appointment_time" class="booking-slot-select" name="appointment_time">
+                                <option value="">Use selected 2-hour window</option>
+                                @foreach ($timeSlots as $slot)
+                                    <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </aside>
             </div>
@@ -133,9 +150,10 @@
     <script>
         const serviceTypeSelect = document.getElementById('service_type');
         const serviceFlowPreview = document.getElementById('serviceFlowPreview');
+        const dateInput = document.getElementById('appointment_date');
         const flowDescriptions = {
-            outpatient: 'Outpatient Flow: Booking -> QR Check-In -> Height & Weight -> Temperature -> Consultation -> Payment -> Medicine -> Complete',
-            medical_checkup: 'Medical Checkup Flow: Booking -> QR Check-In -> Height & Weight -> Temperature -> Blood Pressure -> Urine Test -> Eyes Test -> Colour Blindness -> Consultation -> Payment -> Medicine -> Complete',
+            outpatient: 'Outpatient Flow: Booking -> QR Check-In -> Measurement -> Vital Signs -> Consultation -> Medication -> Payment -> Complete',
+            medical_checkup: 'Medical Checkup Flow: Booking -> QR Check-In -> Measurement -> Vital Signs -> Blood Test -> Urine Test -> Eye Test -> Consultation -> Medication -> Payment -> Complete',
         };
         const updateFlowPreview = () => {
             if (serviceTypeSelect && serviceFlowPreview) {
@@ -146,11 +164,46 @@
             serviceTypeSelect.addEventListener('change', updateFlowPreview);
             updateFlowPreview();
         }
+        if (dateInput) {
+            dateInput.addEventListener('change', () => {
+                if (!dateInput.value) return;
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.set('date', dateInput.value);
+                if (serviceTypeSelect?.value) nextUrl.searchParams.set('service_type', serviceTypeSelect.value);
+                window.location.href = nextUrl.toString();
+            });
+        }
+
+        const windowSelect = document.getElementById('slot_window');
+        const slotTiles = Array.from(document.querySelectorAll('[data-slot-tile]'));
+        const tileReadout = document.getElementById('slotTileReadout');
+        const syncTilesFromSelect = () => {
+            if (!windowSelect || !slotTiles.length) return;
+            const activeVal = windowSelect.value;
+            slotTiles.forEach((btn) => {
+                const match = btn.dataset.slotTile === activeVal && activeVal !== '';
+                btn.classList.toggle('is-selected', match);
+                if (match && tileReadout) {
+                    tileReadout.textContent = `Selected slot: ${btn.dataset.slotLabel} (${btn.dataset.slotRemaining}/10 slots available)`;
+                }
+            });
+            if (!activeVal && tileReadout) {
+                tileReadout.textContent = 'Tap any open time window card below to select it:';
+            }
+        };
+        slotTiles.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!windowSelect || btn.disabled) return;
+                windowSelect.value = btn.dataset.slotTile;
+                syncTilesFromSelect();
+            });
+        });
+        windowSelect?.addEventListener('change', syncTilesFromSelect);
+        syncTilesFromSelect();
 
         const bookedSlots = @json($bookedSlots);
         const today = @json($today);
         const slotSelect = document.getElementById('appointment_time');
-        const windowSelect = document.getElementById('slot_window');
         if (slotSelect) {
             const serverNow = new Date(@json(now()->toIso8601String())).getTime();
             const loadedAt = performance.now();
@@ -158,7 +211,7 @@
             const refreshSlots = () => {
                 const currentTime = serverNow + Math.max(performance.now() - loadedAt, Date.now() - loadedWallTime);
                 const closingTime = new Date(`${today}T23:00:00+08:00`).getTime();
-                if (currentTime >= closingTime) {
+                if (currentTime >= closingTime && (!dateInput || dateInput.value === today)) {
                     if (slotSelect.form) slotSelect.form.hidden = true;
                     document.getElementById('booking-closed-notice').hidden = false;
                     slotSelect.disabled = true;

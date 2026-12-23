@@ -86,8 +86,8 @@
                                 <td>RM {{ number_format((float) ($record->consultation_fee ?? $record->appointment?->payment?->payment_amount ?? 80), 2) }}</td>
                                 <td>{{ $record->follow_up_date?->format('M d, Y') ?? $record->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="printer"></i> Print</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="download"></i> Download</a>
+                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="eye"></i> View Report</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="file-down"></i> Download PDF</a>
                                 </td>
                             </tr>
                         @empty

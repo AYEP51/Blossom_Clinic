@@ -6,27 +6,36 @@
 
 @section('content')
     <div class="grid">
+        @include('patient.queue.tracker', ['appointment' => $appointment, 'progress' => $progress])
+
         @include('partials.qr-window-alert', [
             'pendingVisit' => $appointment->appointment_status === 'awaiting_qr_scan' ? $appointment : null,
             'missedVisit' => $appointment->missed_check_in_at ? $appointment : null,
         ])
-        @include('patient.partials.booking-pass', ['appointment' => $appointment])
-        @include('patient.queue.tracker', ['appointment' => $appointment, 'progress' => $progress])
 
-        <section class="panel appointment-summary">
-            <div>
-                <span class="muted">Appointment</span>
-                <strong>{{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</strong>
-            </div>
-            <div>
-                <span class="muted">Currently serving</span>
-                <strong data-now-serving>{{ $nowServing }}</strong>
-            </div>
-            <div>
-                <span class="muted">Room</span>
-                <strong data-queue-room>{{ $appointment->queue?->room ?? 'Pending doctor' }}</strong>
-            </div>
-            <p class="muted">{{ $appointment->queue?->queue_number ? 'Queue number activated successfully.' : 'Your queue number is assigned after the clinic camera scans your QR.' }}</p>
+        @if ($appointment->payment?->payment_status === 'paid')
+            <section class="slim-alert-ribbon is-emerald" role="status">
+                <span class="slim-alert-icon"><i data-lucide="badge-check" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy">
+                    <span class="status-pill pill-compact success">Payment Confirmed · {{ $appointment->payment->payment_method }}</span>
+                    <strong>Receipt &amp; Flower-Seal Report Ready</strong>
+                </div>
+                <div class="action-bar">
+                    <a class="btn btn-primary btn-small" href="{{ route('patient.payments.receipt', $appointment->payment) }}"><i data-lucide="printer" aria-hidden="true"></i> Print Receipt</a>
+                    @if ($appointment->medicalRecord)
+                        <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}"><i data-lucide="file-text" aria-hidden="true"></i> View Report</a>
+                    @endif
+                </div>
+            </section>
+        @endif
+
+        @include('patient.partials.booking-pass', ['appointment' => $appointment])
+
+        <section class="panel panel-slim appointment-summary-slim">
+            <div><span class="muted">Slot</span><strong>{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</strong></div>
+            <div><span class="muted">Currently Serving</span><strong data-now-serving>{{ $nowServing }}</strong></div>
+            <div><span class="muted">Room</span><strong data-queue-room>{{ $appointment->queue?->room ?? 'Pending doctor' }}</strong></div>
+            <div><span class="muted">Check-In Status</span><strong>{{ $appointment->queue?->queue_number ? 'Queue number activated successfully.' : 'Show QR at camera' }}</strong></div>
         </section>
     </div>
 @endsection

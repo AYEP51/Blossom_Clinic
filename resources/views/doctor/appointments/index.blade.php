@@ -5,114 +5,171 @@
 @section('page_title', 'Appointment List')
 
 @section('content')
-    {{-- Doctor appointment list: one row per patient, all visits inside View Details. --}}
-    <section class="panel">
-        <div class="panel-title">
-            <h2>Patient Pre-Check Appointments</h2>
-            <div class="action-bar">
-                <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['search' => $search]) }}">All</a>
-                <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'outpatient', 'search' => $search]) }}">Outpatient</a>
-                <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'medical_checkup', 'search' => $search]) }}">Medical Checkup</a>
-                <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}"><i data-lucide="list-checks"></i> View Patient Queue</a>
+    @php
+        $buildGroupRows = function ($isCheckup) use ($appointmentRows) {
+            return collect($appointmentRows)
+                ->map(function ($row) use ($isCheckup) {
+                    $filtered = $row['appointments']->filter(fn ($a) => $a->isMedicalCheckup() === $isCheckup)->values();
+                    if ($filtered->isEmpty()) {
+                        return null;
+                    }
+                    $latest = $filtered->first();
+                    return [
+                        'patient' => $row['patient'],
+                        'appointments' => $filtered,
+                        'latest' => $latest,
+                        'dateRange' => $filtered->last()->appointment_date->format('d M Y') . ($filtered->count() > 1 ? ' – ' . $latest->appointment_date->format('d M Y') : ''),
+                    ];
+                })
+                ->filter()
+                ->values();
+        };
+
+        $sections = [];
+        if (!$serviceType || $serviceType === 'outpatient') {
+            $sections[] = ['title' => 'Outpatient Appointments', 'prefix' => 'A001+', 'tone' => 'success', 'rows' => $buildGroupRows(false)];
+        }
+        if (!$serviceType || $serviceType === 'medical_checkup') {
+            $sections[] = ['title' => 'Medical Checkup Appointments', 'prefix' => 'B001+', 'tone' => 'warning', 'rows' => $buildGroupRows(true)];
+        }
+    @endphp
+
+    <div class="grid">
+        <section class="panel panel-slim">
+            <div class="panel-title">
+                <h2>Patient Pre-Check Appointments</h2>
+                <div class="action-bar">
+                    <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['search' => $search]) }}">All</a>
+                    <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'outpatient', 'search' => $search]) }}">Outpatient</a>
+                    <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.appointments.index', ['service_type' => 'medical_checkup', 'search' => $search]) }}">Medical Checkup</a>
+                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.index') }}"><i data-lucide="list-checks"></i> View Patient Queue</a>
+                </div>
             </div>
-        </div>
 
-        <form class="search-form" method="GET" action="{{ route('doctor.appointments.index') }}">
-            <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient name, IC, phone, symptoms, status, date, payment, queue, or room">
-            <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
-            @if ($search)
-                <a class="text-link" href="{{ route('doctor.appointments.index') }}">Clear</a>
+            <form class="search-form search-bar-wide" method="GET" action="{{ route('doctor.appointments.index') }}">
+                @if ($serviceType)
+                    <input type="hidden" name="service_type" value="{{ $serviceType }}">
+                @endif
+                @if ($slotWindow ?? null)
+                    <input type="hidden" name="slot_window" value="{{ $slotWindow }}">
+                @endif
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient name, IC, phone, symptoms, status, date, payment, queue, or room">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
+                @if ($search || ($slotWindow ?? null))
+                    <a class="text-link" href="{{ route('doctor.appointments.index', ['service_type' => $serviceType]) }}">Clear</a>
+                @endif
+            </form>
+            @if (!empty($slotWindows))
+                <div class="slot-capacity-strip" aria-label="Today's 7 independent 2-hour slots">
+                    <a class="slot-cap-pill {{ empty($slotWindow) ? 'is-active' : '' }}" href="{{ route('doctor.appointments.index', ['service_type' => $serviceType, 'search' => $search]) }}"><span>All Slots</span></a>
+                    @foreach ($slotWindows as $win)
+                        <a class="slot-cap-pill {{ ($slotWindow ?? null) === $win['key'] ? 'is-active' : '' }} {{ $win['is_full'] ? 'is-full' : '' }}" href="{{ route('doctor.appointments.index', ['service_type' => $serviceType, 'slot_window' => $win['key'], 'search' => $search]) }}">
+                            <span>{{ $win['short_label'] }}</span>
+                            <small>{{ $win['booked'] }}/{{ $win['capacity'] }}</small>
+                        </a>
+                    @endforeach
+                </div>
             @endif
-        </form>
+        </section>
 
-        <!-- Doctor appointment list: one row per patient ID, with all appointment records inside View Details. -->
-        <div class="table-wrap">
-            <table class="data-table compact-table">
-                <thead>
-                    <tr>
-                        <th>Patient ID</th>
-                        <th>Patient</th>
-                        <th>Date Range</th>
-                        <th>Appointments</th>
-                        <th>Latest Queue</th>
-                        <th>Latest Status</th>
-                        <th>Details</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($appointmentRows as $row)
-                        @php
-                            $patient = $row['patient'];
-                            $latest = $row['latest'];
-                        @endphp
-                        <tr>
-                            <td><strong>#{{ $patient->id }}</strong></td>
-                            <td>
-                                <strong>{{ $patient->patient_name }}</strong><br>
-                                <span class="muted">{{ $patient->ic_number }} &middot; {{ $patient->phone_number }}</span>
-                            </td>
-                            <td>{{ $row['dateRange'] }}</td>
-                            <td>{{ $row['appointments']->count() }} records</td>
-                            <td>{{ $latest->queue?->queue_number ?? 'Pending' }}</td>
-                            <td><span class="status-pill">{{ $latest->careStatus() }}</span></td>
-                            <td>
-                                <details class="row-details">
-                                    <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
-                                    <div class="row-details-panel wide-details">
-                                        <div class="table-wrap">
-                                            <table class="data-table compact-table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Date / Slot</th>
-                                                        <th>Visit Type</th>
-                                                        <th>Temp</th>
-                                                        <th>Symptoms</th>
-                                                        <th>Queue</th>
-                                                        <th>Status</th>
-                                                        <th>Fee &amp; Payment</th>
-                                                        <th>Action</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach ($row['appointments'] as $appointment)
-                                                        <tr>
-                                                            <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
-                                                            <td><span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
-                                                            <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
-                                                            <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                                            <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                            <td><span class="status-pill">{{ $appointment->careStatus() }}</span></td>
-                                                            <td>
-                                                                @if ($appointment->payment)
-                                                                    <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong> ({{ $appointment->payment->payment_status }})
-                                                                @else
-                                                                    pending
-                                                                @endif
-                                                            </td>
-                                                            <td>
-                                                                @if ($appointment->queue)
-                                                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $appointment->queue) }}"><i data-lucide="file-pen-line"></i> Queue Detail</a>
-                                                                @else
-                                                                    <span class="muted">No queue</span>
-                                                                @endif
-                                                            </td>
-                                                        </tr>
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                        <p class="muted">Medicine and consultation records are updated from Patient Queue after the patient is called.</p>
-                                    </div>
-                                </details>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7">No appointments assigned.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
+        @foreach ($sections as $section)
+            <section class="panel panel-slim">
+                <div class="panel-title">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <h2 style="margin:0;">{{ $section['title'] }}</h2>
+                        <span class="status-pill pill-compact {{ $section['tone'] }}">{{ $section['prefix'] }}</span>
+                    </div>
+                    <span class="status-pill pill-compact">{{ $section['rows']->count() }} patient{{ $section['rows']->count() === 1 ? '' : 's' }}</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table compact-table table-slim-aligned">
+                        <thead>
+                            <tr>
+                                <th>Patient ID</th>
+                                <th>Patient</th>
+                                <th>Date Range</th>
+                                <th>Appointments</th>
+                                <th>Latest Queue</th>
+                                <th>Latest Status</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($section['rows'] as $row)
+                                @php
+                                    $patient = $row['patient'];
+                                    $latest = $row['latest'];
+                                @endphp
+                                <tr>
+                                    <td><strong>#{{ $patient->id }}</strong></td>
+                                    <td>
+                                        <strong>{{ $patient->patient_name }}</strong><br>
+                                        <span class="muted">{{ $patient->ic_number }} &middot; {{ $patient->phone_number }}</span>
+                                    </td>
+                                    <td class="nowrap-cell">{{ $row['dateRange'] }}</td>
+                                    <td class="nowrap-cell">{{ $row['appointments']->count() }} records</td>
+                                    <td class="nowrap-cell"><strong>{{ $latest->queue?->queue_number ?? 'Pending' }}</strong></td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $latest->careStatus() }}</span></td>
+                                    <td>
+                                        <details class="row-details">
+                                            <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
+                                            <div class="row-details-panel wide-details">
+                                                <div class="table-wrap">
+                                                    <table class="data-table compact-table table-slim-aligned">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Date / Slot</th>
+                                                                <th>Visit Type</th>
+                                                                <th>Temp</th>
+                                                                <th>Symptoms</th>
+                                                                <th>Queue</th>
+                                                                <th>Status</th>
+                                                                <th>Fee &amp; Payment</th>
+                                                                <th>Action</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach ($row['appointments'] as $appointment)
+                                                                <tr>
+                                                                    <td class="nowrap-cell">{{ $appointment->appointment_date->format('d M Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                                                    <td><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
+                                                                    <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
+                                                                    <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
+                                                                    <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
+                                                                    <td><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
+                                                                    <td>
+                                                                        @if ($appointment->payment)
+                                                                            <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong> ({{ $appointment->payment->payment_status }})
+                                                                        @else
+                                                                            pending
+                                                                        @endif
+                                                                    </td>
+                                                                    <td>
+                                                                        @if ($appointment->queue)
+                                                                            <a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $appointment->queue) }}"><i data-lucide="file-pen-line"></i> Queue / Edit</a>
+                                                                        @else
+                                                                            <span class="muted">No queue</span>
+                                                                        @endif
+                                                                    </td>
+                                                                </tr>
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </details>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7">No matching {{ strtolower($section['title']) }}.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endforeach
+    </div>
 @endsection

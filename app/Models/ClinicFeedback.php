@@ -20,7 +20,7 @@ class ClinicFeedback extends Model
     ];
 
     protected $casts = [
-        'rating' => 'integer',
+        'rating' => 'float',
     ];
 
     public function visitLabel(): string
@@ -30,5 +30,20 @@ class ClinicFeedback extends Model
             'medical_checkup' => 'Medical Checkup',
             default => 'Clinic Patient',
         };
+    }
+
+    public function formattedRating(): string
+    {
+        return number_format((float) $this->rating, 1);
+    }
+
+    public function starIcons(): string
+    {
+        $rating = (float) $this->rating;
+        $full = (int) floor($rating);
+        $hasHalf = ($rating - $full) >= 0.25;
+        $empty = max(0, 5 - $full - ($hasHalf ? 1 : 0));
+
+        return str_repeat('★', $full) . ($hasHalf ? '⯨' : '') . str_repeat('☆', $empty);
     }
 }

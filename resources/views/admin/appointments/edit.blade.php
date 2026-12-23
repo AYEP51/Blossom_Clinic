@@ -27,10 +27,23 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="field"><label>Date</label><input name="appointment_date" type="date" value="{{ old('appointment_date', $appointment->appointment_date->format('Y-m-d')) }}" required></div>
-                <div class="field"><label>Time</label><input name="appointment_time" type="time" value="{{ old('appointment_time', \Carbon\Carbon::parse($appointment->appointment_time)->format('H:i')) }}" required></div>
                 <div class="field">
-                    <label>Status</label>
+                    <label>Visit Type</label>
+                    <select name="service_type" required>
+                        <option value="outpatient" @selected(old('service_type', $appointment->service_type ?? 'outpatient') === 'outpatient')>Outpatient</option>
+                        <option value="medical_checkup" @selected(old('service_type', $appointment->service_type) === 'medical_checkup')>Medical Checkup</option>
+                    </select>
+                </div>
+                <div class="field"><label>Date</label><input name="appointment_date" type="date" value="{{ old('appointment_date', $appointment->appointment_date->format('Y-m-d')) }}" required></div>
+                <div class="field">
+                    <label>2-Hour Slot Window (Max 10 Patients)</label>
+                    <select name="slot_window" required>
+                        @foreach (($slotWindows ?? []) as $key => $meta)
+                            <option value="{{ $key }}" @selected(old('slot_window', $selectedSlotWindow ?? null) === $key)>{{ $meta['label'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field"><label>Status</label>
                     <select name="appointment_status" required>
                         @foreach ($statuses as $status)
                             <option value="{{ $status }}" @selected(old('appointment_status', $appointment->appointment_status) === $status)>{{ str_replace('_', ' ', $status) }}</option>
@@ -45,5 +58,16 @@
                 <a class="btn btn-secondary" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
+    </section>
+
+    <section class="panel panel-slim" style="margin-top:16px;">
+        <div class="panel-title">
+            <h2>Edit Vital Signs &amp; Screening Results</h2>
+            <span class="status-pill pill-compact">Auto-Recalculates Status</span>
+        </div>
+        @include('partials.screening-edit-form', [
+            'appointment' => $appointment,
+            'actionUrl' => route('admin.appointments.screening.update', $appointment),
+        ])
     </section>
 @endsection

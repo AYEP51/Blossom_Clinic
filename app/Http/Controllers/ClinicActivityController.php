@@ -38,7 +38,7 @@ class ClinicActivityController extends Controller
         $station = DB::table('iot_stations')->find(1);
         $demoHeight = $station && $station->height_prototype_mode && $station->sensor_active
             && $station->last_sensor_seen_at
-            && now()->diffInSeconds($station->last_sensor_seen_at) < 50
+            && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50))
                 ? PrototypeHeight::demoCentimetres($station->live_height_cm) : null;
         if ($demoHeight !== null && $station->appointment_id) {
             $demoVisit = Appointment::with('patient')->find($station->appointment_id);

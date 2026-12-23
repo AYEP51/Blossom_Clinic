@@ -17,6 +17,8 @@ class DeploymentCheck extends Command
             'HTTPS application URL' => str_starts_with(config('app.url', ''), 'https://'),
             'Application encryption key configured' => filled(config('app.key')),
             'Secure session cookies' => config('session.secure') === true,
+            'HTTP-only session cookies' => config('session.http_only') === true,
+            'CORS origins restricted (no wildcard)' => ! in_array('*', config('cors.allowed_origins', []), true),
             'PostgreSQL database' => config('database.default') === 'pgsql',
             'Database TLS required' => in_array(config('database.connections.pgsql.sslmode'), ['require', 'verify-ca', 'verify-full'], true),
             'Scanner secret at least 32 characters' => strlen((string)config('services.clinic_scanner.token')) >= 32,

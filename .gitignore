@@ -1,0 +1,76 @@
+# Secrets, environment files, and credentials
+.env
+.env.*
+!.env.example
+!.env.iot.example
+!.env.production.example
+/supabase/functions/.env
+**/secrets.h
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+auth.json
+Homestead.json
+Homestead.yaml
+
+# Databases, backups, dumps, and logs
+*.sqlite
+*.sqlite3
+*.db
+*.sql
+*.dump
+*.bak
+*.log
+/database/*.sqlite
+/storage/*.key
+/storage/logs/*
+!/storage/logs/.gitignore
+npm-debug.log*
+yarn-error.log*
+
+# Dependencies, caches, and built/local assets
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/public/storage
+/public/uploads/
+/.runtime/
+/.phpunit.cache
+/.phpunit.result.cache
+
+# Private/internal docs, project reports, diagrams, screenshots, and local notes
+/docs/
+/documentation/
+/output/
+/tmp/
+/supabase/
+/AGENTS.md
+/CLAUDE.md
+/GLOSSARY.md
+/struktur-folder.txt
+/skills-lock.json
+/opencode.json
+
+# Local editor, AI agent workspaces, and scratch folders
+/.vscode/
+/.fleet/
+/.idea/
+/.agents/
+/.opencode/
+/.scratch/
+/.documentation/
+/.output/
+/.tests/
+/_trash_review/
+
+# IoT local runtime, logs, and firmware build caches
+/iot/clinic-session/.venv/
+/iot/clinic-session/logs/
+/iot/**/.pio/
+__pycache__/
+*.pyc

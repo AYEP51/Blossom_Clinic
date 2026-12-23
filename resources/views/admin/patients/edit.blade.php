@@ -25,6 +25,9 @@
                 <div class="field"><label>Date of Birth</label><input name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></div>
                 <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
             </div>
+            <p class="muted" role="note" style="margin:4px 0;padding:8px 12px;border-radius:10px;border:1px solid #f0cde0;background:#fff8fb;">
+                <strong>Password restricted:</strong> Admins cannot edit or change a patient's password. Patients manage their own password under Profile &rarr; Security.
+            </p>
             <div class="action-bar">
                 <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Patient Detail</button>
                 <a class="btn btn-secondary" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>

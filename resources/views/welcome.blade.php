@@ -21,7 +21,7 @@
 <header class="site-header">
     <a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>Blossom<span class="brand-light">Clinic</span><small>Bloom with love. Heal with heart.</small></span></a>
     <button class="menu-toggle" aria-controls="home-nav" aria-expanded="false" aria-label="Open menu"><i data-lucide="menu"></i></button>
-    <nav id="home-nav" aria-label="Main navigation"><a href="#care">Our care</a><a href="#journey">Visit flows</a><a href="#achievements">Achievements</a><a href="#reviews">Reviews</a><a href="#visit">Find us</a></nav>
+    <nav id="home-nav" aria-label="Main navigation"><a href="#care">Platform</a><a href="#journey">Flows &amp; Edge</a><a href="#team">Doctors</a><a href="#achievements">Awards</a><a href="#reviews">Reviews</a><a href="#visit">Find us</a></nav>
     <a class="button button-small header-action" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'My dashboard' : 'Sign in' }}<i data-lucide="arrow-up-right"></i></a>
 </header>
 <main id="main">
@@ -34,111 +34,312 @@
 </div>
 <section class="hero section-shell">
     <div class="hero-copy" data-reveal>
+        <div class="hero-pill-row">
+            <span class="hero-live-badge"><span class="live-pulse-dot"></span> 7 Independent Slots · Max 10 Patients / Window</span>
+        </div>
         <span class="eyebrow"><span class="tiny-flower">✿</span> Thoughtful care. Connected to you.</span>
         <h1>A little care.<br>A brighter<br><em>every day.</em></h1>
-        <p>From your first appointment to your next step forward. Your care, your queue and your records—all together at Blossom Clinic.</p>
-        <div class="button-row"><a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="calendar-plus"></i></a><a class="text-link" href="#care">Explore our care<i data-lucide="arrow-down-right"></i></a></div>
+        <p>Every 2-hour window holds up to 10 bookings independently—so booking 8–10 AM never blocks 10–12 PM or evening slots. Check in with QR, vitals sensors, checkups, and digital reports in one seamless portal.</p>
+        <div class="button-row"><a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="calendar-plus"></i></a><a class="text-link" href="#journey">Watch live visit flow<i data-lucide="arrow-down-right"></i></a></div>
+        <div class="hero-trust-chips">
+            <span><i data-lucide="users" aria-hidden="true"></i> 500,000+ Users</span>
+            <span><i data-lucide="star" aria-hidden="true"></i> {{ $averageRating ?? '5.0' }} ★ Rated Care</span>
+            <span><i data-lucide="qr-code" aria-hidden="true"></i> 7 Slots × 10 Patients</span>
+        </div>
         <div class="hero-footnote"><span class="round-icon"><i data-lucide="heart-handshake"></i></span><span>A familiar place.<br><strong>A clearer way to care.</strong></span></div>
     </div>
     <div class="hero-visual" data-reveal>
-        <div class="hero-image"><img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Three studio portraits styled in Blossom Clinic medical attire" width="1536" height="1024" fetchpriority="high"></div>
-        <span class="visual-label"><span class="status-dot"></span> People at the heart of every visit</span>
-        <div class="floating-note"><i data-lucide="scan-line"></i><span>Less wondering.<strong>Follow your visit, step by step.</strong></span><a href="#journey" aria-label="Explore the visit journey"><i data-lucide="arrow-up-right"></i></a></div>
-        <span class="hero-flower" aria-hidden="true">✿</span>
+        <div class="hero-pulse-stage">
+            <div class="hero-stage-head">
+                <span class="hero-stage-live"><span class="live-pulse-dot"></span> Blossom Care Team · 3 Specialists</span>
+                <span class="hero-stage-sub">Dr. Arif · Dr. Ilyana · Dr. Batrisya</span>
+            </div>
+
+            <div class="hero-ecg-box" aria-hidden="true">
+                <svg class="hero-ecg-svg" viewBox="0 0 600 72" fill="none">
+                    <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#f9a8d4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+
+            <div class="hero-doctors-cutout">
+                <img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Three studio portraits styled in Blossom Clinic medical attire" width="1536" height="1024" fetchpriority="high">
+                <a class="hero-stage-note" href="#journey">
+                    <i data-lucide="scan-line" aria-hidden="true"></i>
+                    <span>Less wondering.<strong>Follow your Outpatient or Medical Checkup step by step.</strong></span>
+                    <span class="hero-note-arrow"><i data-lucide="arrow-up-right" aria-hidden="true"></i></span>
+                </a>
+            </div>
+
+            <div class="hero-stage-pills">
+                <span><i data-lucide="calendar-check" aria-hidden="true"></i> Mon – Sat · 8 AM – 10 PM</span>
+                <span><i data-lucide="sparkles" aria-hidden="true"></i> 7 Separate Slots × 10 Patients</span>
+                <span><i data-lucide="shield-check" aria-hidden="true"></i> 500,000+ Trusted Visits</span>
+            </div>
+        </div>
     </div>
 </section>
 <section class="quick-strip section-shell" aria-label="Visit essentials" data-reveal>
-    <div><i data-lucide="calendar-check"></i><span><strong>Same-day appointments</strong><small>Choose an available time</small></span></div>
-    <div><i data-lucide="qr-code"></i><span><strong>Personal booking QR</strong><small>Check in when you arrive</small></span></div>
-    <div><i data-lucide="list-ordered"></i><span><strong>Your queue, in view</strong><small>Follow your visit from your account</small></span></div>
-    <a href="#visit"><i data-lucide="clock-3"></i><span><strong>8 AM — 11 PM</strong><small>Monday to Saturday · Malaysia time</small></span></a>
+    <div><i data-lucide="calendar-check"></i><span><strong>7 Separate 2-Hr Slots</strong><small>8 AM–10 PM · 10 patients per window</small></span></div>
+    <div><i data-lucide="qr-code"></i><span><strong>Slot-Timed Booking QR</strong><small>Live countdown &amp; instant check-in</small></span></div>
+    <div><i data-lucide="activity"></i><span><strong>Outpatient &amp; Checkup</strong><small>8-step &amp; 12-step guided care</small></span></div>
+    <a href="#visit"><i data-lucide="clock-3"></i><span><strong>8 AM — 10 PM</strong><small>Monday to Saturday · Malaysia time</small></span></a>
 </section>
 <section class="section-shell section-space" id="care">
-    <div class="section-heading" data-reveal><div><span class="eyebrow">01 / Care at Blossom</span><h2>Everyday care.<br><em>All in one place.</em></h2></div><p>A consultation is just one part of your visit. Our patient portal keeps the steps before and after it connected.</p></div>
-    <div class="care-grid">
-        @foreach ($services as $service)
-        <article class="care-card" data-reveal><div class="care-card-top"><span class="card-number">0{{ $loop->iteration }}</span><i data-lucide="{{ $service['icon'] }}"></i></div><h3>{{ $service['name'] }}</h3><p>{{ $service['description'] }}</p><a href="{{ $visitUrl }}">Plan your visit<i data-lucide="arrow-up-right"></i></a></article>
-        @endforeach
-        <article class="care-feature" data-reveal><span class="eyebrow">Your patient portal</span><h3>One account.<br>Your whole visit.</h3><p>Bookings, consultation notes and invoices, ready when you need them.</p><a class="button button-cream" href="{{ auth()->check() ? route($dashboardRoute) : route('register') }}">{{ auth()->check() ? 'Open dashboard' : 'Create an account' }}<i data-lucide="arrow-up-right"></i></a><span aria-hidden="true">✿</span></article>
+    <div class="section-heading" data-reveal>
+        <div>
+            <span class="eyebrow">01 / Interactive Platform Explorer</span>
+            <h2>Smart clinic technology.<br><em>Built around clarity.</em></h2>
+        </div>
+        <p>Click each capability below to preview how Blossom Clinic streamlines appointments, IoT sensors, strict clinical privacy, and digital reporting.</p>
+    </div>
+
+    <div class="cap-explorer" data-reveal>
+        <div class="cap-tabs" role="tablist" aria-label="Blossom Clinic smart features">
+            <button type="button" class="cap-tab is-active" role="tab" aria-selected="true" data-cap-tab="slots">
+                <span class="cap-tab-icon"><i data-lucide="clock-3" aria-hidden="true"></i></span>
+                <span><strong>2-Hour Smart Slots</strong><small>Max 10 patients per open window</small></span>
+            </button>
+            <button type="button" class="cap-tab" role="tab" aria-selected="false" data-cap-tab="iot">
+                <span class="cap-tab-icon"><i data-lucide="cpu" aria-hidden="true"></i></span>
+                <span><strong>ESP32 IoT Sensors</strong><small>Auto height, weight, BMI &amp; temp</small></span>
+            </button>
+            <button type="button" class="cap-tab" role="tab" aria-selected="false" data-cap-tab="privacy">
+                <span class="cap-tab-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+                <span><strong>PDPA Role Privacy</strong><small>Confidential checkup protection</small></span>
+            </button>
+            <button type="button" class="cap-tab" role="tab" aria-selected="false" data-cap-tab="reports">
+                <span class="cap-tab-icon"><i data-lucide="file-badge" aria-hidden="true"></i></span>
+                <span><strong>Flower-Seal Reports</strong><small>Itemized billing &amp; follow-up alerts</small></span>
+            </button>
+        </div>
+
+        <div class="cap-stage">
+            <div class="cap-panel" data-cap-panel="slots">
+                <div class="cap-panel-head">
+                    <span class="flow-badge is-outpatient">7 Separate Windows · Zero Overcrowding</span>
+                    <h3>Independent 2-Hour Windows &amp; Slot-Locked QR</h3>
+                </div>
+                <p>Each of our 7 daily clinic windows (8 AM – 10 PM) holds 10 bookings independently. Booking 8–10 AM leaves 9/10 open there while 10–12 PM through 8–10 PM stay 10/10 open until patients book each window.</p>
+                <div class="cap-slots-grid">
+                    @foreach (($todaySlots ?? []) as $slot)
+                        @php
+                            $boxClass = $slot['is_full'] ? 'is-full' : ($slot['is_past'] || ! $slot['is_available'] ? 'is-ended' : ($slot['booked'] >= 7 ? 'is-busy' : 'is-open'));
+                        @endphp
+                        <div class="cap-mini-box {{ $boxClass }}">
+                            <strong>{{ $slot['short_label'] ?? $slot['label'] }}</strong>
+                            <span>
+                                @if ($slot['is_full'])
+                                    10 / 10 · Closed
+                                @elseif ($slot['is_past'])
+                                    Ended Today
+                                @elseif (! $slot['is_available'])
+                                    Closed · {{ $slot['booked'] }} / 10
+                                @else
+                                    {{ $slot['booked'] }} / 10 · {{ $slot['remaining'] }} left
+                                @endif
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="cap-panel" data-cap-panel="iot" hidden>
+                <div class="cap-panel-head">
+                    <span class="flow-badge is-checkup">Hardware Synchronized</span>
+                    <h3>Reception ESP32-CAM &amp; Vitals Station</h3>
+                </div>
+                <p>Patients scan their QR to receive an instant FCFS queue number, then step onto calibrated height and weight sensors while staff enter body temperature and clinical screenings step-by-step.</p>
+                <div class="cap-demo-grid">
+                    <div class="cap-mini-box"><strong>168.4 cm</strong><span>HC-SR04 Ultrasonic Height</span></div>
+                    <div class="cap-mini-box"><strong>61.2 kg · 21.6 BMI</strong><span>Auto-Calculated Body Index</span></div>
+                    <div class="cap-mini-box"><strong>36.6 °C</strong><span>Synced Live to Supabase</span></div>
+                </div>
+            </div>
+
+            <div class="cap-panel" data-cap-panel="privacy" hidden>
+                <div class="cap-panel-head">
+                    <span class="flow-badge is-outpatient">Strict Clinical Access</span>
+                    <h3>Patient Simplicity, Doctor &amp; Admin Detail</h3>
+                </div>
+                <p>Patients see basic vitals and completion checkmarks (✓) for Blood Pressure, Urine Test, Eyes Test, and Colour Blindness—keeping sensitive clinical findings strictly between attending Doctors and Administrators.</p>
+                <div class="cap-demo-grid">
+                    <div class="cap-mini-box"><strong>Patient Portal</strong><span>Height, Weight, Temp + ✓ Status Only</span></div>
+                    <div class="cap-mini-box"><strong>Doctor Workroom</strong><span>Full Lab Findings + FCFS Queues</span></div>
+                    <div class="cap-mini-box"><strong>Admin Security</strong><span>Doctor Passwords Locked From Edit</span></div>
+                </div>
+            </div>
+
+            <div class="cap-panel" data-cap-panel="reports" hidden>
+                <div class="cap-panel-head">
+                    <span class="flow-badge is-checkup">Official Documentation</span>
+                    <h3>Blossom Seal Reports &amp; Calendar Follow-Ups</h3>
+                </div>
+                <p>After your doctor sets consultation billing and optional follow-up dates, pay securely via FPX Login + TAC code and download an itemized Blossom Clinic statement or 1-page Admin audit report.</p>
+                <div class="cap-demo-grid">
+                    <div class="cap-mini-box"><strong>FPX 2-Step Verify</strong><span>Username + Password + 6-Digit TAC</span></div>
+                    <div class="cap-mini-box"><strong>Dashboard Alerts</strong><span>Follow-Up Return Calendar Banner</span></div>
+                    <div class="cap-mini-box"><strong>1-Page Admin PDF</strong><span>Compact Landscape Audit Ledger</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="compare-strip" data-reveal>
+        <div class="compare-card" data-spotlight-card>
+            <span class="flow-badge is-outpatient">Outpatient · 8 Stages</span>
+            <h3>Fast Consultation &amp; Fever Care</h3>
+            <p>Booking, QR check-in, IoT height/weight &amp; temperature straight into Doctor consultation, medicine, and FPX verification.</p>
+            <div class="compare-meta"><span>Fast-Track Care</span><a href="{{ $visitUrl }}">Book Outpatient &rarr;</a></div>
+        </div>
+        <div class="compare-card is-checkup-card" data-spotlight-card>
+            <span class="flow-badge is-checkup">Medical Checkup · 11 Stages</span>
+            <h3>Full 11-Stage Comprehensive Health Checkup</h3>
+            <p>Covers Measurement, Vital Signs (Blood Pressure, Temperature, SpO2, Heart Rate, Pulse Rate, Pain Score), Blood Test (FBC, Blood Sugar Profile, Lipid Profile), Urine Test (Kidney Function), and Eye Test &amp; Colour Blindness.</p>
+            <div class="compare-meta"><span>Complete Screening</span><a href="{{ $visitUrl }}">Book Medical Checkup &rarr;</a></div>
+        </div>
     </div>
 </section>
+
 <section class="section-shell section-space" id="journey">
-    <div class="journey-panel">
-        <div class="journey-intro" data-reveal><span class="eyebrow">02 / A visit with a clear next step</span><h2>Know where you are.<br><em>Know what's next.</em></h2><p>Start in your patient account. Our clinic team takes it from there.</p><a class="button button-cream" href="{{ $visitUrl }}">Start your visit<i data-lucide="arrow-up-right"></i></a><div class="journey-art" aria-hidden="true"><i data-lucide="heart-pulse"></i><span>Care, connected.</span></div></div>
-        <ol class="journey-list">
-            @foreach ([['calendar-plus','Book & share symptoms','Choose a free slot and complete your symptom pre-check.'],['scan-line','Arrive & scan your QR','Arrive before your appointment time. Staff scan your booking QR to issue your queue number.'],['ruler','Complete your measurements','Staff guide your height measurement. Weight and BMI appear when a weight reading is available.'],['stethoscope','Meet your doctor','Follow your queue and wait for the next available doctor to call you.'],['receipt','Review & complete your visit','Review your consultation invoice, payment status and any prescribed medicine in your account.']] as [$icon,$title,$description])
-            <li data-reveal><span class="step-icon"><i data-lucide="{{ $icon }}"></i></span><div><h3>{{ $title }}</h3><p>{{ $description }}</p></div><span class="step-index">0{{ $loop->iteration }}</span></li>
-            @endforeach
-        </ol>
+    <div class="section-heading" data-reveal>
+        <div>
+            <span class="eyebrow">02 / Why Blossom Portal Excels</span>
+            <h2>Everything connected.<br><em>Built to wow every visit.</em></h2>
+        </div>
+        <p>Unlike traditional paper clinics, every role—Patient, Reception Staff, Doctor, and Admin—stays synchronized in real time.</p>
+    </div>
+
+    <div class="advantages-grid" data-reveal>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="layers" aria-hidden="true"></i></span>
+            <h3>Separate Outpatient &amp; Checkup Modes</h3>
+            <p>Dedicated patient sidebar pages, live journey trackers, and separated Doctor queue filters even for the same patient.</p>
+        </article>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="timer" aria-hidden="true"></i></span>
+            <h3>Slot-Timed QR Countdown</h3>
+            <p>Shows exact minutes left to scan at reception and automatically guides patients to rebook if a window expires.</p>
+        </article>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="cpu" aria-hidden="true"></i></span>
+            <h3>Hardware IoT + Sequential Staff Entry</h3>
+            <p>Receptions capture HC-SR04/HX711 metrics and press Enter/Done on screenings to turn patient timelines green live.</p>
+        </article>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="calendar-heart" aria-hidden="true"></i></span>
+            <h3>Optional Follow-Up Calendar Alerts</h3>
+            <p>Doctors pick a return date only when needed—triggering an unmissable reminder banner on the patient dashboard.</p>
+        </article>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="shield-alert" aria-hidden="true"></i></span>
+            <h3>PDPA Privacy &amp; Admin Safeguards</h3>
+            <p>Confidential test metrics stay hidden from patients, while Admins can audit everything without touching Doctor passwords.</p>
+        </article>
+        <article class="advantage-card" data-spotlight-card>
+            <span class="advantage-icon"><i data-lucide="printer" aria-hidden="true"></i></span>
+            <h3>1-Page Overall Admin &amp; Invoice Print</h3>
+            <p>Generate individual Flower-Seal patient statements or condense clinic-wide Doctor, Staff, and Admin logs onto 1 landscape page.</p>
+        </article>
     </div>
 
     @php
         $outpatientFlow = [
-            ['calendar-check', 'Booking'],
-            ['qr-code', 'Scan QR Code'],
-            ['ruler', 'Sensor Height & Weight'],
-            ['thermometer', 'Temperature'],
-            ['stethoscope', 'Consultation'],
-            ['credit-card', 'Payment'],
-            ['pill', 'Medicine'],
-            ['check-circle-2', 'Complete'],
+            ['calendar-check', 'Booking', 'Pick an open 2-hour slot (max 10 patients/window) and select Outpatient.'],
+            ['qr-code', 'QR Check-In', 'Scan your booking QR strictly within your booked date and 2-hour slot window.'],
+            ['ruler', 'Measurement', 'Reception IoT sensors automatically record Height, Weight, and BMI.'],
+            ['thermometer', 'Vital Signs', 'Staff record your body temperature before doctor consultation.'],
+            ['stethoscope', 'Consultation', 'Doctor reviews symptoms, vital signs, diagnosis & optional follow-up date.'],
+            ['pill', 'Medication', 'Doctor prepares prescribed medication & instructions for your recovery.'],
+            ['credit-card', 'Payment', 'Settle the doctor-assigned RM fee securely via FPX Online Banking & 6-digit TAC.'],
+            ['check-circle-2', 'Complete', 'Visit finished — full report & receipt stay saved in your account.'],
         ];
         $checkupFlow = [
-            ['calendar-check', 'Booking'],
-            ['qr-code', 'Scan QR Code'],
-            ['ruler', 'Sensor Height & Weight'],
-            ['thermometer', 'Temperature'],
-            ['heart-pulse', 'Blood Pressure'],
-            ['flask-conical', 'Urine Test'],
-            ['eye', 'Eyes Test'],
-            ['palette', 'Colour Blindness'],
-            ['stethoscope', 'Consultation'],
-            ['credit-card', 'Payment'],
-            ['pill', 'Medicine'],
-            ['check-circle-2', 'Complete'],
+            ['calendar-check', 'Booking', 'Choose Medical Checkup in an open 2-hour window to reserve your B001+ QR pass.'],
+            ['qr-code', 'QR Check-In', 'Check in using your QR strictly during your booked date & slot timeframe.'],
+            ['ruler', 'Measurement', 'Automated clinic sensors capture Height, Weight, and BMI accurately.'],
+            ['heart-pulse', 'Vital Signs', 'Captures Blood Pressure, Temperature, SpO2, Heart Rate, Pulse Rate & Pain Score.'],
+            ['droplets', 'Blood Test', 'Lab screening covers Full Blood Counts (FBC), Blood Sugar Profile & Lipid Profile.'],
+            ['flask-conical', 'Urine Test', 'Screens kidney function & metabolic markers safely under confidential review.'],
+            ['eye', 'Eye Test', 'Checks Left Eye & Right Eye visual acuity alongside Colour Blindness (Ishihara).'],
+            ['stethoscope', 'Consultation', 'Doctor reviews all checkup panels and sets consultation fee & follow-up.'],
+            ['pill', 'Medication', 'Receive prescribed medication/vitamins & clinical care instructions.'],
+            ['credit-card', 'Payment', 'Complete FPX bank verification using username, password, and 6-digit TAC code.'],
+            ['check-circle-2', 'Complete', 'Full Medical Checkup completed — Doctor & Admin retain detailed findings.'],
         ];
     @endphp
 
     <div class="dual-flow-showcase" data-reveal>
-        <article class="flow-board flow-board-outpatient">
+        <article class="flow-board flow-board-outpatient" data-flow-track="outpatient">
             <div class="flow-board-head">
                 <div>
                     <span class="flow-badge is-outpatient">Outpatient Flow · 8 Steps</span>
-                    <h3>Outpatient Consultation Path</h3>
+                    <h3>Live Outpatient Journey (Red &rarr; Yellow &rarr; Glowing Green)</h3>
                 </div>
-                <p>Staff station finishes at Temperature before your doctor consultation, invoice &amp; medicine collection.</p>
+                <div class="flow-controls">
+                    <span class="flow-phase-pill" data-flow-status>Ready · Click a step or watch live</span>
+                    <button type="button" class="flow-replay-btn" data-flow-replay><i data-lucide="rotate-ccw" aria-hidden="true"></i> Replay</button>
+                </div>
             </div>
-            <div class="flow-chain" aria-label="Outpatient 8-step clinic workflow">
-                @foreach ($outpatientFlow as [$stepIcon, $stepLabel])
-                    <div class="flow-step-chip">
-                        <span class="flow-step-icon"><i data-lucide="{{ $stepIcon }}" aria-hidden="true"></i></span>
-                        <strong>{{ $loop->iteration }}. {{ $stepLabel }}</strong>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="flow-step-arrow" aria-hidden="true">&rarr;</span>
-                    @endif
-                @endforeach
+
+            <div class="flow-legend">
+                <span><i class="legend-dot is-red"></i> Red: Waiting</span>
+                <span><i class="legend-dot is-yellow"></i> Yellow: Scanning / Screening</span>
+                <span><i class="legend-dot is-green"></i> Green Glow: Completed</span>
+            </div>
+
+            <div class="flow-inline-scroll">
+                <div class="flow-inline-track" style="--steps-count: {{ count($outpatientFlow) }}" aria-label="Outpatient 8-step interactive workflow">
+                    <div class="flow-inline-rail" aria-hidden="true"><div class="flow-rail-fill"></div></div>
+                    @foreach ($outpatientFlow as [$stepIcon, $stepLabel, $stepDesc])
+                        <button type="button" class="flow-step-item state-red" data-flow-step="{{ $loop->index }}" data-step-title="{{ $stepLabel }}" data-step-desc="{{ $stepDesc }}">
+                            <span class="flow-node-circle"><i data-lucide="{{ $stepIcon }}" aria-hidden="true"></i></span>
+                            <strong class="flow-step-title">{{ $stepLabel }}</strong>
+                            <span class="flow-node-state">Waiting</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="flow-live-caption" data-flow-caption>
+                <i data-lucide="sparkles" aria-hidden="true"></i>
+                <span>Watch the Outpatient flow illuminate step-by-step from booking to completion, or click any step card.</span>
             </div>
         </article>
 
-        <article class="flow-board flow-board-checkup">
+        <article class="flow-board flow-board-checkup" data-flow-track="medical_checkup">
             <div class="flow-board-head">
                 <div>
-                    <span class="flow-badge is-checkup">Medical Checkup Flow · 12 Steps</span>
-                    <h3>Full Medical Checkup Path</h3>
+                    <span class="flow-badge is-checkup">Medical Checkup Flow · 11 Steps</span>
+                    <h3>Live 11-Stage Medical Checkup Journey</h3>
                 </div>
-                <p>Includes full sequential screening (BP, Urine, Eyes &amp; Colour Blindness) turning green live on your dashboard.</p>
+                <div class="flow-controls">
+                    <span class="flow-phase-pill" data-flow-status>Ready · Click a step or watch live</span>
+                    <button type="button" class="flow-replay-btn" data-flow-replay><i data-lucide="rotate-ccw" aria-hidden="true"></i> Replay</button>
+                </div>
             </div>
-            <div class="flow-chain" aria-label="Medical checkup 12-step clinic workflow">
-                @foreach ($checkupFlow as [$stepIcon, $stepLabel])
-                    <div class="flow-step-chip">
-                        <span class="flow-step-icon"><i data-lucide="{{ $stepIcon }}" aria-hidden="true"></i></span>
-                        <strong>{{ $loop->iteration }}. {{ $stepLabel }}</strong>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="flow-step-arrow" aria-hidden="true">&rarr;</span>
-                    @endif
-                @endforeach
+
+            <div class="flow-legend">
+                <span><i class="legend-dot is-red"></i> Red: Pending Stage</span>
+                <span><i class="legend-dot is-yellow"></i> Yellow: In Progress</span>
+                <span><i class="legend-dot is-green"></i> Green Glow: Verified &amp; Done</span>
+            </div>
+
+            <div class="flow-inline-scroll">
+                <div class="flow-inline-track" style="--steps-count: {{ count($checkupFlow) }}" aria-label="Medical Checkup 11-step interactive workflow">
+                    <div class="flow-inline-rail" aria-hidden="true"><div class="flow-rail-fill"></div></div>
+                    @foreach ($checkupFlow as [$stepIcon, $stepLabel, $stepDesc])
+                        <button type="button" class="flow-step-item state-red" data-flow-step="{{ $loop->index }}" data-step-title="{{ $stepLabel }}" data-step-desc="{{ $stepDesc }}">
+                            <span class="flow-node-circle"><i data-lucide="{{ $stepIcon }}" aria-hidden="true"></i></span>
+                            <strong class="flow-step-title">{{ $stepLabel }}</strong>
+                            <span class="flow-node-state">Waiting</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="flow-live-caption" data-flow-caption>
+                <i data-lucide="activity" aria-hidden="true"></i>
+                <span>Includes Vital Signs (BP, Temp, SpO2, HR, Pulse, Pain), Blood Test (FBC, Blood Sugar, Lipid Profile), Urine Test (Kidney Function) &amp; Eye Test (Colour Blindness).</span>
             </div>
         </article>
     </div>
@@ -146,19 +347,22 @@
 <section class="section-shell section-space" id="team">
     <div class="section-heading" data-reveal><div><span class="eyebrow">03 / The people behind your care</span><h2>A human connection.<br><em>At every step.</em></h2></div><p>Your consultation is assigned through the clinic queue. See your assigned doctor and room in your patient account after you are called.</p></div>
     <div class="team-grid">
-        @foreach ([['Dr. Ilyana','left'],['Dr. Arif','center'],['Dr. Batrisya','right']] as [$name,$position])
-        <article class="doctor-card" data-reveal><div class="doctor-photo doctor-photo-{{ $position }}" role="img" aria-label="{{ $name }} portrait styled from the supplied reference photograph"></div><div class="doctor-caption"><div><span>Blossom Clinic</span><h3>{{ $name }}</h3></div><i data-lucide="stethoscope"></i></div></article>
+        @foreach ([
+            ['Dr. Ilyana Farah', 'left', 'Preventive Health & Checkups', 'Room 1'],
+            ['Dr. Arif Hakim', 'center', 'General Practice & Family Care', 'Room 2'],
+            ['Dr. Batrisya Sofea', 'right', 'Outpatient & Follow-Up Care', 'Room 3'],
+        ] as [$name, $position, $spec, $room])
+        <article class="doctor-card" data-reveal>
+            <div class="doctor-photo doctor-photo-{{ $position }}" role="img" aria-label="{{ $name }} portrait styled from the supplied reference photograph"></div>
+            <div class="doctor-caption">
+                <div>
+                    <span>{{ $spec }} · {{ $room }}</span>
+                    <h3>{{ $name }}</h3>
+                </div>
+                <span class="doctor-rating-chip">5.0 ★</span>
+            </div>
+        </article>
         @endforeach
-    </div>
-</section>
-<section class="section-shell section-space">
-    <div class="why-grid">
-        <div class="why-intro" data-reveal><span class="eyebrow">04 / Designed around your visit</span><h2>Small details.<br><em>A clearer experience.</em></h2><p>The information you need, without having to ask where to go next.</p><div class="portal-preview"><i data-lucide="ticket-check"></i><span>Your queue number<strong>Always close at hand.</strong></span></div></div>
-        <div class="benefit-list">
-        @foreach ([['01','A booking that belongs to you','Your personal QR is saved in your account and used once to check in.'],['02','An easier wait','See your number, the queue currently being served and how many people are waiting ahead.'],['03','Your records stay together','Return to your consultation history and saved measurements from your patient account.'],['04','A clear next step','Your visit progress shows when it is time for measurements, consultation or payment.']] as [$number,$title,$description])
-        <div class="benefit" data-reveal><span>{{ $number }}</span><div><h3>{{ $title }}</h3><p>{{ $description }}</p></div><i data-lucide="arrow-up-right"></i></div>
-        @endforeach
-        </div>
     </div>
 </section>
 <section class="section-shell section-space" id="achievements">
@@ -172,14 +376,14 @@
 
     <div class="impact-metrics-grid" data-reveal>
         <div class="impact-stat is-highlight">
-            <strong>500,000+</strong>
+            <strong data-count-target="500000">500,000+</strong>
             <span>Trusted Patients &amp; Portal Users</span>
             <small>Served across outpatient &amp; screening care</small>
         </div>
         <div class="impact-stat">
             <strong>{{ $averageRating ?? '5.0' }} ★</strong>
             <span>Verified Patient Rating</span>
-            <small>Consistent 5.0-star clinical experience</small>
+            <small>5.0 ★, 4.5 ★ &amp; 4.0 ★ community reviews</small>
         </div>
         <div class="impact-stat">
             <strong>&lt; 12 Min</strong>
@@ -239,15 +443,26 @@
     <div class="reviews-layout">
         <div class="reviews-list-panel" data-reveal>
             <div class="reviews-list-head">
-                <h3>Patient Comments ({{ $feedbacks->count() }})</h3>
-                <span>Latest feedback appears first</span>
+                <div>
+                    <h3>Patient Comments ({{ $feedbacks->count() }})</h3>
+                    <span>English &amp; Bahasa Melayu verified patient stories</span>
+                </div>
+                <div class="review-filter-bar" role="group" aria-label="Filter patient reviews">
+                    <button type="button" class="is-active" data-review-filter="all">All ({{ $feedbacks->count() }})</button>
+                    <button type="button" data-review-filter="5.0">5.0 ★ ({{ $ratingBreakdown['5.0'] ?? 0 }})</button>
+                    <button type="button" data-review-filter="4.5">4.5 ★ ({{ $ratingBreakdown['4.5'] ?? 0 }})</button>
+                    <button type="button" data-review-filter="4.0">4.0 ★ ({{ $ratingBreakdown['4.0'] ?? 0 }})</button>
+                    <button type="button" data-review-filter="medical_checkup">Checkup</button>
+                    <button type="button" data-review-filter="outpatient">Outpatient</button>
+                </div>
             </div>
             <div class="reviews-grid">
                 @foreach ($feedbacks as $item)
                     @php
                         $reviewInitials = collect(explode(' ', $item->reviewer_name))->filter()->map(fn ($p) => substr($p, 0, 1))->take(2)->implode('');
+                        $scoreStr = $item->formattedRating();
                     @endphp
-                    <article class="review-card">
+                    <article class="review-card" data-review-rating="{{ $scoreStr }}" data-review-visit="{{ $item->visit_type }}">
                         <div class="review-card-top">
                             <div class="review-author">
                                 <span class="review-avatar">{{ $reviewInitials ?: 'BC' }}</span>
@@ -256,7 +471,10 @@
                                     <small>{{ $item->visitLabel() }}@if($item->created_at) · {{ $item->created_at->format('d M Y') }}@endif</small>
                                 </div>
                             </div>
-                            <span class="review-stars" aria-label="{{ $item->rating }} stars">{{ str_repeat('★', $item->rating) }}{{ str_repeat('☆', max(0, 5 - $item->rating)) }}</span>
+                            <span class="review-rating-pill" aria-label="{{ $scoreStr }} out of 5 stars">
+                                <span class="review-stars">{{ $item->starIcons() }}</span>
+                                <strong>{{ $scoreStr }}</strong>
+                            </span>
                         </div>
                         <p>{{ $item->comment }}</p>
                     </article>
@@ -297,11 +515,13 @@
                     <label>
                         <span>Rating</span>
                         <select name="rating" required>
-                            <option value="5" @selected((int) old('rating', 5) === 5)>5.0 ★★★★★ (Excellent)</option>
-                            <option value="4" @selected((int) old('rating') === 4)>4.0 ★★★★☆ (Very Good)</option>
-                            <option value="3" @selected((int) old('rating') === 3)>3.0 ★★★☆☆ (Good)</option>
-                            <option value="2" @selected((int) old('rating') === 2)>2.0 ★★☆☆☆ (Fair)</option>
-                            <option value="1" @selected((int) old('rating') === 1)>1.0 ★☆☆☆☆ (Poor)</option>
+                            <option value="5.0" @selected((float) old('rating', 5.0) === 5.0)>5.0 ★★★★★ (Excellent)</option>
+                            <option value="4.5" @selected((float) old('rating') === 4.5)>4.5 ★★★★⯨ (Great)</option>
+                            <option value="4.0" @selected((float) old('rating') === 4.0)>4.0 ★★★★☆ (Very Good)</option>
+                            <option value="3.5" @selected((float) old('rating') === 3.5)>3.5 ★★★⯨☆ (Good)</option>
+                            <option value="3.0" @selected((float) old('rating') === 3.0)>3.0 ★★★☆☆ (Fair)</option>
+                            <option value="2.0" @selected((float) old('rating') === 2.0)>2.0 ★★☆☆☆</option>
+                            <option value="1.0" @selected((float) old('rating') === 1.0)>1.0 ★☆☆☆☆</option>
                         </select>
                     </label>
                 </div>
@@ -316,14 +536,26 @@
 </section>
 
 <section class="section-shell section-space" id="visit">
-    <div class="section-heading" data-reveal><div><span class="eyebrow">06 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Visit Blossom Clinic using our live Google Maps location below or book an available 2-hour slot online.</p></div>
-    <div class="visit-grid visit-grid-with-map">
-        <div class="contact-card" data-reveal><h3>{{ $clinicInfo['name'] }}</h3><address>{{ $clinicInfo['address'] }}</address><div class="contact-row"><i data-lucide="clock-3"></i><span>{{ config('clinic.hours') }}<small>Last appointment 10:30 PM. Closed on Sunday.</small></span></div><div class="contact-row"><i data-lucide="phone"></i><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div><div class="button-row"><a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="arrow-up-right"></i></a><a class="text-link" href="{{ $directionsUrl }}" target="_blank" rel="noopener">Open in Google Maps<i data-lucide="navigation"></i></a></div></div>
-        <div class="map-embed-card" data-reveal>
-            <div class="map-embed-head">
-                <span><i data-lucide="map-pin" aria-hidden="true"></i> Live Google Maps Location</span>
-                <a href="{{ $directionsUrl }}" target="_blank" rel="noopener">Get Directions &rarr;</a>
+    <div class="section-heading" data-reveal><div><span class="eyebrow">06 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Clinic contact details and live Google Maps integrated seamlessly inside one card so you can navigate straight to reception.</p></div>
+
+    <div class="unified-location-card" data-reveal>
+        <div class="unified-location-info">
+            <span class="eyebrow">Visit &amp; Contact</span>
+            <h3>{{ $clinicInfo['name'] }}</h3>
+            <address>{{ $clinicInfo['address'] }}</address>
+            <div class="location-meta-list">
+                <div class="contact-row"><i data-lucide="clock-3"></i><span><strong>Opening Hours</strong><small>{{ config('clinic.hours') }} · Max 10 patients per 2-hour slot window. Closed Sunday.</small></span></div>
+                <div class="contact-row"><i data-lucide="phone"></i><span><strong>Reception Hotline</strong><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></span></div>
+                <div class="contact-row"><i data-lucide="mail"></i><span><strong>Clinic Support</strong><small>{{ $clinicInfo['email'] }}</small></span></div>
             </div>
+            <div class="button-row">
+                <a class="button" href="{{ $visitUrl }}">Book a visit<i data-lucide="arrow-up-right"></i></a>
+                <a class="text-link" href="{{ $directionsUrl }}" target="_blank" rel="noopener">Open in Google Maps<i data-lucide="navigation"></i></a>
+            </div>
+        </div>
+
+        <div class="unified-location-map">
+            <span class="map-floating-badge"><span class="live-pulse-dot"></span> Live Google Maps · {{ $clinicInfo['locality'] ?? 'Seksyen 7, Shah Alam' }}</span>
             <iframe
                 src="{{ $mapEmbedUrl }}"
                 title="Blossom Clinic Live Google Maps Location"
@@ -331,15 +563,63 @@
                 referrerpolicy="no-referrer-when-downgrade"
                 allowfullscreen></iframe>
         </div>
-        <div class="faq-card" data-reveal><span class="eyebrow">Before you arrive</span><h3>A few helpful answers.</h3>
+    </div>
+
+    <div class="faq-card faq-wide-card" data-reveal>
+        <div class="faq-wide-head">
+            <div><span class="eyebrow">Before you arrive</span><h3>A few helpful answers.</h3></div>
+            <p class="muted">Everything you need to know about 2-hour slot windows, QR deadlines, screenings &amp; FPX receipts.</p>
+        </div>
+        <div class="faq-columns">
             <details><summary>When can I book?<i data-lucide="plus"></i></summary><p>Book a same-day 2-hour slot during opening hours, Monday to Saturday, 8 AM–10 PM (max 10 patients per slot window).</p></details>
-            <details><summary>What should I bring for check-in?<i data-lucide="plus"></i></summary><p>Open your booking QR from your patient account and scan it during your booked slot window. A missed check-in cancels automatically so you can choose a new slot.</p></details>
-            <details><summary>Can I choose my doctor?<i data-lucide="plus"></i></summary><p>The next available doctor calls patients through the First-Come, First-Served clinic queue. Your assigned doctor and room appear in your account.</p></details>
-            <details><summary>Where can I find my invoice &amp; report?<i data-lucide="plus"></i></summary><p>Your itemized consultation invoice and official Blossom Clinic report become available after consultation and FPX payment.</p></details>
+            <details><summary>What happens if I miss my QR check-in window?<i data-lucide="plus"></i></summary><p>Your QR code is valid strictly during your booked 2-hour slot. If missed, it expires automatically and your dashboard alerts you to pick a fresh slot.</p></details>
+            <details><summary>Can I choose Outpatient vs Medical Checkup?<i data-lucide="plus"></i></summary><p>Yes! Select Outpatient (8 steps) or Medical Checkup (12 steps with BP, Urine, Eyes &amp; Colour Blindness) right in the booking dropdown.</p></details>
+            <details><summary>Where can I find my invoice &amp; report?<i data-lucide="plus"></i></summary><p>After the doctor sets your consultation fee, complete FPX login + 6-digit TAC verification to download your official Blossom Clinic report.</p></details>
         </div>
     </div>
 </section>
-<section class="section-shell final-cta" data-reveal><span class="eyebrow">Bloom with love. Heal with heart.</span><h2>Make room for<br><em>a little care.</em></h2><a class="button" href="{{ $visitUrl }}">Plan your visit<i data-lucide="arrow-up-right"></i></a><span aria-hidden="true">✿</span></section>
+<section class="section-shell scroll-motion-stage" id="motion-finale" data-reveal>
+    <div class="scroll-motion-copy">
+        <span class="eyebrow" style="color:#fbcfe8;">Bloom With Love · Heal With Heart</span>
+        <h2>Healthcare built to move<br><em>smoothly with you.</em></h2>
+        <p>From your first 2-hour booking window to reception sensors, glowing checkup milestones, and Flower-Seal reports—experience clinic care reimagined.</p>
+
+        <div class="ecg-banner" aria-hidden="true">
+            <svg class="ecg-wave-svg" viewBox="0 0 600 72" fill="none">
+                <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#f9a8d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+
+        <div class="motion-readiness-pills">
+            <span><i data-lucide="calendar-check" aria-hidden="true"></i> Mon – Sat · 8 AM – 10 PM</span>
+            <span><i data-lucide="sparkles" aria-hidden="true"></i> Google &amp; Gmail Ready</span>
+            <span><i data-lucide="shield-check" aria-hidden="true"></i> 500,000+ Trusted Visits</span>
+        </div>
+
+        <div class="button-row" style="margin-top:26px;">
+            <a class="button button-cream" href="{{ $visitUrl }}">Book Your Slot Now <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+            <a class="motion-ghost-btn" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'Open My Portal' : 'Sign In to Portal' }}</a>
+        </div>
+    </div>
+
+    <div class="scroll-motion-visual" aria-hidden="true">
+        <div class="motion-parallax-frame" data-parallax-layer="0.16">
+            <img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Blossom Clinic doctors and medical care team" width="1536" height="1024" loading="lazy">
+        </div>
+        <div class="motion-floating-card is-card-1" data-parallax-layer="-0.22">
+            <span class="motion-chip-dot is-green"></span>
+            <div><strong>QR Window Verified ✓</strong><small>Queue assigned automatically</small></div>
+        </div>
+        <div class="motion-floating-card is-card-2" data-parallax-layer="0.24">
+            <span class="motion-chip-dot is-yellow"></span>
+            <div><strong>IoT Vitals &amp; Screening</strong><small>Height · BMI · Temp · BP · Eyes</small></div>
+        </div>
+        <div class="motion-floating-card is-card-3" data-parallax-layer="-0.14">
+            <span class="motion-chip-dot is-pink"></span>
+            <div><strong>Blossom Seal Report</strong><small>PDPA protected &amp; itemized</small></div>
+        </div>
+    </div>
+</section>
 </main>
 <footer class="site-footer"><div class="footer-top"><a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>BlossomClinic<small>Bloom with love. Heal with heart.</small></span></a><div><h3>Explore</h3><a href="#care">Our care</a><a href="#team">Our team</a><a href="#journey">Your visit</a></div><div><h3>Your account</h3><a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a><a href="{{ $visitUrl }}">Book an appointment</a></div><div><h3>Visit Blossom</h3><p>{{ $clinicInfo['address'] }}</p><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $clinicInfo['name'] }}</span><span>For urgent medical concerns, seek urgent medical care.</span><a href="#main">Back to top ↑</a></div></footer>
 </body>

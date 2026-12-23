@@ -5,177 +5,291 @@
 @section('page_title', 'Doctor Workroom')
 
 @section('content')
+    <script src="{{ asset('js/doctor-analytics.js') }}" defer></script>
     @php
         $hour = now()->hour;
         $timeGreeting = $hour < 12 ? 'Good Morning' : ($hour < 18 ? 'Good Afternoon' : 'Good Evening');
         $focusQueue = $activeConsultation ?? $nextPatient;
         $waitingTotal = $waitingQueues->where('queue_status', 'waiting')->count();
+        $mixTotal = max(1, ($monthOutpatientCount ?? 0) + ($monthCheckupCount ?? 0));
+        $outPct = (int) round((($monthOutpatientCount ?? 0) / $mixTotal) * 100);
+        $chkPct = max(0, 100 - $outPct);
     @endphp
 
     <div class="grid doctor-dashboard">
         @include('partials.sakura-hero', [
             'greeting' => $timeGreeting . ', ' . $doctor->doctor_name . '!',
-            'subtitle' => "Here's your clinical summary and live patient queue for today.",
+            'subtitle' => 'Compact clinical command view — live A/B queues, billing & performance monitor.',
             'badge' => now()->format('D, d M Y') . ' · ' . $doctor->room,
-            'ctaUrl' => route('doctor.queue.index'),
-            'ctaLabel' => 'Open Queue Manager',
-            'ctaIcon' => 'list-ordered',
+            'actions' => [
+                ['label' => 'Queue Manager', 'url' => route('doctor.queue.index'), 'class' => 'btn-primary btn-small', 'icon' => 'list-ordered'],
+                ['label' => 'Appointments', 'url' => route('doctor.appointments.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'calendar-days'],
+                ['label' => 'History Reports', 'url' => route('doctor.records.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'file-text'],
+            ],
         ])
 
-        <section class="kpi-strip" aria-label="Today's clinical metrics">
-            <article class="metric-card">
+        <section class="kpi-strip kpi-strip-slim kpi-strip-5" aria-label="Doctor performance metrics">
+            <article class="metric-card kpi-glow-rose">
                 <span class="metric-icon"><i data-lucide="calendar-check-2"></i></span>
                 <div>
                     <div class="metric-value">{{ $todayAppointments }}</div>
                     <span class="muted">Patients Today</span>
-                    <small>Excludes cancelled visits</small>
+                    <small>{{ $todayCompleted }} completed · {{ $averageConsultationMinutes !== null ? number_format($averageConsultationMinutes, 1) . 'm avg' : '10m est.' }}</small>
                 </div>
             </article>
-            <article class="metric-card kpi-card-highlight">
+            <article class="metric-card is-pending-glow">
                 <span class="metric-icon"><i data-lucide="hourglass"></i></span>
                 <div>
                     <div class="metric-value">{{ $outpatientWaitingCount + $checkupWaitingCount }}</div>
-                    <span class="muted">Waiting Queue</span>
-                    <small>{{ $outpatientWaitingCount }} Outpatient · {{ $checkupWaitingCount }} Checkup</small>
+                    <span class="muted">Waiting (A / B)</span>
+                    <small>A: {{ $outpatientWaitingCount }} Outpatient · B: {{ $checkupWaitingCount }} Checkup</small>
                 </div>
             </article>
-            <article class="metric-card">
-                <span class="metric-icon"><i data-lucide="check-check"></i></span>
+            <article class="metric-card is-paid-glow">
+                <span class="metric-icon"><i data-lucide="award"></i></span>
                 <div>
-                    <div class="metric-value">{{ $todayCompleted }}</div>
-                    <span class="muted">Visits Completed</span>
-                    <small>Today's saved reports</small>
+                    <div class="metric-value">{{ $monthCompleted }}</div>
+                    <span class="muted">Completed (Month)</span>
+                    <small>{{ $completionRateMonth }}% rate · {{ $totalCompletedAllTime }} all-time</small>
                 </div>
             </article>
-            <article class="metric-card">
-                <span class="metric-icon"><i data-lucide="timer"></i></span>
+            <article class="metric-card kpi-glow-sky">
+                <span class="metric-icon"><i data-lucide="trending-up"></i></span>
                 <div>
-                    <div class="metric-value">{{ $averageConsultationMinutes !== null ? number_format($averageConsultationMinutes, 1) . ' min' : '10 min' }}</div>
-                    <span class="muted">Consultation Pace</span>
-                    <small>{{ $averageConsultationMinutes !== null ? 'Completed average today' : 'Planning estimate' }}</small>
+                    <div class="metric-value">RM {{ number_format($monthRevenue, 0) }}</div>
+                    <span class="muted">Profit (Month)</span>
+                    <small>Today: RM {{ number_format($todayRevenue, 2) }}</small>
+                </div>
+            </article>
+            <article class="metric-card kpi-glow-coral">
+                <span class="metric-icon"><i data-lucide="alert-circle"></i></span>
+                <div>
+                    <div class="metric-value">{{ $unpaidCount }} <span class="metric-divider">/</span> {{ $cancelledMonthCount }}</div>
+                    <span class="muted">Unpaid / Cancelled</span>
+                    <small>RM {{ number_format($unpaidAmount, 2) }} awaiting payment</small>
                 </div>
             </article>
         </section>
 
-        <section class="clinical-focus-grid">
-            <article class="panel clinical-focus-card">
+        <section class="doc-bento-main">
+            <article class="panel doc-slim-panel" data-doctor-chart>
                 <div class="panel-title">
                     <div>
-                        <span class="eyebrow">{{ $activeConsultation ? 'In consultation room' : 'Next in line (FCFS)' }}</span>
-                        <h2>{{ $activeConsultation ? 'Current patient' : 'Ready for your next patient' }}</h2>
+                        <span class="eyebrow">Doctor achievements &amp; trends</span>
+                        <h2>Performance Multi-Line Monitor</h2>
                     </div>
-                    <span class="status-pill {{ $activeConsultation ? 'warning' : 'success' }}">
-                        <i data-lucide="{{ $activeConsultation ? 'activity' : 'heart-pulse' }}"></i>
-                        {{ $activeConsultation ? 'In consultation' : ($nextPatient ? 'Ready' : 'Queue clear') }}
-                    </span>
+                    <div class="doc-period-tabs" role="tablist" aria-label="Chart period">
+                        <button type="button" class="is-active" role="tab" aria-selected="true" data-doc-period="day">Daily · 14d</button>
+                        <button type="button" role="tab" aria-selected="false" data-doc-period="month">Monthly · 6m</button>
+                    </div>
                 </div>
 
-                @if ($focusQueue)
-                    <div class="clinical-patient-summary">
-                        <span class="clinical-queue-token">{{ $focusQueue->queue_number ?? '—' }}</span>
-                        <div class="clinical-patient-copy">
-                            <strong>{{ $focusQueue->appointment->patient->patient_name }}</strong>
-                            <span>Patient #{{ $focusQueue->appointment->patient->id }}@if($focusQueue->appointment->patient->date_of_birth) · {{ $focusQueue->appointment->patient->date_of_birth->age }} years @endif · <span class="status-pill {{ $focusQueue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $focusQueue->appointment->serviceTypeLabel() }}</span></span>
-                            <small>{{ $focusQueue->appointment->slotWindowLabel() }} · {{ $focusQueue->room ?? $doctor->room }}</small>
-                        </div>
-                        <i class="clinical-patient-icon" data-lucide="user-round"></i>
+                <div class="doc-chart-toolbar">
+                    <div class="doc-legend-pills" aria-label="Highlight a graph line">
+                        <button type="button" class="doc-legend-pill" data-doc-series="profit"><i style="background:#10b981;"></i> Profit (RM)</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="completed"><i style="background:#e11d74;"></i> Completed</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="pending"><i style="background:#0284c7;"></i> Pending</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="unpaid"><i style="background:#f59e0b;"></i> Unpaid</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="cancelled"><i style="background:#ef4444;"></i> Cancelled</button>
                     </div>
-                    <div class="symptom-preview">
-                        <span>Symptom pre-check</span>
-                        <div>
-                            @forelse (collect($focusQueue->appointment->symptom_details ?? [])->take(4) as $symptom)
-                                <span class="symptom-chip">{{ $symptom }}</span>
-                            @empty
-                                <span class="muted">No symptom details were added.</span>
-                            @endforelse
-                        </div>
-                    </div>
-                    <div class="clinical-focus-actions">
-                        @if ($activeConsultation)
-                            <a class="btn btn-primary" href="{{ route('doctor.queue.show', $activeConsultation) }}"><i data-lucide="file-pen-line"></i> Continue consultation</a>
-                            <span class="muted">Complete the clinical note before calling another patient.</span>
-                        @else
-                            <form method="POST" action="{{ route('doctor.queue.call-next') }}">
-                                @csrf
-                                <button class="btn btn-primary" type="submit"><i data-lucide="megaphone"></i> Call {{ $focusQueue->queue_number }}</button>
-                            </form>
-                            <form method="POST" action="{{ route('doctor.queue.call-next') }}">
-                                @csrf
-                                <input type="hidden" name="service_type" value="outpatient">
-                                <button class="btn btn-secondary btn-small" type="submit">Next Outpatient ({{ $outpatientWaitingCount }})</button>
-                            </form>
-                            <form method="POST" action="{{ route('doctor.queue.call-next') }}">
-                                @csrf
-                                <input type="hidden" name="service_type" value="medical_checkup">
-                                <button class="btn btn-secondary btn-small" type="submit">Next Medical Checkup ({{ $checkupWaitingCount }})</button>
-                            </form>
-                            <span class="muted">Checked in at {{ $focusQueue->check_in_time?->format('h:i A') ?? 'reception' }} · FCFS order</span>
-                        @endif
-                    </div>
-                @else
-                    <div class="doctor-empty-focus">
-                        <span class="empty-focus-icon"><i data-lucide="coffee"></i></span>
-                        <div><strong>All caught up</strong><p>No checked-in patients are waiting for this room. New arrivals appear here automatically.</p></div>
-                    </div>
-                @endif
+                    <span class="muted" style="font-size:.67rem;">Click a legend pill to highlight line</span>
+                </div>
+
+                <div class="doc-chart-wrap">
+                    <svg class="doc-chart-svg" role="img" aria-label="Straight line trend graph for profit, completed, pending, unpaid, and cancelled patients"></svg>
+                </div>
+
+                <div class="doc-chart-readout" data-doc-readout aria-live="polite"></div>
+
+                <div class="doc-ach-strip">
+                    <div class="doc-ach-item"><span>All-Time Profit</span><strong>RM {{ number_format($totalRevenueAllTime, 2) }}</strong></div>
+                    <div class="doc-ach-item"><span>Pending Visits</span><strong>{{ $pendingVisitsCount }}</strong></div>
+                    <div class="doc-ach-item"><span>Month Outpatient (A)</span><strong>{{ $monthOutpatientCount }}</strong></div>
+                    <div class="doc-ach-item"><span>Month Checkup (B)</span><strong>{{ $monthCheckupCount }}</strong></div>
+                </div>
+
+                <script type="application/json" id="doctor-analytics-data">@json($doctorChartSeries)</script>
             </article>
 
-            <div class="grid" style="gap:16px;">
-                <article class="panel doctor-flow-panel">
-                    <div class="panel-title"><div><span class="eyebrow">Patient journey</span><h2>Clinic flow</h2></div><span class="status-pill success">{{ $doctor->room }}</span></div>
-                    <div class="doctor-flow-list">
-                        <div class="doctor-flow-row"><span class="admin-flow-icon blue"><i data-lucide="list-ordered"></i></span><span><strong>{{ $waitingTotal }}</strong><small>Waiting ({{ $outpatientWaitingCount }} Outpatient · {{ $checkupWaitingCount }} Checkup)</small></span><span class="flow-arrow">›</span></div>
-                        <div class="doctor-flow-row"><span class="admin-flow-icon rose"><i data-lucide="stethoscope"></i></span><span><strong>{{ $activeConsultationCount }}</strong><small>Consultation in progress</small></span><span class="flow-arrow">›</span></div>
-                        <div class="doctor-flow-row"><span class="admin-flow-icon sage"><i data-lucide="file-heart"></i></span><span><strong>{{ $todayCompleted }}</strong><small>Notes, fees and prescriptions saved</small></span><i data-lucide="check" class="flow-complete"></i></div>
+            <div class="doc-stack">
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div>
+                            <span class="eyebrow">{{ $activeConsultation ? 'In consultation' : 'Next in line (FCFS)' }}</span>
+                            <h2>{{ $activeConsultation ? 'Current patient' : 'Ready for next patient' }}</h2>
+                        </div>
+                        <span class="status-pill pill-compact {{ $activeConsultation ? 'warning' : 'success' }}">
+                            {{ $activeConsultation ? 'Active' : ($nextPatient ? 'Ready' : 'Clear') }}
+                        </span>
                     </div>
+
+                    @if ($focusQueue)
+                        <div class="doc-focus-compact">
+                            <div class="doc-focus-banner">
+                                <span class="doc-token-pill {{ $focusQueue->appointment->isMedicalCheckup() ? 'is-checkup' : '' }}">{{ $focusQueue->queue_number ?? '—' }}</span>
+                                <div class="doc-focus-meta">
+                                    <strong>{{ $focusQueue->appointment->patient->patient_name }}</strong>
+                                    <small>#{{ $focusQueue->appointment->patient->id }} · {{ $focusQueue->appointment->serviceTypeLabel() }} · {{ $focusQueue->appointment->slotWindowLabel() }}</small>
+                                </div>
+                            </div>
+                            <div class="doc-chip-row">
+                                @forelse (collect($focusQueue->appointment->symptom_details ?? [])->take(4) as $symptom)
+                                    <span class="symptom-chip">{{ $symptom }}</span>
+                                @empty
+                                    <span class="muted" style="font-size:.72rem;">No symptom details submitted.</span>
+                                @endforelse
+                            </div>
+                            <div class="action-bar">
+                                @if ($activeConsultation)
+                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $activeConsultation) }}"><i data-lucide="file-pen-line"></i> Continue consultation</a>
+                                @else
+                                    <form method="POST" action="{{ route('doctor.queue.call-next') }}">
+                                        @csrf
+                                        <button class="btn btn-primary btn-small" type="submit"><i data-lucide="megaphone"></i> Call {{ $focusQueue->queue_number }}</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('doctor.queue.call-next') }}">
+                                        @csrf
+                                        <input type="hidden" name="service_type" value="outpatient">
+                                        <button class="btn btn-secondary btn-small" type="submit">Next A ({{ $outpatientWaitingCount }})</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('doctor.queue.call-next') }}">
+                                        @csrf
+                                        <input type="hidden" name="service_type" value="medical_checkup">
+                                        <button class="btn btn-secondary btn-small" type="submit">Next B ({{ $checkupWaitingCount }})</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @else
+                        <div class="empty-state" style="padding:12px 10px;">
+                            <i data-lucide="coffee"></i>
+                            <strong>Queue clear</strong>
+                            <span>Checked-in A001+ &amp; B001+ patients appear here automatically.</span>
+                        </div>
+                    @endif
                 </article>
 
-                <article class="care-promo-card">
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div>
+                            <span class="eyebrow">Room {{ $doctor->room }}</span>
+                            <h2>Monthly A / B Mix &amp; Live Flow</h2>
+                        </div>
+                        <span class="status-pill pill-compact success">{{ $activeConsultationCount }} active</span>
+                    </div>
+                    <div class="doc-flow-bars">
+                        <div class="doc-flow-bar-row">
+                            <span><strong>Outpatient (A001+)</strong></span>
+                            <small class="muted">{{ $monthOutpatientCount }} ({{ $outPct }}%) · {{ $outpatientWaitingCount }} waiting</small>
+                            <div class="doc-flow-track"><span class="doc-flow-fill is-outpatient" style="width:{{ $outPct }}%;"></span></div>
+                        </div>
+                        <div class="doc-flow-bar-row">
+                            <span><strong>Medical Checkup (B001+)</strong></span>
+                            <small class="muted">{{ $monthCheckupCount }} ({{ $chkPct }}%) · {{ $checkupWaitingCount }} waiting</small>
+                            <div class="doc-flow-track"><span class="doc-flow-fill is-checkup" style="width:{{ $chkPct }}%;"></span></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #f2dce7;font-size:.71rem;color:#735666;">
+                        <span><strong style="color:#341c29;">{{ $waitingTotal }}</strong> waiting</span>
+                        <span><strong style="color:#341c29;">{{ $pendingRecords }}</strong> note pending</span>
+                        <span><strong style="color:#341c29;">{{ $todayCompleted }}</strong> done today</span>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="doc-bento-lower">
+            <article class="panel doc-slim-panel doc-queue-compact">
+                <div class="panel-title">
                     <div>
-                        <span class="eyebrow">Clinical Shortcuts</span>
-                        <h3>Better Care, Brighter Tomorrow</h3>
-                        <p>Review Outpatient &amp; Medical Checkup screening findings cleanly and set custom RM billing or optional follow-up dates.</p>
+                        <span class="eyebrow">Checked-in · FCFS</span>
+                        <h2>Today's queue</h2>
                     </div>
                     <div class="action-bar">
-                        <a class="btn btn-primary btn-small" href="{{ route('doctor.appointments.index') }}">Appointments</a>
-                        <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.index') }}">History Report</a>
+                        <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard') }}">All</a>
+                        <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard', ['service_type' => 'outpatient']) }}">Outpatient A ({{ $outpatientQueues->count() }})</a>
+                        <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard', ['service_type' => 'medical_checkup']) }}">Checkup B ({{ $checkupQueues->count() }})</a>
+                    </div>
+                </div>
+                @if (!empty($slotWindows))
+                    <div class="slot-capacity-strip" aria-label="Today's 7 independent 2-hour slot capacities">
+                        <a class="slot-cap-pill is-active" href="{{ route('doctor.queue.index') }}"><span>All Slots</span></a>
+                        @foreach ($slotWindows as $win)
+                            <a class="slot-cap-pill {{ $win['is_full'] ? 'is-full' : '' }}" href="{{ route('doctor.queue.index', ['slot_window' => $win['key']]) }}">
+                                <span>{{ $win['short_label'] }}</span>
+                                <small>{{ $win['booked'] }}/{{ $win['capacity'] }}</small>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+                <div class="doctor-queue-list">
+                    @forelse ($waitingQueues->take(8) as $queue)
+                        <a class="doctor-queue-row" href="{{ route('doctor.queue.show', $queue) }}">
+                            <span class="doctor-row-token {{ $queue->appointment->isMedicalCheckup() ? 'is-checkup' : '' }}">{{ $queue->queue_number ?? '—' }}</span>
+                            <span class="doctor-row-patient">
+                                <strong>{{ $queue->appointment->patient->patient_name }}</strong>
+                                <small>{{ $queue->check_in_time?->format('h:i A') ?? '—' }} · {{ $queue->appointment->slotWindowLabel() }}</small>
+                            </span>
+                            <span class="status-pill pill-compact {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span>
+                            <span class="status-pill pill-compact {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
+                            <i data-lucide="chevron-right"></i>
+                        </a>
+                    @empty
+                        <div class="empty-state" style="padding:14px 10px;">
+                            <i data-lucide="list-ordered"></i>
+                            <strong>No patients checked in</strong>
+                            <span>Outpatient (A001+) and Medical Checkup (B001+) patients appear after QR scan.</span>
+                        </div>
+                    @endforelse
+                </div>
+            </article>
+
+            <div class="doc-stack">
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div>
+                            <span class="eyebrow">Scheduled returns</span>
+                            <h2>Upcoming Follow-Ups</h2>
+                        </div>
+                        <span class="status-pill pill-compact">{{ $upcomingFollowUps->count() }}</span>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse ($upcomingFollowUps as $rec)
+                            <div class="doc-mini-row">
+                                <div>
+                                    <strong>{{ $rec->patient?->patient_name ?? 'Patient' }}</strong>
+                                    <small>{{ $rec->diagnosis }}</small>
+                                </div>
+                                <span class="status-pill pill-compact warning">{{ $rec->follow_up_date?->format('d M Y') }}</span>
+                            </div>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.76rem;">No upcoming follow-up dates scheduled.</p>
+                        @endforelse
                     </div>
                 </article>
-            </div>
-        </section>
 
-        <section class="panel">
-            <div class="panel-title">
-                <div><span class="eyebrow">Checked-in patients · FCFS</span><h2>Today's queue</h2></div>
-                <div class="action-bar">
-                    <a class="btn {{ !$serviceType ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard') }}">All</a>
-                    <a class="btn {{ $serviceType === 'outpatient' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard', ['service_type' => 'outpatient']) }}">Outpatient ({{ $outpatientQueues->count() }})</a>
-                    <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.dashboard', ['service_type' => 'medical_checkup']) }}">Medical Checkup ({{ $checkupQueues->count() }})</a>
-                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.index') }}"><i data-lucide="arrow-up-right"></i> Manage queue</a>
-                </div>
-            </div>
-            <div class="doctor-queue-list">
-                @forelse ($waitingQueues->take(8) as $queue)
-                    <a class="doctor-queue-row" href="{{ route('doctor.queue.show', $queue) }}">
-                        <span class="doctor-row-token">{{ $queue->queue_number ?? '—' }}</span>
-                        <span class="doctor-row-patient"><strong>{{ $queue->appointment->patient->patient_name }}</strong><small>Checked in {{ $queue->check_in_time?->format('h:i A') ?? '—' }} · {{ $queue->appointment->slotWindowLabel() }}</small></span>
-                        <span class="status-pill {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span>
-                        <span class="status-pill {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
-                        <i data-lucide="chevron-right"></i>
-                    </a>
-                @empty
-                    <div class="empty-state"><i data-lucide="list-ordered"></i><strong>No patients checked in</strong><span>Patients appear here after their clinic QR is scanned.</span></div>
-                @endforelse
-            </div>
-        </section>
-
-        <section class="panel doctor-tools-panel">
-            <div class="panel-title"><div><span class="eyebrow">Your clinical tools</span><h2>Quick Actions</h2></div></div>
-            <div class="management-links doctor-management-links">
-                <a href="{{ route('doctor.queue.index') }}"><span class="management-icon rose"><i data-lucide="stethoscope"></i></span><span><strong>Start consultation</strong><small>Call waiting Outpatient &amp; Checkup queues</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('doctor.appointments.index') }}"><span class="management-icon lilac"><i data-lucide="calendar-days"></i></span><span><strong>Appointment list</strong><small>Review bookings and patient pre-checks</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('doctor.records.index') }}"><span class="management-icon sage"><i data-lucide="file-clock"></i></span><span><strong>Medical records</strong><small>Print &amp; download clinical reports</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('doctor.profile') }}"><span class="management-icon amber"><i data-lucide="user-round-cog"></i></span><span><strong>Clinical profile</strong><small>Update your room and contact info</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div>
+                            <span class="eyebrow">Billing monitor</span>
+                            <h2>Unpaid Invoices</h2>
+                        </div>
+                        <span class="status-pill pill-compact {{ $unpaidCount > 0 ? 'warning' : 'success' }}">{{ $unpaidCount }} pending</span>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse ($unpaidAppointments as $appt)
+                            <div class="doc-mini-row">
+                                <div>
+                                    <strong>{{ $appt->patient?->patient_name ?? 'Patient' }} · {{ $appt->queue?->queue_number ?? '—' }}</strong>
+                                    <small>{{ $appt->serviceTypeLabel() }} · {{ $appt->appointment_date->format('d M Y') }}</small>
+                                </div>
+                                <span class="status-pill pill-compact warning">RM {{ number_format((float) ($appt->payment?->payment_amount ?? ($appt->medicalRecord?->consultation_fee ?? 0)), 2) }}</span>
+                            </div>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.76rem;">All consultation invoices are settled.</p>
+                        @endforelse
+                    </div>
+                </article>
             </div>
         </section>
     </div>

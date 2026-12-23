@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Blossom Clinic · Single-Page Overall Admin Report</title>
+    <title>Blossom Clinic · Comprehensive Overall Report</title>
     <style>
         @page { size: A4 landscape; margin: 7mm; }
         * { box-sizing: border-box; }
@@ -12,157 +12,170 @@
             font-family: system-ui, -apple-system, Segoe UI, sans-serif;
             color: #2f1f29;
             background: #fff;
-            font-size: 9.2px;
+            font-size: 8.6px;
             line-height: 1.28;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
         .toolbar {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            padding: 8px 14px;
+            gap: 8px;
+            padding: 9px 14px;
             background: #fff2f7;
-            border-bottom: 1px solid #ecc6d7;
+            border-bottom: 1.5px solid #ecc6d7;
             margin-bottom: 8px;
+            font-size: 11px;
+        }
+        .toolbar form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+        .toolbar label { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #6d2649; font-size: 10.5px; }
+        .toolbar input, .toolbar select {
+            border: 1px solid #d9b2c5; border-radius: 6px; padding: 4px 6px;
+            font-size: 10.5px; background: #fff; color: #2f1f29;
         }
         .toolbar a, .toolbar button {
-            border: 1px solid #c986a5;
-            background: #9b275b;
-            color: #fff;
-            text-decoration: none;
-            padding: 5px 11px;
-            border-radius: 7px;
-            font-weight: 700;
-            font-size: 11px;
-            cursor: pointer;
+            border: 1px solid #c986a5; background: #9b275b; color: #fff;
+            text-decoration: none; padding: 5px 10px; border-radius: 7px;
+            font-weight: 700; font-size: 10.5px; cursor: pointer; white-space: nowrap;
         }
-        .toolbar a { background: #fff; color: #7a214b; }
-        .sheet {
-            max-width: 100%;
-            margin: 0 auto;
-            padding: 4px 10px 6px;
-        }
+        .toolbar a.ghost, .toolbar button.ghost { background: #fff; color: #7a214b; }
+        .sheet { max-width: 100%; margin: 0 auto; padding: 4px 10px 8px; }
         .head {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid #e6a8c3;
-            padding-bottom: 5px;
-            margin-bottom: 6px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #e6a8c3; padding-bottom: 5px; margin-bottom: 6px;
         }
         .head-left { display: flex; align-items: center; gap: 8px; }
-        .head h1 { margin: 0; font-size: 14px; color: #7a214b; }
+        .head h1 { margin: 0; font-size: 13.5px; color: #7a214b; }
         .muted { color: #6f5563; }
         .kpi-strip {
-            display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
-            gap: 5px;
-            margin-bottom: 6px;
+            display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+            gap: 4px; margin-bottom: 6px;
         }
-        .kpi-box {
-            border: 1px solid #ead1dd;
-            border-radius: 6px;
-            padding: 4px 7px;
-            background: #fff9fc;
-        }
-        .kpi-box span { display: block; font-size: 7.8px; text-transform: uppercase; letter-spacing: .04em; color: #7b5d6d; }
-        .kpi-box strong { font-size: 11px; color: #7a214b; }
-        .split-grid {
-            display: grid;
-            grid-template-columns: 1.25fr 1fr 1fr;
-            gap: 6px;
-            margin-bottom: 6px;
-        }
+        .kpi-box { border: 1px solid #ead1dd; border-radius: 6px; padding: 4px 6px; background: #fff9fc; }
+        .kpi-box.is-profit { background: #ecfdf5; border-color: #6ee7b7; }
+        .kpi-box.is-loss { background: #fef2f2; border-color: #fca5a5; }
+        .kpi-box span { display: block; font-size: 7.2px; text-transform: uppercase; letter-spacing: .04em; color: #7b5d6d; }
+        .kpi-box strong { font-size: 10.2px; color: #7a214b; font-variant-numeric: tabular-nums; }
+        .kpi-box.is-profit strong { color: #065f46; }
+        .kpi-box.is-loss strong { color: #991b1b; }
+        .split-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+        section { margin-bottom: 6px; }
         h2 {
-            margin: 0 0 3px;
-            font-size: 9.8px;
-            color: #7a214b;
-            text-transform: uppercase;
-            letter-spacing: .04em;
+            margin: 0 0 3px; font-size: 9.2px; color: #7a214b;
+            text-transform: uppercase; letter-spacing: .04em;
         }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: auto;
-        }
+        table { width: 100%; border-collapse: collapse; table-layout: auto; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
         th, td {
-            border: 1px solid #e6d1dc;
-            padding: 2.5px 4.5px;
-            text-align: left;
-            vertical-align: top;
-            white-space: nowrap;
+            border: 1px solid #e6d1dc; padding: 2.5px 4px;
+            text-align: left; vertical-align: top;
         }
-        td.wrap { white-space: normal; }
-        th {
-            background: #fdf1f6;
-            color: #6d2649;
-            font-weight: 700;
-            font-size: 8.2px;
-        }
-        .num { text-align: right; }
+        td.nowrap, th.nowrap { white-space: nowrap; }
+        td.wrap { white-space: normal; word-break: break-word; max-width: 170px; }
+        th { background: #fdf1f6; color: #6d2649; font-weight: 700; font-size: 7.8px; }
+        tfoot td { background: #fff4f9; font-weight: 800; color: #4f1833; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            margin-top: 6px;
-            padding-top: 4px;
-            border-top: 1px dashed #dfbfd0;
+            display: flex; justify-content: space-between; align-items: flex-end;
+            margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0;
+            page-break-inside: avoid;
         }
         @media print {
-            .toolbar { display: none; }
+            .toolbar { display: none !important; }
             .sheet { padding: 0; }
-            body { zoom: 0.96; }
+            body { zoom: 0.94; }
         }
     </style>
 </head>
 <body>
+    @php
+        $thisMonthStart = today()->startOfMonth()->toDateString();
+        $thisMonthEnd = today()->endOfMonth()->toDateString();
+        $lastMonthStart = today()->subMonthNoOverflow()->startOfMonth()->toDateString();
+        $lastMonthEnd = today()->subMonthNoOverflow()->endOfMonth()->toDateString();
+        $threeMoStart = today()->subMonthsNoOverflow(2)->startOfMonth()->toDateString();
+        $thisYearStart = today()->startOfYear()->toDateString();
+        $todayStr = today()->toDateString();
+        $totalAllBookings = isset($allAppointments) ? $allAppointments->count() : $completedReports->count();
+        $cancelledCount = isset($allAppointments) ? $allAppointments->where('appointment_status', 'cancelled')->count() : 0;
+        $uniquePts = $completedReports->pluck('patient_id')->filter()->unique()->count();
+    @endphp
+
     <div class="toolbar">
-        <div>
-            <a href="{{ route('admin.reports.index', request()->query()) }}">&larr; Back to Admin Reports</a>
-            <span class="muted" style="margin-left:8px;font-size:11px;">Single-Page Landscape Auto-Fit Overall Report</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <a class="ghost" href="{{ route('admin.reports.index', request()->query()) }}">&larr; Back to Reports</a>
+            <a class="ghost" href="{{ route('admin.reports.print-overall') }}">All Time</a>
+            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}">This Month</a>
+            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $lastMonthStart, 'date_to' => $lastMonthEnd]) }}">Last Month</a>
+            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $threeMoStart, 'date_to' => $todayStr]) }}">Last 3 Mo</a>
+            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $thisYearStart, 'date_to' => $todayStr]) }}">This Year</a>
         </div>
-        <button type="button" onclick="window.print()">Print Overall Report (1 Page)</button>
+        <form method="GET" action="{{ route('admin.reports.print-overall') }}">
+            <label>From <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}"></label>
+            <label>To <input type="date" name="date_to" value="{{ $dateTo ?? '' }}"></label>
+            <select name="service_type" aria-label="Visit type">
+                <option value="">All Types</option>
+                <option value="outpatient" @selected(($serviceType ?? '') === 'outpatient')>Outpatient (A)</option>
+                <option value="medical_checkup" @selected(($serviceType ?? '') === 'medical_checkup')>Medical Checkup (B)</option>
+            </select>
+            <select name="role" aria-label="Role">
+                <option value="all" @selected(($roleFilter ?? 'all') === 'all')>All Roles</option>
+                <option value="doctor" @selected(($roleFilter ?? '') === 'doctor')>Doctors</option>
+                <option value="staff" @selected(($roleFilter ?? '') === 'staff')>Staff</option>
+                <option value="admin" @selected(($roleFilter ?? '') === 'admin')>Admins</option>
+            </select>
+            <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Filter name..." style="width:110px;">
+            <button type="submit" class="ghost">Apply Range</button>
+            <button type="button" onclick="window.print()">Print Report</button>
+        </form>
     </div>
 
     <main class="sheet">
         <header class="head">
             <div class="head-left">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" style="width:28px;height:28px;">
+                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" style="width:30px;height:30px;">
                 <div>
-                    <h1>Blossom Clinic · Comprehensive Overall Report (Single-Page Print Edition)</h1>
+                    <h1>Blossom Clinic · Comprehensive Administrative Report (Single-Page Print Edition)</h1>
                     <div class="muted">
-                        Filter Role: <strong>{{ strtoupper($roleFilter ?? 'ALL') }}</strong>
+                        Date Range: <strong>{{ $dateFrom ?: 'Beginning' }} &rarr; {{ $dateTo ?: 'Today' }}</strong>
+                        · Role: <strong>{{ strtoupper($roleFilter ?? 'ALL') }}</strong>
                         · Visit Type: <strong>{{ $serviceType ? strtoupper(str_replace('_', ' ', $serviceType)) : 'ALL' }}</strong>
                         @if (!empty($userName)) · Name: <strong>{{ $userName }}</strong>@endif
-                        @if (!empty($dateFrom) || !empty($dateTo)) · Range: <strong>{{ $dateFrom ?: 'Start' }} to {{ $dateTo ?: 'Today' }}</strong>@endif
                     </div>
                 </div>
             </div>
             <div style="text-align:right;">
                 <strong>Generated:</strong> {{ now()->format('d M Y, h:i A') }}<br>
-                <span class="muted">Records shown: {{ $completedReports->count() }}</span>
+                <span class="muted">Report Ref: BC-ADM-{{ now()->format('Ymd-Hi') }}</span>
             </div>
         </header>
 
         <section class="kpi-strip">
-            <div class="kpi-box"><span>Total Paid Revenue</span><strong>RM {{ number_format($paidTotal, 2) }}</strong></div>
-            <div class="kpi-box"><span>Clinic Expenses</span><strong>RM {{ number_format($expensesTotal, 2) }}</strong></div>
-            <div class="kpi-box"><span>Net Clinic Profit</span><strong>RM {{ number_format($netProfitTotal, 2) }}</strong></div>
-            <div class="kpi-box"><span>Outpatient Reports</span><strong>{{ $outpatientCount }}</strong></div>
-            <div class="kpi-box"><span>Medical Checkups</span><strong>{{ $medicalCheckupCount }}</strong></div>
-            <div class="kpi-box"><span>Active Clinicians / Staff</span><strong>{{ $doctorReports->count() }} Dr / {{ $staffReports->count() }} Staff</strong></div>
+            <div class="kpi-box"><span>Unique Patients</span><strong>{{ $uniquePts }}</strong></div>
+            <div class="kpi-box"><span>Total Bookings</span><strong>{{ $totalAllBookings }} ({{ $cancelledCount }} cancel)</strong></div>
+            <div class="kpi-box"><span>Outpatient / Checkup</span><strong>{{ $outpatientCount }} A / {{ $medicalCheckupCount }} B</strong></div>
+            <div class="kpi-box"><span>Paid Revenue</span><strong>RM {{ number_format($paidTotal, 2) }}</strong></div>
+            <div class="kpi-box"><span>Total Expenses</span><strong>RM {{ number_format($expensesTotal, 2) }}</strong></div>
+            <div class="kpi-box {{ $netProfitTotal < 0 ? 'is-loss' : 'is-profit' }}"><span>Net Profit / Loss</span><strong>RM {{ number_format($netProfitTotal, 2) }}</strong></div>
+            <div class="kpi-box"><span>Profit Margin</span><strong>{{ $profitMarginPct !== null ? number_format($profitMarginPct, 1) . '%' : '—' }}</strong></div>
+            <div class="kpi-box"><span>Pending Collection</span><strong>RM {{ number_format($pendingTotal ?? 0, 2) }}</strong></div>
         </section>
 
         <section class="split-grid">
             @if (in_array($roleFilter ?? 'all', ['all', 'doctor'], true))
                 <div>
-                    <h2>Doctors Summary (by Name)</h2>
+                    <h2>Doctors Performance Summary</h2>
                     <table>
                         <thead>
-                            <tr><th>Doctor</th><th class="num">Outp.</th><th class="num">Checkup</th><th class="num">Follow-Up</th><th class="num">Revenue (RM)</th></tr>
+                            <tr><th>#ID</th><th>Doctor (Room)</th><th class="num">Outp.</th><th class="num">Checkup</th><th class="num">FU</th><th class="num">Revenue (RM)</th></tr>
                         </thead>
                         <tbody>
                             @forelse ($doctorReports as $doc)
                                 <tr>
+                                    <td class="nowrap">#{{ $doc['id'] ?? '—' }}</td>
                                     <td><strong>{{ $doc['name'] }}</strong> ({{ $doc['room'] }})</td>
                                     <td class="num">{{ $doc['outpatient_count'] }}</td>
                                     <td class="num">{{ $doc['checkup_count'] }}</td>
@@ -170,7 +183,7 @@
                                     <td class="num">{{ number_format($doc['revenue'], 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5">No doctor records</td></tr>
+                                <tr><td colspan="6">No doctor records</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -179,21 +192,22 @@
 
             @if (in_array($roleFilter ?? 'all', ['all', 'staff'], true))
                 <div>
-                    <h2>Staff Screening Summary (by Name)</h2>
+                    <h2>Staff Screening Summary</h2>
                     <table>
                         <thead>
-                            <tr><th>Staff</th><th class="num">Saved</th><th class="num">Temp</th><th class="num">Checkup</th></tr>
+                            <tr><th>#ID</th><th>Staff</th><th class="num">Saved</th><th class="num">Temp</th><th class="num">Checkup</th></tr>
                         </thead>
                         <tbody>
                             @forelse ($staffReports as $staff)
                                 <tr>
+                                    <td class="nowrap">#{{ $staff['id'] ?? '—' }}</td>
                                     <td><strong>{{ $staff['name'] }}</strong></td>
                                     <td class="num">{{ $staff['screenings_recorded'] }}</td>
                                     <td class="num">{{ $staff['temperatures_recorded'] }}</td>
                                     <td class="num">{{ $staff['checkups_screened'] }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4">No staff records</td></tr>
+                                <tr><td colspan="5">No staff records</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -202,21 +216,22 @@
 
             @if (in_array($roleFilter ?? 'all', ['all', 'admin'], true))
                 <div>
-                    <h2>Admin Operations Summary (by Name)</h2>
+                    <h2>Admin Operations Summary</h2>
                     <table>
                         <thead>
-                            <tr><th>Admin</th><th class="num">Outp.</th><th class="num">Checkup</th><th class="num">Profit (RM)</th></tr>
+                            <tr><th>#ID</th><th>Admin</th><th class="num">Outp.</th><th class="num">Checkup</th><th class="num">Net Profit (RM)</th></tr>
                         </thead>
                         <tbody>
                             @forelse ($adminReports as $adm)
                                 <tr>
+                                    <td class="nowrap">#{{ $adm['id'] ?? '—' }}</td>
                                     <td><strong>{{ $adm['name'] }}</strong></td>
                                     <td class="num">{{ $adm['outpatient_total'] }}</td>
                                     <td class="num">{{ $adm['checkup_total'] }}</td>
                                     <td class="num">{{ number_format($adm['net_profit'], 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4">No admin records</td></tr>
+                                <tr><td colspan="5">No admin records</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -224,59 +239,112 @@
             @endif
         </section>
 
+        @if (!empty($expensesList) && $expensesList->isNotEmpty())
+            <section>
+                <h2>Recorded Expense Ledger in Selected Period ({{ $expensesList->count() }} entries)</h2>
+                <table>
+                    <thead>
+                        <tr><th>#Exp ID</th><th>Date</th><th>Category</th><th>Expense Title &amp; Notes</th><th>Recorded By</th><th class="num">Amount (RM)</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($expensesList as $exp)
+                            <tr>
+                                <td class="nowrap">#{{ $exp->id }}</td>
+                                <td class="nowrap">{{ $exp->expense_date->format('d/m/Y') }}</td>
+                                <td class="nowrap">{{ $exp->category }}</td>
+                                <td><strong>{{ $exp->title }}</strong>@if($exp->notes) — <span class="muted">{{ $exp->notes }}</span>@endif</td>
+                                <td class="nowrap">{{ $exp->recordedBy?->name ?? 'Clinic admin' }}</td>
+                                <td class="num">{{ number_format((float) $exp->amount, 2) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="5" class="num">TOTAL PERIOD EXPENSES</td>
+                            <td class="num">RM {{ number_format($expensesTotal, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </section>
+        @endif
+
         <section>
-            <h2>Consultation, Clinical Screening &amp; Invoice Ledger (Admin Full View)</h2>
+            <h2>Full Patient Consultation, Clinical Screening &amp; Invoice Master Table ({{ $completedReports->count() }} records)</h2>
             <table>
                 <thead>
                     <tr>
-                        <th>Date</th>
-                        <th>Type</th>
-                        <th>Patient</th>
+                        <th class="nowrap">#Appt</th>
+                        <th class="nowrap">#Pt</th>
+                        <th class="nowrap">Date / Slot</th>
+                        <th class="nowrap">Queue</th>
+                        <th class="nowrap">Type</th>
+                        <th>Patient &amp; IC</th>
                         <th>Doctor</th>
                         <th>Staff</th>
-                        <th>Vitals (H / W / BMI / T)</th>
-                        <th>Screening Summary (BP / Urine / Eyes / Colour)</th>
+                        <th>Vitals (H/W/BMI/T)</th>
+                        <th>Screening (BP · SpO2 · Blood · Kidney · Eye)</th>
                         <th>Diagnosis &amp; Medicine</th>
-                        <th>Follow-Up</th>
+                        <th class="nowrap">Follow-Up</th>
+                        <th class="nowrap">Method</th>
+                        <th class="nowrap">Pay</th>
                         <th class="num">Fee (RM)</th>
-                        <th>Pay Status</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($completedReports->take(28) as $appt)
+                    @forelse ($completedReports as $appt)
                         @php($scr = $appt->screening)
                         @php($rec = $appt->medicalRecord)
                         <tr>
-                            <td>{{ $appt->appointment_date->format('d/m/y') }}</td>
-                            <td>{{ $appt->isMedicalCheckup() ? 'Checkup' : 'Outpatient' }}</td>
-                            <td>{{ $appt->patient->patient_name }}</td>
-                            <td>{{ $appt->doctor?->doctor_name ?? '—' }}</td>
-                            <td>{{ $scr?->recorder?->name ?? '—' }}</td>
-                            <td>{{ $appt->height_cm ? round((float)$appt->height_cm).'cm' : '—' }} / {{ $appt->weight_kg ? round((float)$appt->weight_kg,1).'kg' : '—' }} / {{ $appt->bmi ?? '—' }} / {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</td>
+                            <td class="nowrap">#{{ $appt->id }}</td>
+                            <td class="nowrap">#{{ $appt->patient_id }}</td>
+                            <td class="nowrap">{{ $appt->appointment_date->format('d/m/Y') }}<br><span class="muted">{{ $appt->slotWindowLabel() }}</span></td>
+                            <td class="nowrap"><strong>{{ $appt->queue?->queue_number ?? '—' }}</strong></td>
+                            <td class="nowrap">{{ $appt->isMedicalCheckup() ? 'Checkup B' : 'Outp. A' }}</td>
+                            <td class="wrap"><strong>{{ $appt->patient->patient_name }}</strong><br><span class="muted">{{ $appt->patient->ic_number }}</span></td>
+                            <td class="nowrap">{{ $appt->doctor?->doctor_name ?? '—' }}</td>
+                            <td class="nowrap">{{ $scr?->recorder?->name ?? '—' }}</td>
+                            <td class="nowrap">{{ $appt->height_cm ? round((float)$appt->height_cm).'cm' : '—' }} / {{ $appt->weight_kg ? round((float)$appt->weight_kg,1).'kg' : '—' }} / {{ $appt->bmi ?? '—' }} / {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</td>
                             <td class="wrap">
                                 @if ($appt->isMedicalCheckup() && $scr)
-                                    BP {{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic : '—' }} ·
-                                    Urine {{ $scr->urine_result ?? '—' }} ·
-                                    Eyes {{ $scr->hasEyesTest() ? $scr->eyes_left.'/'.$scr->eyes_right : '—' }} ·
-                                    Colour {{ $scr->colour_blindness_result ?? '—' }}
+                                    BP {{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic : '—' }}@if($scr->spo2_percent !== null) · SpO2 {{ $scr->spo2_percent }}%@endif ·
+                                    FBC {{ $scr->blood_fbc_result ?? '—' }} · Sugar {{ $scr->blood_sugar_result ?? '—' }} · Lipid {{ $scr->blood_lipid_result ?? '—' }} ·
+                                    Kidney {{ $scr->urine_result ?? '—' }} ·
+                                    Eye {{ $scr->hasEyesTest() ? $scr->eyes_left.'/'.$scr->eyes_right : '—' }} ({{ $scr->colour_blindness_result ?? '—' }})
                                 @else
                                     Outpatient (Temp {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }})
                                 @endif
                             </td>
-                            <td class="wrap">{{ \Illuminate\Support\Str::limit(($rec?->diagnosis ?? '—').' | '.($rec?->medicine ?? '—'), 56) }}</td>
-                            <td>{{ $rec?->follow_up_date?->format('d/m/y') ?? $rec?->follow_up_at?->format('d/m/y') ?? '—' }}</td>
-                            <td class="num">{{ number_format((float) ($rec?->consultation_fee ?? $appt->payment?->payment_amount ?? 80), 2) }}</td>
-                            <td>{{ strtoupper($appt->payment?->payment_status ?? 'PENDING') }}</td>
+                            <td class="wrap"><strong>{{ $rec?->diagnosis ?? '—' }}</strong>@if($rec?->medicine)<br><span class="muted">Rx: {{ $rec->medicine }}</span>@endif</td>
+                            <td class="nowrap">{{ $rec?->follow_up_date?->format('d/m/Y') ?? $rec?->follow_up_at?->format('d/m/Y') ?? '—' }}</td>
+                            <td class="wrap">{{ $appt->payment?->payment_method ?? '—' }}</td>
+                            <td class="nowrap">{{ strtoupper($appt->payment?->payment_status ?? 'PENDING') }}</td>
+                            <td class="num">{{ number_format((float) ($rec?->consultation_fee ?? $appt->payment?->payment_amount ?? 0), 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="11">No consultation records matched the selected filter.</td></tr>
+                        <tr><td colspan="15">No consultation records matched the selected date range and filter.</td></tr>
                     @endforelse
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="14" class="num">TOTAL PAID REVENUE (COLLECTED)</td>
+                        <td class="num">RM {{ number_format($paidTotal, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="14" class="num">LESS: TOTAL RECORDED EXPENSES</td>
+                        <td class="num">- RM {{ number_format($expensesTotal, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="14" class="num">NET CLINIC {{ $netProfitTotal < 0 ? 'LOSS' : 'PROFIT' }} ({{ $profitMarginPct !== null ? number_format($profitMarginPct, 1).'% margin' : 'N/A' }})</td>
+                        <td class="num">RM {{ number_format($netProfitTotal, 2) }}</td>
+                    </tr>
+                </tfoot>
             </table>
         </section>
 
         <footer class="footer">
-            <div class="muted">Blossom Clinic Confidential Overall Administrative Statement · Compact A4 Landscape Format (1 Page). @if($completedReports->count() > 28) Displaying latest 28 of {{ $completedReports->count() }} records to fit 1 page. Use date filters for specific batches. @endif</div>
+            <div class="muted">
+                <strong>Blossom Clinic</strong> · Confidential Overall Administrative Statement · All {{ $completedReports->count() }} matching records included (IDs, Clinical Details, Invoices, Expense Ledger &amp; Net Profit).
+            </div>
             <div style="display:flex;align-items:center;gap:8px;">
                 <svg viewBox="0 0 80 80" width="28" height="28" aria-hidden="true">
                     <g transform="translate(40 40)">

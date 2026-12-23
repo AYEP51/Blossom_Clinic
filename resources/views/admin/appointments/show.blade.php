@@ -32,33 +32,83 @@
         </div>
     </section>
 
+    @php($badges = $scr ? $scr->clinicalStatusBadges() : [])
     @if ($scr)
-        <section class="panel" style="margin-top:16px;">
+        <section class="panel panel-slim" style="margin-top:16px;">
             <div class="panel-title">
                 <h2>Full Clinical Screening Record (Admin View)</h2>
-                <span class="status-pill">Recorded by: {{ $scr->recorder?->name ?? 'Clinic Staff' }}</span>
+                <span class="status-pill pill-compact">Recorded by: {{ $scr->recorder?->name ?? 'Clinic Staff' }}</span>
             </div>
             <div class="table-wrap">
-                <table class="data-table compact-table">
+                <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Stage</th>
+                            <th>Clinical Status</th>
                             <th>Result</th>
                             <th>Notes / Extra</th>
                             <th>Recorded At</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td>Temperature</td><td>{{ $scr->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : '—' }}</td><td>—</td><td>{{ $scr->temperature_recorded_at?->format('d M Y h:i A') ?? '—' }}</td></tr>
+                        <tr>
+                            <td>Temperature</td>
+                            <td><span class="status-pill pill-compact {{ $badges['temperature']['tone'] ?? 'warning' }}">{{ $badges['temperature']['label'] ?? 'Pending' }}</span></td>
+                            <td>{{ $scr->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : '—' }}</td>
+                            <td>—</td>
+                            <td>{{ $scr->temperature_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                        </tr>
                         @if ($appointment->isMedicalCheckup())
-                            <tr><td>Blood Pressure</td><td>{{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic.' mmHg' : 'Pending' }}</td><td>{{ $scr->pulse_bpm ? 'Pulse '.$scr->pulse_bpm.' bpm' : ($scr->bp_notes ?? '—') }}</td><td>{{ $scr->bp_recorded_at?->format('d M Y h:i A') ?? '—' }}</td></tr>
-                            <tr><td>Urine Test</td><td>{{ $scr->urine_result ?? 'Pending' }}</td><td>{{ $scr->urine_notes ?? '—' }}</td><td>{{ $scr->urine_recorded_at?->format('d M Y h:i A') ?? '—' }}</td></tr>
-                            <tr><td>Eyes Test</td><td>{{ $scr->hasEyesTest() ? 'L: '.$scr->eyes_left.' · R: '.$scr->eyes_right : 'Pending' }}</td><td>{{ $scr->eyes_notes ?? '—' }}</td><td>{{ $scr->eyes_recorded_at?->format('d M Y h:i A') ?? '—' }}</td></tr>
-                            <tr><td>Colour Blindness</td><td>{{ $scr->colour_blindness_result ?? 'Pending' }}</td><td>{{ $scr->colour_blindness_notes ?? '—' }}</td><td>{{ $scr->colour_blindness_recorded_at?->format('d M Y h:i A') ?? '—' }}</td></tr>
+                            <tr>
+                                <td>Vital Signs (BP · SpO2 · HR)</td>
+                                <td><span class="status-pill pill-compact {{ $badges['vital_signs']['tone'] ?? 'warning' }}">{{ $badges['vital_signs']['label'] ?? 'Pending' }}</span></td>
+                                <td>{{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic.' mmHg' : 'Pending' }}{{ $scr->spo2_percent !== null ? ' · SpO2 '.$scr->spo2_percent.'%' : '' }}</td>
+                                <td>{{ $scr->pulse_bpm ? 'Pulse '.$scr->pulse_bpm.' bpm' : ($scr->bp_notes ?? '—') }}</td>
+                                <td>{{ $scr->bp_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Blood Test (FBC · Sugar · Lipid)</td>
+                                <td><span class="status-pill pill-compact {{ $badges['blood_test']['tone'] ?? 'warning' }}">{{ $badges['blood_test']['label'] ?? '0/3 Pending' }}</span></td>
+                                <td>{{ $scr->hasBloodTest() ? 'FBC: '.($scr->blood_fbc_result ?? '—').' · Sugar: '.($scr->blood_sugar_result ?? '—').' · Lipid: '.($scr->blood_lipid_result ?? '—') : 'Pending' }}</td>
+                                <td>{{ $scr->blood_test_notes ?? '—' }}</td>
+                                <td>{{ $scr->blood_test_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Urine Test (Kidney Function)</td>
+                                <td><span class="status-pill pill-compact {{ $badges['urine_test']['tone'] ?? 'warning' }}">{{ $badges['urine_test']['label'] ?? 'Pending' }}</span></td>
+                                <td>{{ $scr->urine_result ?? 'Pending' }}</td>
+                                <td>{{ $scr->urine_notes ?? '—' }}</td>
+                                <td>{{ $scr->urine_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Eyes Test (Visual Acuity)</td>
+                                <td><span class="status-pill pill-compact {{ $badges['eyes_test']['tone'] ?? 'warning' }}">{{ $badges['eyes_test']['label'] ?? 'Pending' }}</span></td>
+                                <td>{{ $scr->hasEyesTest() ? 'L: '.$scr->eyes_left.' · R: '.$scr->eyes_right : 'Pending' }}</td>
+                                <td>{{ $scr->eyes_notes ?? '—' }}</td>
+                                <td>{{ $scr->eyes_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Colour Blindness</td>
+                                <td><span class="status-pill pill-compact {{ $badges['colour_blindness']['tone'] ?? 'warning' }}">{{ $badges['colour_blindness']['label'] ?? 'Pending' }}</span></td>
+                                <td>{{ $scr->colour_blindness_result ?? 'Pending' }}</td>
+                                <td>{{ $scr->colour_blindness_notes ?? '—' }}</td>
+                                <td>{{ $scr->colour_blindness_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                            </tr>
                         @endif
                     </tbody>
                 </table>
             </div>
         </section>
     @endif
+
+    <section class="panel panel-slim" style="margin-top:16px;">
+        <div class="panel-title">
+            <h2>Edit Vital Signs &amp; Clinical Screening Data</h2>
+            <span class="status-pill pill-compact">Admin Correction</span>
+        </div>
+        @include('partials.screening-edit-form', [
+            'appointment' => $appointment,
+            'actionUrl' => route('admin.appointments.screening.update', $appointment),
+        ])
+    </section>
 @endsection

@@ -24,6 +24,19 @@ class OfflineStationTest(unittest.TestCase):
             self.assertIsNotNone(box.first('vitals'))
             box.db.close()
 
+    def test_outbox_has_and_summary_track_multiple_offline_patients(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'multi.sqlite'
+            box = Outbox(path)
+            box.put('scan', '/check-in', {'qr_code': 'BC-001'})
+            box.put('scan', '/check-in', {'qr_code': 'BC-002'})
+            box.put('vitals', '/vitals', {'qr_code': 'BC-001', 'height_cm': 165.0, 'weight_kg': 60.0})
+            self.assertTrue(box.has('scan', 'BC-001'))
+            self.assertTrue(box.has('scan', 'BC-002'))
+            self.assertFalse(box.has('scan', 'BC-999'))
+            self.assertEqual(box.summary(), {'pending_scans': 2, 'pending_vitals': 1, 'total': 3})
+            box.db.close()
+
     def test_station_tracks_a_more_distant_empty_surface_during_check_in(self):
         gate = PrototypeHeightGate()
         gate.select('BC-A')

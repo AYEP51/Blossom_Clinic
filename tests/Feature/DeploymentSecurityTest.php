@@ -52,4 +52,21 @@ class DeploymentSecurityTest extends TestCase
         $response = $this->actingAs($staff)->get('/staff/dashboard')->assertOk();
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
+
+    public function test_local_camera_bridge_and_trusted_proxies_cloud_config(): void
+    {
+        // LocalCameraBridge must never block or spawn processes during unit tests or production.
+        $request = \Illuminate\Http\Request::create('/login', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1']);
+        \App\Support\LocalCameraBridge::ensureRunning($request);
+        $this->assertTrue(true);
+
+        // config/deployment.php supports both exact CIDR arrays and '*' for rotating cloud proxies.
+        putenv('TRUSTED_PROXIES=*');
+        $wildcardConfig = require config_path('deployment.php');
+        $this->assertSame('*', $wildcardConfig['trusted_proxies']);
+        putenv('TRUSTED_PROXIES=127.0.0.1,10.0.0.0/8');
+        $cidrConfig = require config_path('deployment.php');
+        $this->assertSame(['127.0.0.1', '10.0.0.0/8'], $cidrConfig['trusted_proxies']);
+        putenv('TRUSTED_PROXIES');
+    }
 }

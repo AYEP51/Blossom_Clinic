@@ -7,71 +7,17 @@
 @section('content')
     {{-- Admin report page: print/download consultation reports and review income. --}}
     <div class="grid">
-        <section class="admin-grid">
-            <div class="metric-card"><span class="metric-icon">D</span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Income Today</span></div></div>
-            <div class="metric-card"><span class="metric-icon">M</span><div><div class="metric-value">RM {{ number_format($incomeMonth, 2) }}</div><span class="muted">Income This Month</span></div></div>
-            <div class="metric-card"><span class="metric-icon">Y</span><div><div class="metric-value">RM {{ number_format($incomeYear, 2) }}</div><span class="muted">Income This Year</span></div></div>
-        </section>
-
-        <section class="dashboard-grid">
-            <div class="panel">
-                <div class="panel-title">
-                    <h2>Payment For Each Doctor</h2>
-                </div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Doctor</th>
-                                <th>Total Payment</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($paymentByDoctor as $doctor => $total)
-                                <tr>
-                                    <td>{{ $doctor }}</td>
-                                    <td>RM {{ number_format($total, 2) }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="2">No paid payment records.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">
-                    <h2>Doctor Patient Handling</h2>
-                </div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Doctor</th>
-                                <th>Patients Completed</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($patientsHandledByDoctor as $doctor => $count)
-                                <tr>
-                                    <td>{{ $doctor }}</td>
-                                    <td>{{ $count }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="2">No completed appointments yet.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <section class="admin-grid kpi-strip-slim">
+            <div class="metric-card is-paid-glow"><span class="metric-icon"><i data-lucide="calendar-days"></i></span><div><div class="metric-value">RM {{ number_format($incomeToday, 2) }}</div><span class="muted">Income Today</span></div></div>
+            <div class="metric-card kpi-glow-teal"><span class="metric-icon"><i data-lucide="calendar-range"></i></span><div><div class="metric-value">RM {{ number_format($incomeMonth, 2) }}</div><span class="muted">Income This Month</span></div></div>
+            <div class="metric-card kpi-glow-violet"><span class="metric-icon"><i data-lucide="trending-up"></i></span><div><div class="metric-value">RM {{ number_format($incomeYear, 2) }}</div><span class="muted">Income This Year</span></div></div>
         </section>
 
         <section class="panel">
             <div class="panel-title">
                 <div>
                     <h2>Role &amp; Visit Filters</h2>
-                    <p class="muted">Filter reports by Role (Doctor / Staff / Admin), User Name, Visit Type (Outpatient / Medical Checkup), or Date Range.</p>
+                    <p class="muted">Filter reports by Role, User Name, Visit Type, or Date Range.</p>
                 </div>
                 <div class="action-bar">
                     <a class="btn btn-primary" href="{{ route('admin.reports.print-overall', request()->query()) }}"><i data-lucide="printer"></i> Print Overall Report (1 Page)</a>
@@ -103,7 +49,7 @@
         @if (in_array($roleFilter ?? 'all', ['all', 'doctor'], true))
             <section class="panel">
                 <div class="panel-title">
-                    <h2>Doctor Performance Report (by Doctor Name)</h2>
+                    <h2>Payment For Each Doctor &amp; Clinical Performance</h2>
                     <span class="status-pill">{{ $doctorReports->count() }} doctors</span>
                 </div>
                 <div class="table-wrap">
@@ -259,8 +205,8 @@
                                 </td>
                                 <td>{{ $rec?->follow_up_date?->format('M d, Y') ?? $rec?->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.reports.print-one', $appointment) }}"><i data-lucide="printer"></i> Print</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('admin.reports.download-one', $appointment) }}"><i data-lucide="download"></i> Download</a>
+                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.reports.print-one', $appointment) }}"><i data-lucide="eye"></i> View Report</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('admin.reports.download-one', $appointment) }}"><i data-lucide="file-down"></i> Download PDF</a>
                                 </td>
                             </tr>
                         @empty

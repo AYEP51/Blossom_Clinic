@@ -6,7 +6,10 @@ use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\Doctor;
 use App\Services\ClinicNoShowService;
+use App\Services\ClinicalReportPdfService;
+use App\Support\ClinicHours;
 use App\Support\ClinicInputRules;
+use App\Support\ScreeningEditor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +61,95 @@ class DoctorController extends Controller
                 : null)
             ->filter(fn ($minutes) => $minutes !== null && $minutes >= 0);
 
+        // Analytics scope: doctor's own appointments + unassigned clinic pool for pending/cancelled visibility.
+        $analyticsAppointments = Appointment::query()
+            ->with(['patient', 'payment', 'queue', 'medicalRecord'])
+            ->where(function ($query) use ($doctor) {
+                $query->where('doctor_id', $doctor->id)->orWhereNull('doctor_id');
+            })
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $doctorOwn = $analyticsAppointments->where('doctor_id', $doctor->id);
+        $now = today();
+        $monthStart = $now->copy()->startOfMonth();
+        $monthEnd = $now->copy()->endOfMonth();
+
+        $ownThisMonth = $doctorOwn->filter(fn ($a) => $a->appointment_date->betweenIncluded($monthStart, $monthEnd));
+        $poolThisMonth = $analyticsAppointments->filter(fn ($a) => $a->appointment_date->betweenIncluded($monthStart, $monthEnd));
+
+        $monthCompleted = $ownThisMonth->where('appointment_status', 'completed')->count();
+        $totalCompletedAllTime = $doctorOwn->where('appointment_status', 'completed')->count();
+        $monthOutpatientCount = $ownThisMonth->filter(fn ($a) => ($a->service_type ?? 'outpatient') === 'outpatient' && $a->appointment_status !== 'cancelled')->count();
+        $monthCheckupCount = $ownThisMonth->filter(fn ($a) => $a->service_type === 'medical_checkup' && $a->appointment_status !== 'cancelled')->count();
+        $monthNonCancelled = $ownThisMonth->where('appointment_status', '!=', 'cancelled')->count();
+        $completionRateMonth = $monthNonCancelled > 0 ? (int) round(($monthCompleted / $monthNonCancelled) * 100) : 0;
+
+        $isPaid = fn ($a) => $a->payment?->payment_status === 'paid';
+        $isUnpaid = fn ($a) => $a->appointment_status !== 'cancelled'
+            && ($a->payment?->payment_status === 'pending' || $a->appointment_status === 'payment_required');
+        $isPendingVisit = fn ($a) => in_array($a->appointment_status, ['booked', 'awaiting_qr_scan', 'waiting', 'in_consultation'], true);
+        $isCancelled = fn ($a) => $a->appointment_status === 'cancelled';
+
+        $todayRevenue = (float) $doctorOwn->filter(fn ($a) => $a->appointment_date->isToday() && $isPaid($a))
+            ->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? 0));
+        $monthRevenue = (float) $ownThisMonth->filter($isPaid)
+            ->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? 0));
+        $totalRevenueAllTime = (float) $doctorOwn->filter($isPaid)
+            ->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? 0));
+
+        $unpaidCollection = $doctorOwn->filter($isUnpaid)->values();
+        $unpaidCount = $unpaidCollection->count();
+        $unpaidAmount = (float) $unpaidCollection->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? ($a->medicalRecord?->consultation_fee ?? 0)));
+        $pendingVisitsCount = $analyticsAppointments->filter($isPendingVisit)->count();
+        $cancelledMonthCount = $poolThisMonth->filter($isCancelled)->count();
+
+        $dailyBuckets = collect(range(13, 0))->map(function (int $daysAgo) use ($now, $doctorOwn, $analyticsAppointments, $isPaid, $isUnpaid, $isPendingVisit, $isCancelled) {
+            $day = $now->copy()->subDays($daysAgo);
+            $dayKey = $day->toDateString();
+            $ownDay = $doctorOwn->filter(fn ($a) => $a->appointment_date->toDateString() === $dayKey);
+            $poolDay = $analyticsAppointments->filter(fn ($a) => $a->appointment_date->toDateString() === $dayKey);
+
+            return [
+                'label' => $day->format('d M'),
+                'full_label' => $day->format('D, d M Y'),
+                'profit' => round((float) $ownDay->filter($isPaid)->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? 0)), 2),
+                'completed' => $ownDay->where('appointment_status', 'completed')->count(),
+                'pending' => $poolDay->filter($isPendingVisit)->count(),
+                'unpaid' => $ownDay->filter($isUnpaid)->count(),
+                'cancelled' => $poolDay->filter($isCancelled)->count(),
+            ];
+        })->values();
+
+        $monthlyBuckets = collect(range(5, 0))->map(function (int $monthsAgo) use ($now, $doctorOwn, $analyticsAppointments, $isPaid, $isUnpaid, $isPendingVisit, $isCancelled) {
+            $mStart = $now->copy()->subMonthsNoOverflow($monthsAgo)->startOfMonth();
+            $mEnd = $mStart->copy()->endOfMonth();
+            $ownM = $doctorOwn->filter(fn ($a) => $a->appointment_date->betweenIncluded($mStart, $mEnd));
+            $poolM = $analyticsAppointments->filter(fn ($a) => $a->appointment_date->betweenIncluded($mStart, $mEnd));
+
+            return [
+                'label' => $mStart->format('M Y'),
+                'full_label' => $mStart->format('F Y'),
+                'profit' => round((float) $ownM->filter($isPaid)->sum(fn ($a) => (float) ($a->payment?->payment_amount ?? 0)), 2),
+                'completed' => $ownM->where('appointment_status', 'completed')->count(),
+                'pending' => $poolM->filter($isPendingVisit)->count(),
+                'unpaid' => $ownM->filter($isUnpaid)->count(),
+                'cancelled' => $poolM->filter($isCancelled)->count(),
+            ];
+        })->values();
+
+        $upcomingFollowUps = \App\Models\MedicalRecord::query()
+            ->with(['patient', 'appointment.queue'])
+            ->where('doctor_id', $doctor->id)
+            ->whereNotNull('follow_up_date')
+            ->whereDate('follow_up_date', '>=', today()->toDateString())
+            ->orderBy('follow_up_date')
+            ->limit(5)
+            ->get();
+
+        $unpaidAppointments = $unpaidCollection->take(5);
+
         return view('doctor.dashboard', [
             'doctor' => $doctor,
             'appointments' => $appointments,
@@ -67,6 +159,7 @@ class DoctorController extends Controller
             'outpatientWaitingCount' => $outpatientWaitingCount,
             'checkupWaitingCount' => $checkupWaitingCount,
             'serviceType' => $serviceType,
+            'slotWindows' => ClinicHours::slotWindowSummary(today()->toDateString()),
             'activeConsultation' => $activeConsultation,
             'nextPatient' => $nextPatient,
             'todayCompleted' => $completedToday->count(),
@@ -74,16 +167,38 @@ class DoctorController extends Controller
             'activeConsultationCount' => $waitingQueues->whereIn('queue_status', ['called', 'in_consultation'])->count(),
             'averageConsultationMinutes' => $consultationDurations->isEmpty() ? null : round($consultationDurations->avg(), 1),
             'pendingRecords' => $todayAppointments->filter(fn ($appointment) => in_array($appointment->appointment_status, ['called', 'in_consultation']) || $appointment->queue?->queue_status === 'called')->count(),
+            'monthCompleted' => $monthCompleted,
+            'totalCompletedAllTime' => $totalCompletedAllTime,
+            'monthOutpatientCount' => $monthOutpatientCount,
+            'monthCheckupCount' => $monthCheckupCount,
+            'completionRateMonth' => $completionRateMonth,
+            'todayRevenue' => $todayRevenue,
+            'monthRevenue' => $monthRevenue,
+            'totalRevenueAllTime' => $totalRevenueAllTime,
+            'unpaidCount' => $unpaidCount,
+            'unpaidAmount' => $unpaidAmount,
+            'pendingVisitsCount' => $pendingVisitsCount,
+            'cancelledMonthCount' => $cancelledMonthCount,
+            'doctorChartSeries' => [
+                'day' => $dailyBuckets,
+                'month' => $monthlyBuckets,
+            ],
+            'upcomingFollowUps' => $upcomingFollowUps,
+            'unpaidAppointments' => $unpaidAppointments,
         ]);
     }
 
     public function appointments(Request $request)
     {
-        // Appointment list: supports filtering by Outpatient / Medical Checkup and groups by patient + visit type or search.
+        // Appointment list: supports filtering by Outpatient / Medical Checkup and 2-hour slot window.
+        app(ClinicNoShowService::class)->expireDue();
         $doctor = $this->doctor();
         $search = trim((string) $request->query('search'));
         $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->query('service_type')
+            : null;
+        $slotWindow = array_key_exists((string) $request->query('slot_window'), ClinicHours::SLOT_WINDOWS)
+            ? $request->query('slot_window')
             : null;
         $appointments = Appointment::query()
             ->with(['patient', 'payment', 'queue', 'medicalRecord', 'screening'])
@@ -94,7 +209,8 @@ class DoctorController extends Controller
             ->tap(fn ($query) => $this->applyAppointmentSearch($query, $search))
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
-            ->get();
+            ->get()
+            ->when($slotWindow, fn ($items) => $items->filter(fn ($a) => $a->resolvedSlotWindow() === $slotWindow)->values());
         $appointmentRows = $appointments
             ->groupBy('patient_id')
             ->map(function ($items) {
@@ -116,16 +232,22 @@ class DoctorController extends Controller
             'appointmentRows' => $appointmentRows,
             'search' => $search,
             'serviceType' => $serviceType,
+            'slotWindow' => $slotWindow,
+            'slotWindows' => ClinicHours::slotWindowSummary(today()->toDateString()),
         ]);
     }
 
     public function queue(Request $request)
     {
-        // Patient queue page: separates Outpatient vs Medical Checkup queues cleanly in FCFS order.
+        // Patient queue page: separates Outpatient vs Medical Checkup queues cleanly in FCFS order + supports 2-hour slot filter.
+        app(ClinicNoShowService::class)->expireDue();
         $doctor = $this->doctor();
         $search = $request->query('search');
         $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->query('service_type')
+            : null;
+        $slotWindow = array_key_exists((string) $request->query('slot_window'), ClinicHours::SLOT_WINDOWS)
+            ? $request->query('slot_window')
             : null;
 
         $allWaiting = ClinicQueue::whereHas('appointment', fn ($query) => $query
@@ -140,9 +262,9 @@ class DoctorController extends Controller
             ->orderBy('id')
             ->get();
 
-        $waitingQueues = $serviceType
-            ? $allWaiting->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
-            : $allWaiting;
+        $waitingQueues = $allWaiting
+            ->when($serviceType, fn ($items) => $items->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values())
+            ->when($slotWindow, fn ($items) => $items->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === $slotWindow)->values());
 
         return view('doctor.queue.index', [
             'doctor' => $doctor,
@@ -150,6 +272,8 @@ class DoctorController extends Controller
             'outpatientQueues' => $allWaiting->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === 'outpatient')->values(),
             'checkupQueues' => $allWaiting->filter(fn ($q) => $q->appointment->service_type === 'medical_checkup')->values(),
             'serviceType' => $serviceType,
+            'slotWindow' => $slotWindow,
+            'slotWindows' => ClinicHours::slotWindowSummary(today()->toDateString()),
             'completedQueues' => ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->where('doctor_id', $doctor->id)
                     ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType)))
@@ -214,34 +338,38 @@ class DoctorController extends Controller
 
     public function printRecord(Appointment $appointment)
     {
-        // Print report function: shows one patient report in detailed invoice layout (Doctor view).
-        $this->authorizeDoctorReport($appointment);
-
-        return view('admin.reports.print', [
-            'appointments' => collect([$appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])]),
-            'single' => true,
-            'viewerRole' => 'doctor',
-            'backRoute' => route('doctor.records.index'),
-        ]);
-    }
-
-    public function downloadRecord(Appointment $appointment)
-    {
-        // Download report function: downloads one patient report as an HTML invoice file (Doctor view).
+        // View / Print report function: shows one patient report in detailed invoice layout (Doctor view).
         $this->authorizeDoctorReport($appointment);
         $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
 
-        $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.html';
-        $html = view('admin.reports.print', [
+        return view('admin.reports.print', [
             'appointments' => collect([$appointment]),
             'single' => true,
-            'download' => true,
             'viewerRole' => 'doctor',
-        ])->render();
+            'backRoute' => route('doctor.records.index'),
+            'downloadRoute' => route('doctor.records.download', $appointment),
+            'editScreeningRoute' => $appointment->queue ? route('doctor.queue.show', $appointment->queue) : null,
+        ]);
+    }
 
-        return response($html)
-            ->header('Content-Type', 'text/html')
-            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    public function downloadRecord(Appointment $appointment, ClinicalReportPdfService $pdf)
+    {
+        // Download report function: downloads one patient report as a real PDF matching the View 1:1.
+        $this->authorizeDoctorReport($appointment);
+        $appointment->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
+
+        $filename = 'blossom-report-' . str($appointment->patient->patient_name)->slug() . '-' . $appointment->appointment_date->format('Y-m-d') . '.pdf';
+
+        return $pdf->download(collect([$appointment]), 'doctor', $filename);
+    }
+
+    public function updateScreening(Request $request, Appointment $appointment)
+    {
+        $doctor = $this->doctor();
+        abort_if($appointment->doctor_id && $appointment->doctor_id !== $doctor->id, 403);
+        ScreeningEditor::saveFromRequest($request, $appointment);
+
+        return back()->with('status', 'Vital signs & clinical screening updated and recalculated.');
     }
 
     public function callNext(Request $request)
@@ -331,12 +459,14 @@ class DoctorController extends Controller
         ]);
 
         abort_unless(in_array($appointment->queue?->queue_status, ['called', 'in_consultation']), 409, 'Call this patient before completing consultation.');
-        DB::transaction(function () use ($appointment, $validated, $doctor) {
+        $savedFee = 0.0;
+        DB::transaction(function () use ($appointment, $validated, $doctor, &$savedFee) {
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $defaultFee = $appointment->isMedicalCheckup() ? 150.00 : 80.00;
             $fee = isset($validated['consultation_fee']) && $validated['consultation_fee'] !== ''
                 ? round((float) $validated['consultation_fee'], 2)
                 : $defaultFee;
+            $savedFee = $fee;
 
             $followUpDate = ! empty($validated['follow_up_date'])
                 ? \Carbon\Carbon::parse($validated['follow_up_date'])->toDateString()
@@ -378,7 +508,7 @@ class DoctorController extends Controller
                 'completed_at' => now(),
             ]);
         });
-        return redirect()->route('doctor.queue.index')->with('status', 'Consultation and invoice fee saved. The patient can now pay their invoice.');
+        return redirect()->route('doctor.queue.index')->with('status', 'Consultation saved · Invoice set to RM ' . number_format($savedFee, 2) . '. The patient can now pay their invoice.');
     }
 
     public function profile()
@@ -393,13 +523,16 @@ class DoctorController extends Controller
     {
         // Doctor profile update: saves doctor details, password, and avatar.
         $doctor = $this->doctor();
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => \Illuminate\Support\Str::lower(trim($request->input('email')))]);
+        }
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
             'room' => ['required', 'string', 'max:80'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ], ClinicInputRules::messages());
@@ -423,20 +556,23 @@ class DoctorController extends Controller
 
         if ($password) {
             $userData['password'] = Hash::make($password);
+            $userData['remember_token'] = \Illuminate\Support\Str::random(60);
         }
 
         $doctor->user?->update($userData);
+        if ($password) {
+            $request->session()->regenerate();
+        }
 
         return back()->with('status', 'Profile updated successfully.');
     }
 
     private function doctor()
     {
-        $doctor = Auth::user()->doctor;
+        $user = Auth::user();
+        abort_unless($user && $user->role === 'doctor' && $user->doctor, 403);
 
-        abort_if(! $doctor, 403);
-
-        return $doctor;
+        return $user->doctor;
     }
 
     private function authorizeDoctorReport(Appointment $appointment): void
@@ -469,15 +605,15 @@ class DoctorController extends Controller
         $directory = public_path('uploads/profiles');
         File::ensureDirectoryExists($directory);
 
-        if ($currentAvatar && str_starts_with($currentAvatar, 'uploads/profiles/')) {
+        if ($currentAvatar && str_starts_with($currentAvatar, 'uploads/profiles/') && ! str_contains($currentAvatar, '..')) {
             File::delete(public_path($currentAvatar));
         }
 
         $file = $request->file('avatar');
-        $filename = 'doctor-' . $this->doctor()->id . '-' . time() . '.' . $file->extension();
+        $filename = 'doctor-' . $this->doctor()->id . '-' . \Illuminate\Support\Str::random(16) . '.' . $file->extension();
         $file->move($directory, $filename);
 
-        return 'uploads/profiles/' . $filename;
+        return 'uploads/profiles/' . basename($filename);
     }
 
     private function idSearch(?string $search): ?string

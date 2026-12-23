@@ -14,11 +14,13 @@ class ClinicSearch {
   }
   $castType = $query->getConnection()->getDriverName() === 'pgsql' ? 'TEXT' : 'CHAR';
   $maps = [
-   'appointments'=>['id','appointment_date','appointment_time','appointment_status','symptom_details','reason','patient.patient_name','patient.ic_number','patient.email','patient.phone_number','doctor.doctor_name','doctor.room','payment.payment_status','payment.payment_amount','queue.queue_number','queue.queue_status','qrCode.qr_code'],
+   'appointments'=>['id','service_type','slot_window','appointment_date','appointment_time','appointment_status','symptom_details','reason','patient.patient_name','patient.ic_number','patient.email','patient.phone_number','doctor.doctor_name','doctor.room','payment.payment_status','payment.payment_amount','queue.queue_number','queue.queue_status','qrCode.qr_code'],
    'patients'=>['id','patient_name','ic_number','email','phone_number','gender','address','appointments.appointment_status'],
    'doctors'=>['id','doctor_name','email','phone_number','specialization','room'],
-   'payments'=>['id','payment_method','payment_status','payment_amount','payment_date','gateway_reference','appointment.id','appointment.appointment_date','appointment.patient.patient_name','appointment.patient.ic_number','appointment.doctor.doctor_name','appointment.queue.queue_number'],
-   'clinic_queues'=>['id','queue_number','queue_status','room','appointment.id','appointment.patient.patient_name','appointment.patient.ic_number','appointment.doctor.doctor_name'],
+   'users'=>['id','name','email'],
+   'clinic_expenses'=>['id','title','category','amount','notes','expense_date','recordedBy.name'],
+   'payments'=>['id','payment_method','payment_status','payment_amount','payment_date','gateway_reference','appointment.id','appointment.service_type','appointment.appointment_date','appointment.patient.patient_name','appointment.patient.ic_number','appointment.doctor.doctor_name','appointment.queue.queue_number'],
+   'clinic_queues'=>['id','queue_number','queue_status','room','appointment.id','appointment.service_type','appointment.patient.patient_name','appointment.patient.ic_number','appointment.doctor.doctor_name'],
    'medical_records'=>['id','diagnosis','treatment','medicine','notes','prescription_record','record_date','patient.patient_name','doctor.doctor_name','doctor.specialization','appointment.queue.queue_number','appointment.payment.payment_status'],
   ];
   $fields=$maps[$query->getModel()->getTable()] ?? [];

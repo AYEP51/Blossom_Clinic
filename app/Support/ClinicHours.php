@@ -82,11 +82,28 @@ final class ClinicHours
         return null;
     }
 
+    public static function shortLabel(string $key): string
+    {
+        return match ($key) {
+            '08:00-10:00' => '8–10 AM',
+            '10:00-12:00' => '10–12 PM',
+            '12:00-14:00' => '12–2 PM',
+            '14:00-16:00' => '2–4 PM',
+            '16:00-18:00' => '4–6 PM',
+            '18:00-20:00' => '6–8 PM',
+            '20:00-22:00' => '8–10 PM',
+            default => self::SLOT_WINDOWS[$key]['label'] ?? $key,
+        };
+    }
+
     public static function slotWindowSummary(?string $date = null): array
     {
         $now = self::now();
         $targetDate = $date ?? $now->toDateString();
+        $targetCarbon = CarbonImmutable::parse($targetDate, self::TIMEZONE);
         $isToday = $targetDate === $now->toDateString();
+        $isPastDate = $targetDate < $now->toDateString();
+        $isSunday = $targetCarbon->isSunday();
         $clinicOpen = self::isOpen();
 
         $counts = Appointment::query()
@@ -100,7 +117,7 @@ final class ClinicHours
             $booked = (int) ($counts[$key] ?? 0);
             $remaining = max(0, self::SLOT_CAPACITY - $booked);
             $windowEnd = CarbonImmutable::parse("{$targetDate} {$meta['end']}:00", self::TIMEZONE);
-            $isPast = $isToday && $now->greaterThanOrEqualTo($windowEnd->subMinutes(10));
+            $isPast = $isPastDate || ($isToday && $now->greaterThanOrEqualTo($windowEnd->subMinutes(10)));
             $isFull = $booked >= self::SLOT_CAPACITY;
 
             $summary[$key] = [
@@ -108,12 +125,13 @@ final class ClinicHours
                 'start' => $meta['start'],
                 'end' => $meta['end'],
                 'label' => $meta['label'],
+                'short_label' => self::shortLabel($key),
                 'booked' => $booked,
                 'remaining' => $remaining,
                 'capacity' => self::SLOT_CAPACITY,
                 'is_past' => $isPast,
                 'is_full' => $isFull,
-                'is_available' => $clinicOpen && ! $isPast && ! $isFull,
+                'is_available' => $clinicOpen && ! $isSunday && ! $isPast && ! $isFull,
             ];
         }
 

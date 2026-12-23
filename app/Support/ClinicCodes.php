@@ -24,14 +24,43 @@ class ClinicCodes
         return $code;
     }
 
-    public static function nextQueueNumber(): string
+    public static function queuePrefix(string $serviceType = 'outpatient'): string
     {
+        return $serviceType === 'medical_checkup' ? 'B' : 'A';
+    }
+
+    public static function formatQueueNumber(?string $queueNumber, string $serviceType = 'outpatient'): ?string
+    {
+        if ($queueNumber === null) {
+            return null;
+        }
+
+        $trimmed = trim($queueNumber);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $trimmed);
+        if ($digits === '') {
+            return strtoupper($trimmed);
+        }
+
+        $number = (int) $digits;
+        $padded = $number > 0 ? str_pad((string) $number, 3, '0', STR_PAD_LEFT) : $digits;
+
+        return self::queuePrefix($serviceType) . $padded;
+    }
+
+    public static function nextQueueNumber(string $serviceType = 'outpatient'): string
+    {
+        $prefix = self::queuePrefix($serviceType);
         $maxNumber = ClinicQueue::whereDate('check_in_time', today())
             ->whereNotNull('queue_number')
+            ->where('queue_number', 'like', $prefix . '%')
             ->pluck('queue_number')
             ->map(fn ($number) => (int) preg_replace('/\D+/', '', $number))
             ->max() ?? 0;
 
-        return 'A ' . str_pad((string) ($maxNumber + 1), 3, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) ($maxNumber + 1), 3, '0', STR_PAD_LEFT);
     }
 }

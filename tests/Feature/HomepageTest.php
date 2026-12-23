@@ -16,12 +16,30 @@ class HomepageTest extends TestCase
         $response->assertStatus(200)
             ->assertSee('Outpatient Flow')
             ->assertSee('Medical Checkup Flow')
+            ->assertSee('data-flow-track="outpatient"', false)
+            ->assertSee('data-flow-track="medical_checkup"', false)
+            ->assertSee('flow-inline-track')
+            ->assertSee('flow-node-circle')
+            ->assertSee('data-cap-tab', false)
+            ->assertSee('scroll-motion-stage')
             ->assertSee('Blood Pressure')
             ->assertSee('Colour Blindness')
             ->assertSee('500,000+')
+            ->assertSee('hero-pulse-stage')
+            ->assertSee('data-ecg-path', false)
+            ->assertSee('8–10 AM')
+            ->assertSee('10–12 PM')
+            ->assertSee('12–2 PM')
+            ->assertSee('2–4 PM')
+            ->assertSee('4–6 PM')
+            ->assertSee('6–8 PM')
+            ->assertSee('8–10 PM')
             ->assertSee('Best Smart Digital Clinic')
+            ->assertSee('unified-location-card')
             ->assertSee('maps.google.com/maps', false)
-            ->assertSee('5.0');
+            ->assertSee('5.0')
+            ->assertDontSee('RM 70')
+            ->assertDontSee('RM 150');
     }
 
     public function test_visitor_can_submit_homepage_feedback_and_see_comment_listed(): void
@@ -29,19 +47,20 @@ class HomepageTest extends TestCase
         $this->post(route('home.feedback.store'), [
             'reviewer_name' => 'Farah Yasmin',
             'visit_type' => 'medical_checkup',
-            'rating' => 5,
+            'rating' => 4.5,
             'comment' => 'The full medical checkup screening flow is super clear and Dr. Ilyana was very helpful!',
         ])->assertRedirect(route('home') . '#reviews');
 
         $this->assertDatabaseHas('clinic_feedbacks', [
             'reviewer_name' => 'Farah Yasmin',
             'visit_type' => 'medical_checkup',
-            'rating' => 5,
+            'rating' => 4.5,
         ]);
 
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Farah Yasmin')
+            ->assertSee('4.5')
             ->assertSee('The full medical checkup screening flow is super clear and Dr. Ilyana was very helpful!');
     }
 }

@@ -43,3 +43,169 @@ button svg { width: 1em; height: 1em; vertical-align: -.12em; }
 .screening-done-btn{border:0;border-radius:10px;background:#8f305d;color:#fff;padding:.55rem .95rem;font:inherit;font-size:.86rem;font-weight:700;cursor:pointer;justify-self:start}
 .screening-done-btn:hover{background:#702347}
 .screening-done-btn.saved{background:#16803d}
+.staff-slot-strip{display:flex;flex-wrap:wrap;gap:6px;margin:.6rem 0 1rem}
+.staff-slot-pill{border:1px solid #efd2e0;border-radius:999px;background:#fff8fb;color:#6c344f;padding:.34rem .72rem;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .15s ease}
+.staff-slot-pill:hover{background:#ffeaf2;border-color:#d41c6b}
+.staff-slot-pill.is-active{background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);border-color:transparent;color:#fff}
+.staff-slot-pill.is-full:not(.is-active){background:#fff1f2;border-color:#fda4af;color:#9f1239}
+.staff-session-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 1rem;padding-top:.55rem;border-top:1px dashed var(--line)}
+.staff-session-pill{background:#fdf7fa;color:#5d344a;font-size:.74rem}
+.staff-split-queues{display:grid;gap:1.25rem}
+.staff-queue-section{border:1px solid var(--line);border-radius:16px;padding:1rem;background:#fffafd}
+.staff-queue-head{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.75rem;flex-wrap:wrap}
+.staff-queue-head h3{margin:0;display:flex;align-items:center;gap:.5rem;font-size:1.05rem;color:#692a4b}
+.screening-pill{cursor:pointer;font-family:inherit}
+.settings-shell{width:100%;max-width:none;margin:0;display:grid;grid-template-columns:250px minmax(0,1fr);gap:1.25rem;align-items:start}
+.settings-stage{width:100%;min-width:0}
+.settings-nav{background:linear-gradient(180deg,#fff6fa 0%,#ffebf4 100%);border:1.5px solid #f2cce0;border-radius:18px;padding:.65rem;display:grid;gap:6px}
+.settings-back-btn{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border-radius:11px;border:1px solid #ecc0d6;background:#fff;color:#8e184f;font-size:.8rem;font-weight:700;text-decoration:none}
+.settings-nav-link{display:flex;align-items:center;gap:.55rem;padding:.55rem .72rem;border-radius:12px;text-decoration:none;font-size:.82rem;font-weight:700;color:#61364c;background:#fff9fc;border:1px solid #f4d6e6}
+.settings-nav-link:hover{background:#fff0f6;color:#93385f}
+.settings-nav-link.is-active{background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);color:#fff;border-color:transparent}
+@media(max-width:850px){.settings-shell{grid-template-columns:1fr}}
+
+/* Slim, dense above-the-fold layout for Staff Station */
+.clinic-station main{padding:1rem max(16px,2.5vw)!important;max-width:1520px!important}
+.clinic-station .intro{margin-bottom:.75rem!important;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.clinic-station .intro h1{font-size:clamp(1.35rem,2.4vw,1.85rem)!important;margin:0!important;line-height:1.15!important}
+.clinic-station .intro p{margin:0!important;font-size:.82rem!important}
+.clinic-station .card{padding:.95rem 1.1rem!important;border-radius:16px!important}
+.clinic-station .card h2{font-size:1.02rem!important;margin:.15rem 0 .6rem!important}
+.clinic-station .station-grid{gap:.85rem!important}
+.clinic-station .station-side{gap:.85rem!important}
+.clinic-station .camera-frame{width:100%!important;max-width:360px!important;aspect-ratio:4/3!important;min-height:0!important;margin:0 auto!important;border-radius:16px!important;background:#140f17!important;border:2px solid #efc9de!important;box-shadow:0 10px 24px rgba(47,28,40,.12)!important;overflow:hidden!important}
+.clinic-station .camera-frame img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;object-position:center!important;filter:none!important;transform:none!important}
+.clinic-station .measure-grid>div,.clinic-station .queue-overview>div{padding:.55rem .6rem!important;border-radius:12px!important}
+.clinic-station .measure-grid strong,.clinic-station .queue-overview strong{font-size:1.25rem!important}
+.clinic-station .arrivals-card,.clinic-station .screening-card{margin-top:.85rem!important}
+.clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.48rem .5rem!important;font-size:.8rem!important}
+.clinic-station .screening-step-box{padding:.75rem!important;border-radius:13px!important}
+.clinic-station .staff-queue-section{padding:.75rem!important;border-radius:13px!important}
+
+/* Staff Station Glowing KPI Strip */
+.staff-kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin-bottom:.85rem}
+@media(max-width:960px){.staff-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.staff-kpi-strip{grid-template-columns:1fr}}
+.staff-kpi-card{display:flex;align-items:center;gap:.75rem;padding:.72rem .9rem;border-radius:15px;border:1.5px solid var(--line);background:#fff;transition:transform .16s ease,box-shadow .16s ease}
+.staff-kpi-card:hover{transform:translateY(-2px)}
+.staff-kpi-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 40px;background:#ffeaf2;color:#b52f67}
+.staff-kpi-icon svg{width:20px;height:20px}
+.staff-kpi-body{display:grid;gap:1px;min-width:0}
+.staff-kpi-value{font-size:1.28rem;font-weight:800;line-height:1.15;color:var(--ink)}
+.staff-kpi-label{font-size:.76rem;font-weight:700;color:var(--muted)}
+.staff-kpi-card small{font-size:.69rem;color:var(--muted)}
+
+.staff-kpi-card.is-paid-glow{background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-color:#4ade80;box-shadow:0 0 0 3px rgba(34,197,94,.12),0 10px 22px rgba(22,163,74,.20)}
+.staff-kpi-card.is-paid-glow .staff-kpi-icon{background:#16a34a;color:#fff}
+.staff-kpi-card.is-paid-glow .staff-kpi-value{color:#15803d}
+
+.staff-kpi-card.is-pending-glow{background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.14),0 10px 22px rgba(217,119,6,.20)}
+.staff-kpi-card.is-pending-glow .staff-kpi-icon{background:#d97706;color:#fff}
+.staff-kpi-card.is-pending-glow .staff-kpi-value{color:#b45309}
+
+.staff-kpi-card.kpi-glow-violet{background:linear-gradient(135deg,#f5f3ff 0%,#ede9fe 100%);border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.13),0 10px 22px rgba(124,58,237,.20)}
+.staff-kpi-card.kpi-glow-violet .staff-kpi-icon{background:#7c3aed;color:#fff}
+.staff-kpi-card.kpi-glow-violet .staff-kpi-value{color:#6d28d9}
+
+.staff-kpi-card.kpi-glow-teal{background:linear-gradient(135deg,#f0fdfa 0%,#ccfbf1 100%);border-color:#2dd4bf;box-shadow:0 0 0 3px rgba(20,184,166,.13),0 10px 22px rgba(13,148,136,.20)}
+.staff-kpi-card.kpi-glow-teal .staff-kpi-icon{background:#0d9488;color:#fff}
+.staff-kpi-card.kpi-glow-teal .staff-kpi-value{color:#115e59}
+
+.staff-kpi-card.kpi-glow-sky{background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%);border-color:#38bdf8;box-shadow:0 0 0 3px rgba(14,165,233,.13),0 10px 22px rgba(2,132,199,.20)}
+.staff-kpi-card.kpi-glow-sky .staff-kpi-icon{background:#0284c7;color:#fff}
+.staff-kpi-card.kpi-glow-sky .staff-kpi-value{color:#0369a1}
+
+.staff-kpi-card.kpi-glow-rose{background:linear-gradient(135deg,#fff1f6 0%,#ffe0ee 100%);border-color:#f472b6;box-shadow:0 0 0 3px rgba(236,72,153,.13),0 10px 22px rgba(219,39,119,.20)}
+.staff-kpi-card.kpi-glow-rose .staff-kpi-icon{background:#db2777;color:#fff}
+.staff-kpi-card.kpi-glow-rose .staff-kpi-value{color:#9d174d}
+
+.staff-kpi-card.kpi-glow-coral{background:linear-gradient(135deg,#fff1f2 0%,#ffe4e6 100%);border-color:#fb7185;box-shadow:0 0 0 3px rgba(244,63,94,.13),0 10px 22px rgba(225,29,72,.20)}
+.staff-kpi-card.kpi-glow-coral .staff-kpi-icon{background:#e11d48;color:#fff}
+.staff-kpi-card.kpi-glow-coral .staff-kpi-value{color:#be123c}
+
+/* Sound toggle & live camera reconnect pill + instant QR scan toast */
+.sound-toggle-btn{display:inline-flex;align-items:center;gap:.35rem;border:1px solid #ecc0d6;border-radius:10px;background:#fff4f9;color:#8c154a;padding:.58rem .75rem;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.sound-toggle-btn.is-muted{background:#f4f0f2;color:#7a6771;border-color:#ddd2d8}
+.camera-actions{flex-wrap:wrap}
+.camera-reconnect-pill{position:absolute;top:10px;right:10px;z-index:4;padding:.28rem .65rem;border-radius:999px;background:rgba(17,24,39,.82);color:#fde68a;font-size:.72rem;font-weight:700;backdrop-filter:blur(6px);pointer-events:none}
+.scan-toast{margin-top:.65rem;padding:.72rem .95rem;border-radius:14px;border:1.5px solid var(--line);font-size:.86rem;font-weight:700;display:flex;align-items:center;gap:.6rem;line-height:1.35;animation:scanToastPop .2s ease}
+@keyframes scanToastPop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.scan-toast.is-accepted{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-color:#4ade80;color:#14532d;box-shadow:0 0 0 3px rgba(34,197,94,.16),0 8px 20px rgba(22,163,74,.2)}
+.scan-toast.is-rejected{background:linear-gradient(135deg,#fff1f2,#ffe4e6);border-color:#fb7185;color:#881337;box-shadow:0 0 0 3px rgba(244,63,94,.16),0 8px 20px rgba(225,29,72,.2)}
+.scan-toast.is-scanning{background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border-color:#38bdf8;color:#0c4a6e;box-shadow:0 0 0 3px rgba(14,165,233,.14),0 8px 20px rgba(2,132,199,.16)}
+.scan-toast strong.scan-toast-queue{display:inline-flex;align-items:center;padding:.2rem .55rem;border-radius:999px;background:#16a34a;color:#fff;font-size:.92rem;font-weight:800;white-space:nowrap}
+
+/* Crisp Optical QR Reticle & FPS Badge */
+.camera-fps-pill{position:absolute;top:10px;left:10px;z-index:4;display:inline-flex;align-items:center;gap:6px;padding:.26rem .62rem;border-radius:999px;background:rgba(15,23,42,.76);color:#86efac;font-size:.7rem;font-weight:800;letter-spacing:.04em;backdrop-filter:blur(6px);pointer-events:none;border:1px solid rgba(74,222,128,.35)}
+.camera-fps-pill:before{content:'';width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
+.scan-reticle{pointer-events:none;position:absolute;inset:8% 10%;z-index:3}
+.scan-reticle .reticle-tl,
+.scan-reticle .reticle-tr,
+.scan-reticle .reticle-bl,
+.scan-reticle .reticle-br{position:absolute;width:30px;height:30px;border:3.5px solid #4ade80;filter:drop-shadow(0 0 6px rgba(74,222,128,.75))}
+.scan-reticle .reticle-tl{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:10px}
+.scan-reticle .reticle-tr{top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:10px}
+.scan-reticle .reticle-bl{bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:10px}
+.scan-reticle .reticle-br{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:10px}
+.scan-reticle .reticle-laser{position:absolute;left:8px;right:8px;height:2px;background:linear-gradient(90deg,transparent,#4ade80 25%,#bbf7d0 50%,#4ade80 75%,transparent);box-shadow:0 0 12px rgba(74,222,128,.85);animation:reticleSweep 2.2s ease-in-out infinite}
+@keyframes reticleSweep{0%,100%{top:8%;opacity:.45}50%{top:88%;opacity:1}}
+.scan-reticle.is-locked .reticle-tl,
+.scan-reticle.is-locked .reticle-tr,
+.scan-reticle.is-locked .reticle-bl,
+.scan-reticle.is-locked .reticle-br{border-color:#22c55e;filter:drop-shadow(0 0 14px rgba(34,197,94,.95));transform:scale(1.06);transition:all .16s ease}
+.scan-reticle.is-locked .reticle-laser{background:linear-gradient(90deg,transparent,#22c55e 25%,#dcfce7 50%,#22c55e 75%,transparent);box-shadow:0 0 18px rgba(34,197,94,1)}
+
+/* Supabase Sync Pill & Offline Queue Indicator */
+.sync-pill{display:inline-flex;align-items:center;gap:.38rem;padding:.34rem .72rem;border-radius:999px;font-size:.76rem;font-weight:800;white-space:nowrap;border:1px solid #86efac;background:#f0fdf4;color:#15803d;box-shadow:0 0 12px rgba(34,197,94,.16)}
+.sync-pill.is-pending{border-color:#f59e0b;background:#fffbeb;color:#b45309;box-shadow:0 0 12px rgba(245,158,11,.24)}
+.sync-pill.is-offline{border-color:#fb7185;background:#fff1f2;color:#be123c;box-shadow:0 0 12px rgba(244,63,94,.22)}
+.sync-now-btn{border:1px solid #f59e0b!important;background:#fef3c7!important;color:#92400e!important;padding:.34rem .68rem!important;border-radius:999px!important;font-size:.74rem!important;font-weight:800!important;cursor:pointer}
+.sync-now-btn:hover{background:#fde68a!important}
+
+/* Modern Staff Header Profile Dropdown (No default browser blue links) */
+.clinic-station .header-actions a,
+.clinic-station .header-actions a:visited{color:#5b3347;text-decoration:none}
+.clinic-station .header-actions a:hover{color:#b52f67}
+.clinic-station .profile-menu{position:relative}
+.clinic-station .profile-menu>summary{display:inline-flex;align-items:center;gap:.48rem;padding:.34rem .72rem .34rem .42rem;border-radius:999px;background:#fff5fa;border:1px solid #f0cde0;color:#4d263b;font-size:.83rem;font-weight:700;cursor:pointer;list-style:none;user-select:none;transition:all .15s ease}
+.clinic-station .profile-menu>summary::-webkit-details-marker{display:none}
+.clinic-station .profile-menu>summary:hover,
+.clinic-station .profile-menu[open]>summary{background:#ffe8f2;border-color:#e59dc0;color:#8e184f}
+.clinic-station .profile-menu>summary img{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(190,20,96,.18)}
+.clinic-station .profile-menu .dropdown-panel{position:absolute;right:0;top:calc(100% + 8px);min-width:228px;background:#fff;border:1.5px solid #f2cce0;border-radius:16px;padding:8px;box-shadow:0 16px 38px rgba(47,28,40,.14);z-index:60;display:grid;gap:4px}
+.clinic-station .profile-menu .dropdown-link,
+.clinic-station .profile-menu .dropdown-link:visited{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:10px;color:#4d263b!important;text-decoration:none!important;font-size:.82rem;font-weight:700;background:#fff9fc;border:1px solid transparent;transition:all .14s ease}
+.clinic-station .profile-menu .dropdown-link svg{width:16px;height:16px;color:#c0266e;flex:0 0 16px}
+.clinic-station .profile-menu .dropdown-link:hover{background:#fff0f6;border-color:#f4d0e2;color:#9d174d!important}
+.staff-profile-page main{max-width:1380px!important;padding:1.2rem max(16px,2.5vw)!important}
+.staff-profile-page .header-back-btn,
+.staff-profile-page .header-back-btn:visited{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:11px;border:1px solid #ecc0d6;background:#fff;color:#8e184f!important;font-size:.8rem;font-weight:700;text-decoration:none!important}
+.staff-profile-page .header-back-btn:hover{background:#ffe8f2}
+
+/* Multi-Device Responsive Polish for Staff Station (Phone / Tablet / Laptop / Desktop) */
+html,body.clinic-station{max-width:100%;overflow-x:clip}
+.clinic-station .profile-menu .dropdown-panel{max-width:calc(100vw - 24px)}
+.clinic-station .arrivals-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+@media(max-width:980px){
+    .clinic-station .station-grid{grid-template-columns:1fr!important}
+    .clinic-station .staff-split-queues{grid-template-columns:1fr!important}
+    .clinic-station .screening-grid{grid-template-columns:1fr!important}
+    .clinic-station .camera-frame{max-width:440px!important}
+}
+@media(max-width:680px){
+    .clinic-station .station-header{padding:.75rem 14px!important;flex-wrap:wrap;gap:.6rem}
+    .clinic-station .header-actions{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:.45rem}
+    .clinic-station main{padding:.85rem 12px!important}
+    .clinic-station .intro{flex-direction:column;gap:4px}
+    .clinic-station .camera-actions{flex-wrap:wrap;gap:.45rem}
+    .clinic-station .camera-actions button{flex:1 1 auto;justify-content:center;padding:.62rem .8rem;font-size:.82rem}
+    .clinic-station .camera-frame{max-width:100%!important;border-radius:12px!important}
+    .clinic-station .screening-row-2{grid-template-columns:1fr!important}
+    .clinic-station .measure-grid{gap:.35rem}
+    .clinic-station .actions button{flex:1 1 auto;justify-content:center}
+    .clinic-station .staff-slot-strip,
+    .clinic-station .staff-session-strip{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+    .clinic-station .staff-slot-pill{flex:0 0 auto}
+    .clinic-station .profile-menu .dropdown-panel{left:0;right:auto}
+}

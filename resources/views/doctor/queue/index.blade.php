@@ -7,14 +7,14 @@
 @section('content')
     {{-- Doctor queue page: doctor calls next patient and opens consultation form. --}}
     <div class="grid">
-        <section class="metric-grid">
-            <div class="metric-card"><span class="metric-icon"><i data-lucide="stethoscope"></i></span><div><div class="metric-value">{{ $outpatientQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Outpatient</span></div></div>
-            <div class="metric-card"><span class="metric-icon"><i data-lucide="heart-pulse"></i></span><div><div class="metric-value">{{ $checkupQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Medical Checkup</span></div></div>
-            <div class="metric-card"><span class="metric-icon"><i data-lucide="door-open"></i></span><div><div class="metric-value">{{ $doctor->room }}</div><span class="muted">Consultation Room</span></div></div>
-            <div class="metric-card"><span class="metric-icon"><i data-lucide="check-check"></i></span><div><div class="metric-value">{{ $completedToday }}</div><span class="muted">Completed Today</span></div></div>
+        <section class="metric-grid kpi-strip-slim">
+            <div class="metric-card is-paid-glow"><span class="metric-icon"><i data-lucide="stethoscope"></i></span><div><div class="metric-value">{{ $outpatientQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Outpatient</span></div></div>
+            <div class="metric-card is-pending-glow"><span class="metric-icon"><i data-lucide="heart-pulse"></i></span><div><div class="metric-value">{{ $checkupQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Medical Checkup</span></div></div>
+            <div class="metric-card kpi-glow-violet"><span class="metric-icon"><i data-lucide="door-open"></i></span><div><div class="metric-value">{{ $doctor->room }}</div><span class="muted">Consultation Room</span></div></div>
+            <div class="metric-card kpi-glow-sky"><span class="metric-icon"><i data-lucide="check-check"></i></span><div><div class="metric-value">{{ $completedToday }}</div><span class="muted">Completed Today</span></div></div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <div>
                     <h2>Called & Waiting Patients (FCFS)</h2>
@@ -42,14 +42,31 @@
                 </div>
             </div>
             <form class="search-form" method="GET" action="{{ route('doctor.queue.index') }}">
+                @if ($serviceType)
+                    <input type="hidden" name="service_type" value="{{ $serviceType }}">
+                @endif
+                @if ($slotWindow ?? null)
+                    <input type="hidden" name="slot_window" value="{{ $slotWindow }}">
+                @endif
                 <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, appointment, payment, queue, status, date, room, or amount">
                 <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search)
-                    <a class="text-link" href="{{ route('doctor.queue.index') }}">Clear</a>
+                @if ($search || ($slotWindow ?? null))
+                    <a class="text-link" href="{{ route('doctor.queue.index', ['service_type' => $serviceType]) }}">Clear</a>
                 @endif
             </form>
+            @if (!empty($slotWindows))
+                <div class="slot-capacity-strip" aria-label="Filter queue by 2-hour slot window">
+                    <a class="slot-cap-pill {{ empty($slotWindow) ? 'is-active' : '' }}" href="{{ route('doctor.queue.index', ['service_type' => $serviceType, 'search' => $search]) }}"><span>All Slots</span></a>
+                    @foreach ($slotWindows as $win)
+                        <a class="slot-cap-pill {{ ($slotWindow ?? null) === $win['key'] ? 'is-active' : '' }} {{ $win['is_full'] ? 'is-full' : '' }}" href="{{ route('doctor.queue.index', ['service_type' => $serviceType, 'slot_window' => $win['key'], 'search' => $search]) }}">
+                            <span>{{ $win['short_label'] }}</span>
+                            <small>{{ $win['booked'] }}/{{ $win['capacity'] }}</small>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
             <div class="table-wrap">
-                <table class="data-table compact-table">
+                <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Queue</th>
@@ -98,7 +115,7 @@
                 <span class="status-pill success">{{ $completedQueues->count() }} done</span>
             </div>
             <div class="table-wrap">
-                <table class="data-table compact-table">
+                <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Queue</th>

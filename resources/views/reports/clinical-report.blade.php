@@ -1,33 +1,45 @@
 @php
     $role = $viewerRole ?? 'patient';
-    $isStaffClinicalViewer = in_array($role, ['doctor', 'admin'], true);
+    $isStaffClinicalViewer = in_array($role, ['doctor', 'admin', 'staff'], true);
     $record = $appointment->medicalRecord;
     $screening = $appointment->screening;
+    $badges = $screening ? $screening->clinicalStatusBadges() : [];
     $payment = $appointment->payment;
     $fee = (float) ($record?->consultation_fee ?? $payment?->payment_amount ?? ($appointment->isMedicalCheckup() ? 150.00 : 80.00));
     $followUp = $record?->follow_up_date
         ? $record->follow_up_date->format('d M Y')
         : ($record?->follow_up_at ? $record->follow_up_at->format('d M Y · h:i A') : 'None scheduled');
+    $logoSrc = ($isPdf ?? false) && !empty($logoDataUri) ? $logoDataUri : asset('images/blossom-logo.svg');
 @endphp
 
-<section class="report-sheet print-report" style="border:1px solid #ead4df;border-radius:16px;padding:22px;background:#fff;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #f4d7e5;padding-bottom:14px;margin-bottom:14px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:12px;">
-            <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" style="width:46px;height:46px;">
-            <div>
-                <h2 style="margin:0;color:#7a214b;">Blossom Clinic · Clinical Report &amp; Invoice</h2>
-                <p class="muted" style="margin:2px 0 0;font-size:.82rem;">Blossom Clinic Healthcare Centre · No. 18, Jalan Harmoni · Official Patient Statement</p>
-            </div>
-        </div>
-        <div style="text-align:right;font-size:.85rem;">
-            <div><strong>Invoice / Ref:</strong> INV-BC-{{ str_pad((string) $appointment->id, 5, '0', STR_PAD_LEFT) }}</div>
-            <div><strong>Visit Type:</strong> <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></div>
-            <div class="muted">{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</div>
-        </div>
+<section class="report-sheet print-report" style="border:1px solid #ead4df;border-radius:16px;padding:18px;background:#fff;">
+    <div class="report-header report-header-wrap" style="border-bottom:2px solid #f4d7e5;padding-bottom:10px;margin-bottom:10px;">
+        <table class="layout-table" style="width:100%;border-collapse:collapse;">
+            <tr>
+                <td style="width:62%;vertical-align:middle;border:0;padding:0;">
+                    <table class="layout-table" style="border-collapse:collapse;">
+                        <tr>
+                            <td style="width:54px;vertical-align:middle;border:0;padding:0 10px 0 0;">
+                                <img src="{{ $logoSrc }}" alt="Blossom Clinic" style="width:44px;height:44px;display:block;">
+                            </td>
+                            <td style="vertical-align:middle;border:0;padding:0;">
+                                <h2 style="margin:0;color:#7a214b;font-size:1.15rem;">Blossom Clinic · Clinical Report &amp; Invoice</h2>
+                                <p class="muted" style="margin:2px 0 0;font-size:.8rem;">Blossom Clinic Healthcare Centre · No. 18, Jalan Harmoni · Official Patient Statement</p>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width:38%;vertical-align:middle;text-align:right;font-size:.82rem;border:0;padding:0;">
+                    <div><strong>Invoice / Ref:</strong> INV-BC-{{ str_pad((string) $appointment->id, 5, '0', STR_PAD_LEFT) }}</div>
+                    <div style="margin:2px 0;"><strong>Visit Type:</strong> <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></div>
+                    <div class="muted">{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</div>
+                </td>
+            </tr>
+        </table>
     </div>
 
-    <div class="table-wrap" style="margin-bottom:14px;">
-        <table class="data-table compact-table" style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box" style="margin-bottom:10px;">
+        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
             <thead>
                 <tr>
                     <th colspan="4">Patient, Clinician &amp; Visit Information</th>
@@ -35,10 +47,10 @@
             </thead>
             <tbody>
                 <tr>
-                    <td><strong>Patient Name</strong></td>
-                    <td>{{ $appointment->patient->patient_name }}</td>
-                    <td><strong>Patient ID</strong></td>
-                    <td>BC-{{ $appointment->patient->id }} ({{ $appointment->patient->ic_number }})</td>
+                    <td style="width:20%;"><strong>Patient Name</strong></td>
+                    <td style="width:30%;">{{ $appointment->patient->patient_name }}</td>
+                    <td style="width:20%;"><strong>Patient ID</strong></td>
+                    <td style="width:30%;">BC-{{ $appointment->patient->id }} ({{ $appointment->patient->ic_number }})</td>
                 </tr>
                 <tr>
                     <td><strong>Phone / Email</strong></td>
@@ -62,14 +74,13 @@
         </table>
     </div>
 
-    <div class="table-wrap" style="margin-bottom:14px;">
-        <table class="data-table compact-table" style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box" style="margin-bottom:10px;">
+        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
             <thead>
                 <tr>
-                    <th>Height</th>
-                    <th>Weight</th>
-                    <th>BMI</th>
-                    <th>Temperature</th>
+                    <th>Measurement · Height</th>
+                    <th>Measurement · Weight</th>
+                    <th>Measurement · BMI</th>
                     @if ($role === 'admin')
                         <th>Recorded By (Staff)</th>
                     @endif
@@ -78,9 +89,8 @@
             <tbody>
                 <tr>
                     <td>{{ $appointment->displayHeight() }}</td>
-                    <td>{{ $appointment->weight_kg ? number_format((float) $appointment->weight_kg, 1).' kg' : 'Not recorded' }}</td>
+                    <td>{{ $appointment->weight_kg ? number_format((float) $appointment->weight_kg, 1).' kg' : 'Awaiting' }}</td>
                     <td>{{ $appointment->displayBmi() }}</td>
-                    <td>{{ $screening?->temperature_c !== null ? number_format((float) $screening->temperature_c, 1).' °C' : 'Not recorded' }}</td>
                     @if ($role === 'admin')
                         <td>{{ $screening?->recorder?->name ?? 'Clinic Staff' }}</td>
                     @endif
@@ -90,41 +100,85 @@
     </div>
 
     @if ($appointment->isMedicalCheckup() || $screening)
-        <div class="table-wrap" style="margin-bottom:14px;">
-            <table class="data-table compact-table" style="width:100%;border-collapse:collapse;">
+        <div class="report-table-box" style="margin-bottom:10px;">
+            <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
                 <thead>
                     <tr>
-                        <th>Screening Stage</th>
-                        <th>Status</th>
+                        <th style="width:27%;">Vital Signs Panel</th>
+                        <th style="width:23%;">{{ $isStaffClinicalViewer ? 'Clinical Status & Calculation' : 'Status' }}</th>
                         <th>{{ $isStaffClinicalViewer ? 'Clinical Findings / Result' : 'Patient Privacy Summary' }}</th>
                         @if ($isStaffClinicalViewer)
-                            <th>Notes / Recorded At</th>
+                            <th style="width:18%;">Notes / Recorded At</th>
                         @endif
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td>Temperature</td>
-                        <td><span class="status-pill {{ $screening?->hasTemperature() ? 'success' : 'warning' }}">{{ $screening?->hasTemperature() ? '✓ Completed' : 'Pending' }}</span></td>
-                        <td>{{ $screening?->temperature_c !== null ? number_format((float) $screening->temperature_c, 1).' °C' : '—' }}</td>
+                        <td>
+                            @if ($isStaffClinicalViewer && isset($badges['temperature']))
+                                <span class="status-pill {{ $badges['temperature']['tone'] }}">{{ $badges['temperature']['label'] }}</span>
+                            @else
+                                <span class="status-pill {{ $screening?->hasTemperature() ? 'success' : 'warning' }}">{{ $screening?->hasTemperature() ? '✓ Completed' : 'Pending' }}</span>
+                            @endif
+                        </td>
+                        <td>{{ $screening?->temperature_c !== null ? number_format((float) $screening->temperature_c, 1).' °C' : 'Awaiting' }}</td>
                         @if ($isStaffClinicalViewer)
                             <td>{{ $screening?->temperature_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
                         @endif
                     </tr>
                     @if ($appointment->isMedicalCheckup())
                         <tr>
-                            <td>Blood Pressure</td>
-                            <td><span class="status-pill {{ $screening?->hasBloodPressure() ? 'success' : 'warning' }}">{{ $screening?->hasBloodPressure() ? '✓ Completed' : 'Pending' }}</span></td>
+                            <td>Vital Signs (BP · SpO2 · Heart Rate · Pulse · Pain Score)</td>
+                            <td>
+                                @if ($isStaffClinicalViewer && isset($badges['vital_signs']))
+                                    <span class="status-pill {{ $badges['vital_signs']['tone'] }}">{{ $badges['vital_signs']['label'] }}</span>
+                                @else
+                                    <span class="status-pill {{ $screening?->hasBloodPressure() ? 'success' : 'warning' }}">{{ $screening?->hasBloodPressure() ? '✓ Completed' : 'Pending' }}</span>
+                                @endif
+                            </td>
                             @if ($isStaffClinicalViewer)
-                                <td>{{ $screening?->hasBloodPressure() ? $screening->bp_systolic.'/'.$screening->bp_diastolic.' mmHg'.($screening->pulse_bpm ? ' (Pulse '.$screening->pulse_bpm.' bpm)' : '') : 'Pending' }}</td>
-                                <td>{{ $screening?->bp_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                                <td>
+                                    @if ($screening?->hasBloodPressure())
+                                        BP: {{ $screening->bp_systolic }}/{{ $screening->bp_diastolic }} mmHg
+                                        @if ($screening->spo2_percent !== null) · SpO2: {{ $screening->spo2_percent }}% @endif
+                                        @if ($screening->heart_rate_bpm !== null) · HR: {{ $screening->heart_rate_bpm }} bpm @endif
+                                        @if ($screening->pulse_bpm !== null) · Pulse: {{ $screening->pulse_bpm }} bpm @endif
+                                        @if ($screening->pain_score !== null) · Pain: {{ $screening->pain_score }}/10 @endif
+                                    @else
+                                        Pending
+                                    @endif
+                                </td>
+                                <td>{{ $screening?->bp_notes ?? ($screening?->bp_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
                                 <td>{{ $screening?->hasBloodPressure() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
                             @endif
                         </tr>
                         <tr>
-                            <td>Urine Test</td>
-                            <td><span class="status-pill {{ $screening?->hasUrineTest() ? 'success' : 'warning' }}">{{ $screening?->hasUrineTest() ? '✓ Completed' : 'Pending' }}</span></td>
+                            <td>Blood Test (FBC · Blood Sugar Profile · Lipid Profile)</td>
+                            <td>
+                                @if ($isStaffClinicalViewer && isset($badges['blood_test']))
+                                    <span class="status-pill {{ $badges['blood_test']['tone'] }}">{{ $badges['blood_test']['label'] }}</span>
+                                @else
+                                    <span class="status-pill {{ $screening?->hasBloodTest() ? 'success' : 'warning' }}">{{ $screening?->hasBloodTest() ? '✓ Completed' : 'Pending' }}</span>
+                                @endif
+                            </td>
+                            @if ($isStaffClinicalViewer)
+                                <td>{{ $screening?->hasBloodTest() ? 'FBC: '.($screening->blood_fbc_result ?? '—').' · Blood Sugar: '.($screening->blood_sugar_result ?? '—').' · Lipid: '.($screening->blood_lipid_result ?? '—') : 'Pending' }}</td>
+                                <td>{{ $screening?->blood_test_notes ?? ($screening?->blood_test_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
+                            @else
+                                <td>{{ $screening?->hasBloodTest() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                            @endif
+                        </tr>
+                        <tr>
+                            <td>Urine Test (Kidney Function)</td>
+                            <td>
+                                @if ($isStaffClinicalViewer && isset($badges['urine_test']))
+                                    <span class="status-pill {{ $badges['urine_test']['tone'] }}">{{ $badges['urine_test']['label'] }}</span>
+                                @else
+                                    <span class="status-pill {{ $screening?->hasUrineTest() ? 'success' : 'warning' }}">{{ $screening?->hasUrineTest() ? '✓ Completed' : 'Pending' }}</span>
+                                @endif
+                            </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->urine_result ?? 'Pending' }}</td>
                                 <td>{{ $screening?->urine_notes ?? ($screening?->urine_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
@@ -133,8 +187,14 @@
                             @endif
                         </tr>
                         <tr>
-                            <td>Eyes Test</td>
-                            <td><span class="status-pill {{ $screening?->hasEyesTest() ? 'success' : 'warning' }}">{{ $screening?->hasEyesTest() ? '✓ Completed' : 'Pending' }}</span></td>
+                            <td>Eye Test (Visual Acuity)</td>
+                            <td>
+                                @if ($isStaffClinicalViewer && isset($badges['eyes_test']))
+                                    <span class="status-pill {{ $badges['eyes_test']['tone'] }}">{{ $badges['eyes_test']['label'] }}</span>
+                                @else
+                                    <span class="status-pill {{ $screening?->hasEyesTest() ? 'success' : 'warning' }}">{{ $screening?->hasEyesTest() ? '✓ Completed' : 'Pending' }}</span>
+                                @endif
+                            </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->hasEyesTest() ? 'Left: '.$screening->eyes_left.' · Right: '.$screening->eyes_right : 'Pending' }}</td>
                                 <td>{{ $screening?->eyes_notes ?? ($screening?->eyes_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
@@ -143,8 +203,14 @@
                             @endif
                         </tr>
                         <tr>
-                            <td>Colour Blindness</td>
-                            <td><span class="status-pill {{ $screening?->hasColourBlindnessTest() ? 'success' : 'warning' }}">{{ $screening?->hasColourBlindnessTest() ? '✓ Completed' : 'Pending' }}</span></td>
+                            <td>Eye Test (Colour Blindness)</td>
+                            <td>
+                                @if ($isStaffClinicalViewer && isset($badges['colour_blindness']))
+                                    <span class="status-pill {{ $badges['colour_blindness']['tone'] }}">{{ $badges['colour_blindness']['label'] }}</span>
+                                @else
+                                    <span class="status-pill {{ $screening?->hasColourBlindnessTest() ? 'success' : 'warning' }}">{{ $screening?->hasColourBlindnessTest() ? '✓ Completed' : 'Pending' }}</span>
+                                @endif
+                            </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->colour_blindness_result ?? 'Pending' }}</td>
                                 <td>{{ $screening?->colour_blindness_notes ?? ($screening?->colour_blindness_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
@@ -158,11 +224,11 @@
         </div>
     @endif
 
-    <div class="table-wrap" style="margin-bottom:14px;">
-        <table class="data-table compact-table" style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box" style="margin-bottom:12px;">
+        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
             <thead>
                 <tr>
-                    <th style="width:24%;">Clinical &amp; Medicine Section</th>
+                    <th style="width:27%;">Clinical &amp; Medicine Section</th>
                     <th>Details</th>
                 </tr>
             </thead>
@@ -191,8 +257,8 @@
         </table>
     </div>
 
-    <div class="table-wrap" style="margin-bottom:18px;">
-        <table class="data-table compact-table" style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box" style="margin-bottom:14px;">
+        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
             <thead>
                 <tr>
                     <th>Billing Description</th>
@@ -222,28 +288,39 @@
         </table>
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-top:1px dashed #dfbfd0;padding-top:14px;flex-wrap:wrap;">
-        <div style="font-size:.82rem;color:#6c5361;">
-            <strong>Verified Medical &amp; Billing Statement</strong><br>
-            <span>Generated by Blossom Clinic Portal · Record Date: {{ $record?->record_date?->format('d M Y') ?? today()->format('d M Y') }}</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:12px;">
-            <svg viewBox="0 0 80 80" width="54" height="54" aria-hidden="true">
-                <g transform="translate(40 40)">
-                    <g fill="#f48fb1" fill-opacity="0.88" stroke="#c2185b" stroke-width="1.2">
-                        <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
-                        <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
-                        <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
-                        <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
-                        <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
-                    </g>
-                    <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-                </g>
-            </svg>
-            <div style="border-top:1px solid #9d5c7c;padding-top:4px;min-width:190px;text-align:center;">
-                <strong style="display:block;color:#7a214b;font-family:Georgia,serif;font-style:italic;">Blossom Clinic</strong>
-                <span class="muted" style="font-size:.75rem;">{{ $appointment->doctor?->doctor_name ?? 'Authorized Clinic Signature' }}</span>
-            </div>
-        </div>
+    <div class="report-sign-block report-sign-wrap" style="border-top:1px dashed #dfbfd0;padding-top:10px;">
+        <table class="layout-table" style="width:100%;border-collapse:collapse;">
+            <tr>
+                <td style="width:62%;vertical-align:bottom;font-size:.8rem;color:#6c5361;border:0;padding:0;">
+                    <strong>Verified Medical &amp; Billing Statement</strong><br>
+                    <span>Generated by Blossom Clinic Portal · Record Date: {{ $record?->record_date?->format('d M Y') ?? today()->format('d M Y') }}</span>
+                </td>
+                <td style="width:38%;vertical-align:bottom;text-align:right;border:0;padding:0;">
+                    <table class="layout-table" style="display:inline-table;border-collapse:collapse;">
+                        <tr>
+                            <td style="vertical-align:middle;border:0;padding:0 8px 0 0;">
+                                <svg viewBox="0 0 80 80" width="46" height="46" aria-hidden="true">
+                                    <g transform="translate(40 40)">
+                                        <g fill="#f48fb1" fill-opacity="0.88" stroke="#c2185b" stroke-width="1.2">
+                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
+                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
+                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
+                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
+                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
+                                        </g>
+                                        <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
+                                    </g>
+                                </svg>
+                            </td>
+                            <td style="vertical-align:middle;text-align:left;font-size:.78rem;line-height:1.3;border:0;padding:0;">
+                                <strong style="color:#7a214b;">Blossom Clinic Flower Seal</strong><br>
+                                <span>{{ $appointment->doctor?->doctor_name ?? 'Attending Physician' }}</span><br>
+                                <span class="muted">Authorized Clinic Signature</span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
     </div>
 </section>

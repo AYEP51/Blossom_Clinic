@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ClinicCodes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -25,6 +26,21 @@ class ClinicQueue extends Model
         'called_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (ClinicQueue $queue) {
+            if (! $queue->queue_number || ! $queue->appointment_id) {
+                return;
+            }
+
+            $serviceType = $queue->relationLoaded('appointment')
+                ? ($queue->appointment?->service_type ?? 'outpatient')
+                : (Appointment::whereKey($queue->appointment_id)->value('service_type') ?? 'outpatient');
+
+            $queue->queue_number = ClinicCodes::formatQueueNumber($queue->queue_number, $serviceType);
+        });
+    }
 
     public function appointment()
     {

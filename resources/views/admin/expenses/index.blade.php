@@ -6,26 +6,108 @@
 
 @section('content')
     <div class="grid expense-page">
-        <section class="role-hero admin-hero expense-hero">
-            <div class="role-hero-mark"><i data-lucide="receipt-text"></i></div>
-            <div class="role-hero-copy">
-                <span class="eyebrow">Clearer financial decisions</span>
-                <h2>Record the costs behind your clinic's net result</h2>
-                <p>Keep operating expenses in one place. Entries recorded here are included in the dashboard's profit calculation.</p>
-            </div>
-            <div class="role-hero-meta"><a class="btn btn-secondary btn-small" href="{{ route('admin.dashboard') }}"><i data-lucide="arrow-left"></i> Back to dashboard</a></div>
+        <section class="kpi-strip kpi-strip-slim" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));" aria-label="Expense and net profit totals">
+            <article class="metric-card kpi-glow-rose">
+                <span class="metric-icon"><i data-lucide="clock-4"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format((float) ($latestExpense?->amount ?? 0), 2) }}</div>
+                    <span class="muted">Latest Expense</span>
+                    <small>{{ $latestExpense ? $latestExpense->title . ' · ' . $latestExpense->expense_date->format('d M Y') : 'No entries yet' }}</small>
+                </div>
+            </article>
+            <article class="metric-card kpi-glow-amber">
+                <span class="metric-icon"><i data-lucide="calendar-range"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format($expenseMonth, 2) }}</div>
+                    <span class="muted">This Month Expenses</span>
+                    <small>{{ now()->format('F Y') }} · Today RM {{ number_format($expenseToday, 2) }}</small>
+                </div>
+            </article>
+            <article class="metric-card {{ $netProfitMonth < 0 ? 'kpi-glow-coral' : 'is-paid-glow' }}">
+                <span class="metric-icon"><i data-lucide="trending-up"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format($netProfitMonth, 2) }}</div>
+                    <span class="muted">This Month Net Profit</span>
+                    <small>Rev RM {{ number_format($revenueMonth, 2) }} &minus; Exp</small>
+                </div>
+            </article>
+            <article class="metric-card {{ $netProfitYear < 0 ? 'kpi-glow-coral' : 'kpi-glow-teal' }}">
+                <span class="metric-icon"><i data-lucide="chart-no-axes-combined"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format($netProfitYear, 2) }}</div>
+                    <span class="muted">YTD Net Profit ({{ now()->year }})</span>
+                    <small>Rev RM {{ number_format($revenueYear, 2) }} &minus; Exp RM {{ number_format($expenseYear, 2) }}</small>
+                </div>
+            </article>
+            <article class="metric-card kpi-glow-violet">
+                <span class="metric-icon"><i data-lucide="wallet"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format($allTimeExpenses, 2) }}</div>
+                    <span class="muted">All-Time Expenses</span>
+                    <small>{{ number_format($expenseCount) }} total ledger entries</small>
+                </div>
+            </article>
+            <article class="metric-card {{ $allTimeNetProfit < 0 ? 'kpi-glow-coral' : 'kpi-glow-sky' }}">
+                <span class="metric-icon"><i data-lucide="landmark"></i></span>
+                <div>
+                    <div class="metric-value">RM {{ number_format($allTimeNetProfit, 2) }}</div>
+                    <span class="muted">All-Time Net Profit</span>
+                    <small>Total Rev RM {{ number_format($allTimeRevenue, 2) }}</small>
+                </div>
+            </article>
         </section>
 
-        <section class="admin-stat-grid expense-stat-grid" aria-label="Expense totals">
-            <article class="metric-card luxury-metric metric-rose"><span class="metric-icon"><i data-lucide="calendar-days"></i></span><div><strong class="metric-value">RM {{ number_format($expenseToday, 2) }}</strong><span class="muted">Recorded today</span><small>{{ now()->format('d M Y') }}</small></div></article>
-            <article class="metric-card luxury-metric metric-sage"><span class="metric-icon"><i data-lucide="calendar-range"></i></span><div><strong class="metric-value">RM {{ number_format($expenseMonth, 2) }}</strong><span class="muted">This month</span><small>{{ now()->format('F Y') }}</small></div></article>
-            <article class="metric-card luxury-metric metric-amber"><span class="metric-icon"><i data-lucide="chart-no-axes-combined"></i></span><div><strong class="metric-value">RM {{ number_format($expenseYear, 2) }}</strong><span class="muted">Year to date</span><small>{{ now()->year }}</small></div></article>
-            <article class="metric-card luxury-metric metric-blue"><span class="metric-icon"><i data-lucide="file-spreadsheet"></i></span><div><strong class="metric-value">{{ number_format($expenseCount) }}</strong><span class="muted">Ledger entries</span><small>All recorded periods</small></div></article>
+        {{-- Annual Profit & Expense Summary --}}
+        <section class="panel doc-slim-panel">
+            <div class="panel-title">
+                <div>
+                    <span class="eyebrow">Yearly P&amp;L Roll-Up</span>
+                    <h2>Annual Revenue, Expenses &amp; Ready-Subtracted Net Profit</h2>
+                </div>
+                <div class="action-bar no-print-ledger">
+                    <button type="button" class="btn btn-primary btn-small" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print Ledger</button>
+                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.print') }}"><i data-lucide="file-spreadsheet" aria-hidden="true"></i> Payment &amp; Profit Sheet</a>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table compact-table table-slim-aligned">
+                    <thead>
+                        <tr>
+                            <th>Year</th>
+                            <th>Paid Revenue (RM)</th>
+                            <th>Recorded Expenses (RM)</th>
+                            <th>Net Profit / Loss (RM)</th>
+                            <th>Profit Margin</th>
+                            <th>Expense Entries</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($annualLedgerSummary as $yr)
+                            <tr>
+                                <td><strong>{{ $yr['year'] }}</strong></td>
+                                <td>RM {{ number_format($yr['revenue'], 2) }}</td>
+                                <td>RM {{ number_format($yr['expenses'], 2) }}</td>
+                                <td><strong style="color:{{ $yr['net_profit'] < 0 ? '#b91c1c' : '#047857' }};">RM {{ number_format($yr['net_profit'], 2) }}</strong></td>
+                                <td><span class="status-pill pill-compact {{ $yr['net_profit'] < 0 ? 'warning' : 'success' }}">{{ $yr['margin_pct'] !== null ? number_format($yr['margin_pct'], 1) . '%' : '—' }}</span></td>
+                                <td>{{ $yr['entry_count'] }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6">No annual financial data recorded yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <section class="dashboard-grid expense-workspace">
-            <article class="panel expense-form-panel">
-                <div class="panel-title"><div><span class="eyebrow">{{ $editExpense ? 'Update a ledger entry' : 'New ledger entry' }}</span><h2>{{ $editExpense ? 'Edit expense' : 'Record an expense' }}</h2></div><span class="expense-form-icon"><i data-lucide="file-plus-2"></i></span></div>
+            <article class="panel expense-form-panel no-print-ledger">
+                <div class="panel-title">
+                    <div>
+                        <span class="eyebrow">{{ $editExpense ? 'Update ledger entry #' . $editExpense->id : 'New ledger entry' }}</span>
+                        <h2>{{ $editExpense ? 'Edit expense' : 'Record an expense' }}</h2>
+                    </div>
+                    <span class="expense-form-icon"><i data-lucide="file-plus-2"></i></span>
+                </div>
                 <form class="form-stack" method="POST" action="{{ $editExpense ? route('admin.expenses.update', $editExpense) : route('admin.expenses.store') }}">
                     @csrf
                     @if($editExpense) @method('PUT') @endif
@@ -39,35 +121,109 @@
                     <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
                     @if($editExpense)<a class="btn btn-secondary btn-wide" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel editing</a>@endif
                 </form>
-                <p class="expense-form-note"><i data-lucide="info"></i> Profit reflects successful payments minus costs entered in this ledger. Add all relevant expenses for a more complete view.</p>
+                <p class="expense-form-note"><i data-lucide="info"></i> Monthly and yearly Net Profit cards automatically subtract every expense recorded here from collected revenue.</p>
             </article>
 
             <article class="panel expense-ledger-panel">
-                <div class="panel-title"><div><span class="eyebrow">{{ $expenseCount }} total records</span><h2>Recent expenses</h2></div><a class="text-link" href="{{ route('admin.dashboard') }}">Financial dashboard <i data-lucide="arrow-up-right"></i></a></div>
-                <form class="search-form expense-search" method="GET" action="{{ route('admin.expenses.index') }}">
-                    <label class="sr-only" for="expense-search">Search expenses</label><i data-lucide="search"></i><input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search title, category, amount or note"><button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-                    @if($search)<a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>@endif
-                </form>
-                <div class="table-wrap expense-table-wrap">
-                    <table class="data-table">
-                        <thead><tr><th>Expense</th><th>Category</th><th>Date</th><th>Recorded by</th><th>Amount</th><th>Actions</th></tr></thead>
-                        <tbody>
-                            @forelse($expenses as $expense)
-                                <tr>
-                                    <td><strong>{{ $expense->title }}</strong>@if($expense->notes)<br><span class="muted">{{ $expense->notes }}</span>@endif</td>
-                                    <td><span class="status-pill">{{ $expense->category }}</span></td>
-                                    <td>{{ $expense->expense_date->format('d M Y') }}</td>
-                                    <td>{{ $expense->recordedBy?->name ?? 'Clinic admin' }}</td>
-                                    <td><strong>RM {{ number_format((float) $expense->amount, 2) }}</strong></td>
-                                    <td><div class="expense-row-actions"><a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index', ['edit' => $expense->id, 'search' => $search ?: null]) }}"><i data-lucide="pencil"></i><span class="sr-only">Edit {{ $expense->title }}</span></a><form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Remove this expense from the ledger?')">@csrf @method('DELETE')<button class="btn btn-secondary btn-small danger-button" type="submit" aria-label="Remove {{ $expense->title }}"><i data-lucide="trash-2"></i></button></form></div></td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="6"><div class="empty-state"><i data-lucide="receipt"></i><strong>No expenses found</strong><span>{{ $search ? 'Try another search term.' : 'Add your first clinic cost to start tracking net profit.' }}</span></div></td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                <div class="panel-title">
+                    <div>
+                        <span class="eyebrow">Separated by month · Latest &amp; current highlighted</span>
+                        <h2>Monthly Expense Ledger &amp; Net Profit</h2>
+                    </div>
+                    <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
                 </div>
-                <div class="expense-pagination">{{ $expenses->links() }}</div>
+
+                <form class="search-form expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
+                    <label class="sr-only" for="expense-search">Search expenses</label>
+                    <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, title, category, amount, or notes">
+                    <select name="category" aria-label="Filter category">
+                        <option value="">All categories</option>
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
+                        @endforeach
+                    </select>
+                    <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
+                    <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
+                    @if($search || ($selectedCategory ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
+                        <a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>
+                    @endif
+                </form>
+
+                <div class="expense-ledger-groups" data-live-results>
+                    @forelse ($monthlyLedgerGroups as $group)
+                        <div class="ledger-month-card" data-searchable-month>
+                            <div class="ledger-month-head">
+                                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                    <strong>{{ $group['month_label'] }}</strong>
+                                    @if ($group['is_current_month'])
+                                        <span class="status-pill pill-compact success">Current Month</span>
+                                    @endif
+                                    @if ($group['is_latest'])
+                                        <span class="status-pill pill-compact warning">Latest</span>
+                                    @endif
+                                    <span class="muted" style="font-size:.73rem;">{{ $group['entry_count'] }} {{ $group['entry_count'] === 1 ? 'entry' : 'entries' }}</span>
+                                </div>
+                                <div class="ledger-summary-pills">
+                                    <span class="doc-readout-chip is-completed">Rev: RM {{ number_format($group['month_revenue'], 2) }}</span>
+                                    <span class="doc-readout-chip is-unpaid">Exp: RM {{ number_format($group['month_expenses'], 2) }}</span>
+                                    <span class="doc-readout-chip {{ $group['month_net_profit'] < 0 ? 'is-cancelled' : 'is-profit' }}">
+                                        Net {{ $group['month_net_profit'] < 0 ? 'Loss' : 'Profit' }}: RM {{ number_format($group['month_net_profit'], 2) }}
+                                        @if($group['month_margin_pct'] !== null) ({{ number_format($group['month_margin_pct'], 1) }}%) @endif
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="data-table compact-table table-slim-aligned">
+                                    <thead>
+                                        <tr>
+                                            <th>#ID</th>
+                                            <th>Expense &amp; Notes</th>
+                                            <th>Category</th>
+                                            <th>Date</th>
+                                            <th>Recorded By</th>
+                                            <th>Amount (RM)</th>
+                                            <th class="no-print-ledger">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($group['items'] as $expense)
+                                            <tr>
+                                                <td><strong>#{{ $expense->id }}</strong></td>
+                                                <td><strong>{{ $expense->title }}</strong>@if($expense->notes)<br><span class="muted">{{ $expense->notes }}</span>@endif</td>
+                                                <td><span class="status-pill pill-compact">{{ $expense->category }}</span></td>
+                                                <td>{{ $expense->expense_date->format('d M Y') }}</td>
+                                                <td>{{ $expense->recordedBy?->name ?? 'Clinic admin' }}</td>
+                                                <td><strong>RM {{ number_format((float) $expense->amount, 2) }}</strong></td>
+                                                <td class="no-print-ledger">
+                                                    <div class="expense-row-actions">
+                                                        <a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index', ['edit' => $expense->id, 'search' => $search ?: null]) }}" aria-label="Edit {{ $expense->title }}"><i data-lucide="pencil"></i></a>
+                                                        <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Remove this expense from the ledger?')">
+                                                            @csrf @method('DELETE')
+                                                            <button class="btn btn-secondary btn-small danger-button" type="submit" aria-label="Remove {{ $expense->title }}"><i data-lucide="trash-2"></i></button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="5" style="text-align:right;font-weight:800;">{{ $group['month_label'] }} Total Expenses (Subtracted from Revenue RM {{ number_format($group['month_revenue'], 2) }})</td>
+                                            <td colspan="2" style="font-weight:800;">RM {{ number_format($group['month_expenses'], 2) }}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="empty-state">
+                            <i data-lucide="receipt"></i>
+                            <strong>No expenses found</strong>
+                            <span>{{ $search ? 'Try another search term.' : 'Add your first clinic cost to start tracking monthly net profit.' }}</span>
+                        </div>
+                    @endforelse
+                </div>
             </article>
         </section>
     </div>

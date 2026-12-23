@@ -7,10 +7,10 @@
             @else
                 <span class="eyebrow">Your clinic check-in pass</span>
             @endif
-            <h2>{{ $appointment->qrCode->status === 'active' ? 'Show this QR at Blossom Clinic' : 'Checked in · your queue is ready' }}</h2>
-            <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Your unique booking QR is saved to this account. Arrive and scan before your appointment time to receive a queue number.' : 'Follow your visit progress below. Your check-in is saved.' }}</p>
+            <h2>{{ $appointment->qrCode->status === 'active' ? 'Show this QR at Blossom Clinic' : 'Checked in · queue ready' }}</h2>
+            <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Scan at clinic reception during your booked 2-hour slot window.' : 'Check-in confirmed. Follow your live visit stage below.' }}</p>
             <div class="booking-pass-details">
-                <span><strong>Appointment</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</span>
+                <span><strong>Slot Window</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ $appointment->slotWindowLabel() }}</span>
                 <span class="booking-pass-queue-detail"><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
                 @if ($appointment->qrCode->status === 'active')
                 <span><strong>QR reference</strong> #{{ $appointment->qrCode->id }}</span>

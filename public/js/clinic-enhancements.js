@@ -14,7 +14,8 @@
  // Search the complete visible rows, including nested details, without changing queue order.
  const hasPageSearch=!!document.querySelector('.main-content .search-form input[name="search"]');
  const isDashboard=location.pathname.endsWith('/dashboard');
- (!hasPageSearch&&!isDashboard?document.querySelectorAll('.data-table'):[]).forEach((table,index)=>{
+ (!hasPageSearch&&!isDashboard?document.querySelectorAll('.data-table:not([data-no-table-search])'):[]).forEach((table,index)=>{
+  if(table.closest('.report-sheet, .print-report, .no-table-search')) return;
   const toolbar=document.createElement('div');toolbar.className='table-tools';
   const label=document.createElement('label');label.textContent='Find in this table';
   const input=document.createElement('input');input.type='search';input.placeholder='Name, number, status or phrase';input.id=`table-search-${index}`;label.htmlFor=input.id;

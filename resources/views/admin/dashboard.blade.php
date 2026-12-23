@@ -6,387 +6,332 @@
 
 @section('content')
     <script src="{{ asset('js/admin-flow.js') }}" defer></script>
+    <script src="{{ asset('js/admin-analytics.js') }}" defer></script>
     @php
         $totalServiceVisits = max(1, ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0));
         $outpatientPct = (int) round((($outpatientTotalCount ?? 0) / $totalServiceVisits) * 100);
         $checkupPct = max(0, 100 - $outpatientPct);
         $ringCircumference = 2 * 3.14159 * 42;
         $outpatientArc = ($outpatientPct / 100) * $ringCircumference;
+        $netMarginMonth = $revenueMonth > 0 ? number_format(($profitMonth / $revenueMonth) * 100, 1) . '%' : '—';
+        $maxBankAmt = max(1, (float) collect($paymentMethodBreakdownMonth ?? [])->max('amount'));
     @endphp
+
     <div class="grid admin-dashboard">
         @include('partials.sakura-hero', [
             'greeting' => 'Welcome back, Admin!',
-            'subtitle' => "Here's what's happening across Blossom Clinic operations today.",
+            'subtitle' => 'Full clinic command analytics — revenue, expenses, A/B visits, doctors & live flow.',
             'badge' => now()->format('D, d M Y'),
             'actions' => [
                 ['label' => 'Print Overall Report (1 Page)', 'url' => route('admin.reports.print-overall'), 'class' => 'btn-primary btn-small', 'icon' => 'printer'],
                 ['label' => 'Clinic Reports', 'url' => route('admin.reports.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'chart-no-axes-combined'],
+                ['label' => 'Manage Expenses', 'url' => route('admin.expenses.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'receipt-text'],
             ],
         ])
 
-        <section class="kpi-strip" aria-label="Clinic overview metrics">
-            <article class="metric-card luxury-metric admin-profit-priority {{ $profitMonth < 0 ? 'is-loss' : 'is-profit' }}">
+        <section class="kpi-strip kpi-strip-slim kpi-strip-5" aria-label="Clinic overview metrics">
+            <article class="metric-card luxury-metric admin-profit-priority {{ $profitMonth < 0 ? 'is-loss kpi-glow-coral' : 'is-profit is-paid-glow' }}">
                 <span class="metric-icon"><i data-lucide="{{ $profitMonth < 0 ? 'trending-down' : 'trending-up' }}"></i></span>
-                <div><span class="muted">{{ $profitMonth < 0 ? 'Net loss this month' : 'Net profit this month' }}</span><strong class="metric-value">RM {{ number_format(abs($profitMonth), 2) }}</strong><small class="profit-comparison {{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'is-down' : '' }}">@if($profitChangePercent !== null){{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last month @else No previous-month comparison @endif</small></div>
+                <div>
+                    <span class="muted">{{ $profitMonth < 0 ? 'Net loss this month' : 'Net profit this month' }}</span>
+                    <strong class="metric-value">RM {{ number_format(abs($profitMonth), 2) }}</strong>
+                    <small class="profit-comparison {{ $profitChangePercent !== null && $profitChangePercent < 0 ? 'is-down' : '' }}">@if($profitChangePercent !== null){{ $profitChangePercent > 0 ? '+' : '' }}{{ number_format($profitChangePercent, 1) }}% vs last mo @else Margin {{ $netMarginMonth }} @endif</small>
+                </div>
             </article>
-            <article class="metric-card luxury-metric kpi-card-highlight">
+            <article class="metric-card luxury-metric kpi-glow-rose">
                 <span class="metric-icon"><i data-lucide="banknote"></i></span>
-                <div><strong class="metric-value">RM {{ number_format($revenueToday, 2) }}</strong><span class="muted">Collected today</span><small>{{ $todayPaymentsCount }} paid payment{{ $todayPaymentsCount === 1 ? '' : 's' }}</small></div>
+                <div>
+                    <strong class="metric-value">RM {{ number_format($revenueToday, 2) }}</strong>
+                    <span class="muted">Collected today</span>
+                    <small>{{ $todayPaymentsCount }} paid · Lifetime RM {{ number_format($lifetimeProfit, 0) }}</small>
+                </div>
             </article>
-            <article class="metric-card luxury-metric metric-lilac">
+            <article class="metric-card luxury-metric kpi-glow-violet">
                 <span class="metric-icon"><i data-lucide="calendar-check-2"></i></span>
-                <div><strong class="metric-value">{{ $todayAppointmentsCount }}</strong><span class="muted">Today's appointments</span><small>{{ $outpatientTodayCount ?? 0 }} Outpatient · {{ $medicalCheckupTodayCount ?? 0 }} Checkup</small></div>
+                <div>
+                    <strong class="metric-value">{{ $todayAppointmentsCount }}</strong>
+                    <span class="muted">Today's appointments</span>
+                    <small>A: {{ $outpatientTodayCount ?? 0 }} Outpatient · B: {{ $medicalCheckupTodayCount ?? 0 }} Checkup</small>
+                </div>
             </article>
-            <article class="metric-card luxury-metric metric-blue">
+            <article class="metric-card luxury-metric kpi-glow-sky">
                 <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
-                <div><strong class="metric-value">{{ $activeQueueCount }}</strong><span class="muted">Active queue</span><small>{{ $awaitingCheckinCount }} awaiting QR · {{ $completedTodayCount }} done</small></div>
+                <div>
+                    <strong class="metric-value">{{ $activeQueueCount }}</strong>
+                    <span class="muted">Active queue</span>
+                    <small>{{ $awaitingCheckinCount }} awaiting QR · {{ $completedTodayCount }} done</small>
+                </div>
             </article>
-            <article class="metric-card luxury-metric metric-sage">
+            <article class="metric-card luxury-metric kpi-glow-teal">
                 <span class="metric-icon"><i data-lucide="users-round"></i></span>
-                <div><strong class="metric-value">{{ $patientCount }} <span class="metric-divider">/</span> {{ $doctorCount }}</strong><span class="muted">Patients / doctors</span><small>RM {{ number_format($expenseMonth, 2) }} expenses ({{ $graphMonth }})</small></div>
+                <div>
+                    <strong class="metric-value">{{ $patientCount }} <span class="metric-divider">/</span> {{ $doctorCount }}</strong>
+                    <span class="muted">Patients / doctors</span>
+                    <small>Pending RM {{ number_format($pendingPaymentTotal, 0) }} · Exp RM {{ number_format($expenseMonth, 0) }}</small>
+                </div>
             </article>
         </section>
 
-        <section class="dashboard-grid admin-insight-grid">
-            <article class="panel finance-panel">
-                <div class="panel-title">
-                    <div><span class="eyebrow">Cash management</span><h2>Financial performance</h2></div>
-                    <div class="finance-actions">
-                        <a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index') }}"><i data-lucide="receipt-text"></i> Manage expenses</a>
-                        <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.index') }}"><i data-lucide="arrow-up-right"></i> Payments</a>
-                    </div>
-                </div>
+        {{-- Full-width quick date-range print launcher for Overall Clinic Report --}}
+        <section class="panel doc-slim-panel" style="padding:9px 14px!important;">
+            <form method="GET" action="{{ route('admin.reports.print-overall') }}" class="print-range-inline">
+                <span class="print-range-label"><i data-lucide="printer" aria-hidden="true"></i> <strong>Print Detailed Overall Report:</strong></span>
+                <label class="print-range-field"><span>From</span><input type="date" name="date_from" value="{{ today()->startOfMonth()->toDateString() }}"></label>
+                <label class="print-range-field"><span>To</span><input type="date" name="date_to" value="{{ today()->toDateString() }}"></label>
+                <select name="service_type" aria-label="Visit type">
+                    <option value="">All Visit Types</option>
+                    <option value="outpatient">Outpatient (A)</option>
+                    <option value="medical_checkup">Medical Checkup (B)</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-small"><i data-lucide="printer"></i> Print Selected Range</button>
+                <a href="{{ route('admin.reports.print-overall') }}" class="btn btn-secondary btn-small">All Time</a>
+            </form>
+        </section>
 
-                <div class="finance-summary">
-                    <div><span>Collected this month</span><strong>RM {{ number_format($revenueMonth, 2) }}</strong></div>
-                    <div><span>Recorded expenses</span><strong>RM {{ number_format($expenseMonth, 2) }}</strong></div>
-                    <div><span>Pending collection</span><strong>RM {{ number_format($pendingPaymentTotal, 2) }}</strong></div>
+        {{-- Full-width interactive multi-series command analytics graph + Deep-Dive Inspector --}}
+        <section class="panel doc-slim-panel admin-chart-panel" data-finance-chart>
+            <div class="panel-title">
+                <div>
+                    <span class="eyebrow">Full multi-series command analytics · Hover, touch, or click anywhere</span>
+                    <h2>Financial performance &amp; Clinic Deep-Dive</h2>
                 </div>
-
-                <div class="finance-chart-toolbar">
-                    <div class="finance-period-tabs" role="tablist" aria-label="Choose financial chart period">
+                <div class="action-bar">
+                    <div class="finance-period-tabs" role="tablist" aria-label="Choose analytics chart period">
                         <button class="active" type="button" role="tab" aria-selected="true" data-period="day">Daily · 30 days</button>
+                        <button type="button" role="tab" aria-selected="false" data-period="week">Weekly · 8 weeks</button>
                         <button type="button" role="tab" aria-selected="false" data-period="month">Monthly · 12 months</button>
                     </div>
-                    <span>Choose a chart point to reveal its breakdown</span>
+                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.index') }}"><i data-lucide="wallet"></i> Payments</a>
                 </div>
+            </div>
 
-                <div class="finance-chart" data-finance-chart>
-                    <div class="finance-chart-canvas"><svg class="finance-chart-svg" role="img" aria-label="Daily clinic collections, recorded expenses, and net profit"></svg><div class="finance-chart-hits" aria-label="Select a chart period"></div></div>
-                    <div class="finance-chart-labels" aria-hidden="true"></div>
-                    <div class="finance-chart-legend" aria-label="Chart series">
-                        <span><i class="legend-revenue"></i> Collected</span>
-                        <span><i class="legend-expense"></i> Expenses</span>
-                        <span><i class="legend-profit"></i> Net profit</span>
-                    </div>
-                    <div class="finance-chart-detail" aria-live="polite" aria-atomic="true"><span class="finance-detail-pointer" aria-hidden="true">i</span><span>Click any day or month on the chart to view its financial details.</span></div>
+            <div class="doc-chart-toolbar">
+                <div class="doc-legend-pills" aria-label="Click to highlight a specific data series">
+                    <button type="button" class="doc-legend-pill" data-admin-series="revenue"><i style="background:#e11d74;"></i> Collected (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="expenses"><i style="background:#f59e0b;"></i> Expenses (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="profit"><i style="background:#10b981;"></i> Net Profit (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="unpaid_amount"><i style="background:#8b5cf6;"></i> Unpaid (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="completed"><i style="background:#0d9488;"></i> Completed</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="pending"><i style="background:#0284c7;"></i> Pending</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="cancelled"><i style="background:#ef4444;"></i> Cancelled</button>
                 </div>
-                <div class="finance-readout" aria-label="Financial analysis">
-                    <div><span>Net margin · {{ $graphMonth }}</span><strong>{{ $revenueMonth > 0 ? number_format($profitMonth / $revenueMonth * 100, 1) . '%' : '—' }}</strong><small>Net profit ÷ collected revenue. Recorded entries only.</small></div>
-                    <div><span>Expense share · {{ $graphMonth }}</span><strong>{{ $revenueMonth > 0 ? number_format($expenseMonth / $revenueMonth * 100, 1) . '%' : '—' }}</strong><small>Recorded expenses ÷ collected revenue.</small></div>
-                    <div><span>Average paid invoice · last 30 days</span><strong>{{ $dailyGraph->sum('transactions') > 0 ? 'RM ' . number_format($dailyGraph->sum('revenue') / $dailyGraph->sum('transactions'), 2) : '—' }}</strong><small>Across {{ $dailyGraph->sum('transactions') }} paid transactions.</small></div>
-                </div>
-                <p class="finance-note">Net profit is calculated as successful payments minus expenses entered in the expense ledger. It reflects recorded entries only.</p>
-                <script type="application/json" id="finance-chart-data">@json(['day' => $dailyGraph->values(), 'month' => $monthlyGraph->values()])</script>
-            </article>
+                <span class="muted" style="font-size:.69rem;">Move cursor / touch any point to highlight full details</span>
+            </div>
 
-            <div class="grid" style="gap:16px;">
-                <article class="panel">
-                    <div class="panel-title">
-                        <div><span class="eyebrow">Visit mix</span><h2>Service distribution</h2></div>
-                        <a class="text-link" href="{{ route('admin.appointments.index') }}">All visits &rarr;</a>
-                    </div>
-                    <div class="service-donut-wrap">
-                        <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Outpatient vs Medical Checkup distribution">
-                            <circle cx="56" cy="56" r="42" fill="none" stroke="#fce2ee" stroke-width="16"></circle>
-                            <circle cx="56" cy="56" r="42" fill="none" stroke="#d41c6b" stroke-width="16" stroke-dasharray="{{ number_format($outpatientArc, 2, '.', '') }} {{ number_format($ringCircumference, 2, '.', '') }}" stroke-linecap="round" transform="rotate(-90 56 56)"></circle>
-                            <text x="56" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="#2f1c28">{{ ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0) }}</text>
-                            <text x="56" y="68" text-anchor="middle" font-size="9" fill="#7a5f6e">Visits</text>
-                        </svg>
-                        <div class="service-donut-legend">
-                            <div class="service-donut-item">
-                                <span><i class="service-dot" style="background:#d41c6b;"></i>Outpatient</span>
-                                <strong>{{ $outpatientTotalCount ?? 0 }} ({{ $outpatientPct }}%)</strong>
-                            </div>
-                            <div class="service-donut-item">
-                                <span><i class="service-dot" style="background:#f9a8d4;"></i>Medical Checkup</span>
-                                <strong>{{ $medicalCheckupTotalCount ?? 0 }} ({{ $checkupPct }}%)</strong>
-                            </div>
-                        </div>
-                    </div>
-                </article>
+            <div class="admin-chart-stage" data-admin-chart-stage>
+                <svg class="admin-chart-svg" role="img" aria-label="Detailed dual-axis clinic chart for collected revenue, expenses, net profit, unpaid amount, completed, pending, and cancelled visits"></svg>
+                <div class="admin-chart-tooltip" data-admin-tooltip hidden></div>
+            </div>
 
-                <article class="panel operations-panel" data-admin-flow-url="{{ route('admin.dashboard.flow') }}">
+            <div class="admin-inspector" data-admin-inspector aria-live="polite"></div>
+
+            <script type="application/json" id="finance-chart-data">@json(['day' => $dailyGraph->values(), 'week' => $weeklyGraph->values(), 'month' => $monthlyGraph->values()])</script>
+        </section>
+
+        {{-- Operations Row: Live Clinic Pulse + Doctor Performance Leaderboard --}}
+        <section class="doc-bento-main">
+            <article class="panel doc-slim-panel operations-panel" data-admin-flow-url="{{ route('admin.dashboard.flow') }}">
                 <div class="panel-title">
-                    <div><span class="eyebrow">Live clinic pulse</span><h2>Today's care flow</h2></div>
-                    <span class="live-indicator"><span></span> Today</span>
-                </div>
-                <div class="operations-ring-wrap">
-                    <div class="completion-ring" style="--completion: {{ $completionRateToday }}%"><span><strong>{{ $completionRateToday }}%</strong><small>complete</small></span></div>
-                    <div><strong>{{ $completedTodayCount }} of {{ $todayAppointmentsCount }}</strong><p class="muted">appointments completed today</p></div>
+                    <div><span class="eyebrow">Live clinic pulse</span><h2>Today's care flow &amp; 2-hour slots</h2></div>
+                    <span class="live-indicator"><span></span> Today · {{ $completionRateToday }}% done</span>
                 </div>
                 <div class="admin-queue-flow" aria-label="Today's queue states">
                     <div class="admin-flow-step"><span class="admin-flow-icon amber"><i data-lucide="scan-line"></i></span><strong>{{ $awaitingCheckinCount }}</strong><small>QR check-in</small></div>
                     <i class="flow-arrow" data-lucide="chevron-right"></i>
-                    <div class="admin-flow-step"><span class="admin-flow-icon blue"><i data-lucide="hourglass"></i></span><strong>{{ $waitingCount }}</strong><small>Waiting</small></div>
+                    <div class="admin-flow-step"><span class="admin-flow-icon blue"><i data-lucide="hourglass"></i></span><strong data-flow-waiting>{{ $waitingCount }}</strong><small>Waiting</small></div>
                     <i class="flow-arrow" data-lucide="chevron-right"></i>
-                    <div class="admin-flow-step"><span class="admin-flow-icon rose"><i data-lucide="stethoscope"></i></span><strong>{{ $calledCount + $inConsultationCount }}</strong><small>With doctor</small></div>
+                    <div class="admin-flow-step"><span class="admin-flow-icon rose"><i data-lucide="stethoscope"></i></span><strong data-flow-consulting>{{ $calledCount + $inConsultationCount }}</strong><small>With doctor</small></div>
                     <i class="flow-arrow" data-lucide="chevron-right"></i>
-                    <div class="admin-flow-step"><span class="admin-flow-icon sage"><i data-lucide="check-check"></i></span><strong>{{ $completedTodayCount }}</strong><small>Complete</small></div>
+                    <div class="admin-flow-step"><span class="admin-flow-icon sage"><i data-lucide="check-check"></i></span><strong data-flow-consulted>{{ $consultedTodayCount }}</strong><small>Consulted</small></div>
                 </div>
-                <div class="admin-live-summary" aria-label="Current consultation summary">
-                    <span><strong data-flow-consulted>{{ $consultedTodayCount }}</strong> consulted today</span>
-                    <span><strong data-flow-waiting>{{ $waitingCount }}</strong> waiting for a doctor</span>
-                    <span><strong data-flow-consulting>{{ $calledCount + $inConsultationCount }}</strong> being called or consulted</span>
-                </div>
+                @if (!empty($slotWindows))
+                    <div class="slot-capacity-strip" aria-label="Today's 7 independent 2-hour slot capacities">
+                        <a class="slot-cap-pill is-active" href="{{ route('admin.appointments.index') }}"><span>All Slots</span></a>
+                        @foreach ($slotWindows as $win)
+                            <a class="slot-cap-pill {{ $win['is_full'] ? 'is-full' : '' }}" href="{{ route('admin.appointments.index', ['slot_window' => $win['key']]) }}">
+                                <span>{{ $win['short_label'] }}</span>
+                                <small>{{ $win['booked'] }}/{{ $win['capacity'] }}</small>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="admin-consulting-list" data-flow-doctors aria-live="polite">
                     @forelse ($nowConsulting as $consultingQueue)
-                        <div><strong>{{ $consultingQueue->queue_number ?? 'Queue pending' }}</strong>
+                        <div>
+                            <strong>{{ $consultingQueue->queue_number ?? 'Queue pending' }}</strong>
                             <span>{{ $consultingQueue->appointment?->patient?->patient_name ?? 'Patient unavailable' }}</span>
                             <small>{{ $consultingQueue->appointment?->doctor?->doctor_name ?? 'Doctor pending' }} · {{ $consultingQueue->room ?? 'Room pending' }}</small>
                         </div>
                     @empty
-                        <p class="muted">No consultation is active at the moment.</p>
+                        <p class="muted" style="margin:0;font-size:.76rem;">No consultation is active right now.</p>
                     @endforelse
                 </div>
-                <div class="operations-bottom"><span><i data-lucide="users-round"></i> {{ $graphPatients }} patient visits over the last 7 days</span><div class="action-bar"><a href="{{ route('admin.reports.print-overall') }}" style="margin-right:10px;">Print overall report <i data-lucide="printer"></i></a><a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a></div></div>
-            </article>
-            </div>
-        </section>
-
-<section class="panel management-hub">
-            <div class="panel-title">
-                <div><span class="eyebrow">Connected care team</span><h2>Management hub</h2></div>
-                <span class="muted">Patients, clinicians, appointments and payments in one place</span>
-            </div>
-            <div class="management-links">
-                <a href="{{ route('admin.patients.index') }}"><span class="management-icon rose"><i data-lucide="users-round"></i></span><span><strong>Patient accounts</strong><small>{{ $patientCount }} profiles · records and care history</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.doctors.index') }}"><span class="management-icon sage"><i data-lucide="user-round-check"></i></span><span><strong>Care team</strong><small>{{ $doctorCount }} doctors · rooms and workload</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.appointments.index') }}"><span class="management-icon lilac"><i data-lucide="calendar-days"></i></span><span><strong>Appointments</strong><small>{{ $todayAppointmentsCount }} scheduled today</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.queue.index') }}"><span class="management-icon blue"><i data-lucide="list-ordered"></i></span><span><strong>Clinic queue</strong><small>{{ $activeQueueCount }} active check-ins today</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.payments.index') }}"><span class="management-icon amber"><i data-lucide="wallet-cards"></i></span><span><strong>Payment ledger</strong><small>RM {{ number_format($pendingPaymentTotal, 2) }} awaiting collection</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.expenses.index') }}"><span class="management-icon rose"><i data-lucide="receipt-text"></i></span><span><strong>Expense ledger</strong><small>RM {{ number_format($expenseMonth, 2) }} logged this month</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-                <a href="{{ route('admin.reports.index') }}"><span class="management-icon rose"><i data-lucide="chart-no-axes-combined"></i></span><span><strong>Clinic reports</strong><small>Revenue, appointments and outcomes</small></span><i class="management-arrow" data-lucide="arrow-up-right"></i></a>
-            </div>
-        </section>
-
-        <section class="dashboard-grid admin-detail-grid">
-            <article class="panel">
-                <div class="panel-title">
-                    <div><span class="eyebrow">Arrival &amp; consultation</span><h2>Live queue</h2></div>
-                    <a class="text-link" href="{{ route('admin.queue.index') }}">Full queue <i data-lucide="arrow-up-right"></i></a>
-                </div>
-                <div class="admin-live-queue">
-                    @forelse ($queues as $queue)
-                        <div class="admin-live-row">
-                            <span class="queue-token">{{ $queue->queue_number ?? 'QR' }}</span>
-                            <div class="admin-live-person"><strong>{{ $queue->appointment->patient->patient_name }}</strong><small>{{ $queue->appointment->doctor?->doctor_name ?? 'Unassigned clinician' }} · {{ $queue->room ?? 'Room pending' }}</small></div>
-                            <span class="status-pill {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : ($queue->queue_status === 'waiting' ? 'success' : '') }}">{{ $queue->queue_status === 'awaiting_scan' ? 'QR check-in' : str_replace('_', ' ', $queue->queue_status) }}</span>
-                        </div>
-                    @empty
-                        <div class="empty-state"><i data-lucide="coffee"></i><strong>Clinic queue is clear</strong><span>No patients are waiting for check-in or consultation.</span></div>
-                    @endforelse
+                <div class="operations-bottom" style="margin-top:8px;">
+                    <span><i data-lucide="users-round"></i> {{ $graphPatients }} unique patients (7d) · {{ $cancelledMonthCount }} cancelled ({{ $missedCheckInMonthCount }} missed QR) this mo</span>
+                    <a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a>
                 </div>
             </article>
 
-            <article class="panel">
+            <article class="panel doc-slim-panel">
                 <div class="panel-title">
-                    <div><span class="eyebrow">Cash desk</span><h2>Recent payments</h2></div>
-                    <a class="text-link" href="{{ route('admin.payments.index') }}">Payment ledger <i data-lucide="arrow-up-right"></i></a>
-                </div>
-                <div class="admin-payment-list">
-                    @forelse ($payments as $payment)
-                        <div class="admin-payment-row">
-                            <span class="payment-symbol"><i data-lucide="receipt-text"></i></span>
-                            <div class="admin-live-person"><strong>{{ $payment->appointment?->patient?->patient_name ?? 'Patient account' }}</strong><small>{{ $payment->updated_at?->format('M d · h:i A') ?? 'Date pending' }} · {{ $payment->payment_method }}</small></div>
-                            <div class="admin-payment-amount"><strong>RM {{ number_format($payment->payment_amount, 2) }}</strong><span class="status-pill {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $payment->payment_status }}</span></div>
-                        </div>
-                    @empty
-                        <div class="empty-state"><i data-lucide="receipt-text"></i><strong>No transactions yet</strong><span>New payment activity will appear here.</span></div>
-                    @endforelse
-                </div>
-            </article>
-        </section>
-
-        <section class="dashboard-grid admin-detail-grid">
-            <article class="panel">
-                <div class="panel-title">
-                    <div><span class="eyebrow">Clinical team</span><h2>Doctor workload today</h2></div>
+                    <div><span class="eyebrow">Clinical team · {{ $graphMonth }}</span><h2>Doctor performance leaderboard</h2></div>
                     <a class="text-link" href="{{ route('admin.doctors.index') }}">Manage doctors <i data-lucide="arrow-up-right"></i></a>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table compact-table">
-                        <thead><tr><th>Doctor</th><th>Room</th><th>Paid appointments</th><th>Completed</th></tr></thead>
+                    <table class="data-table compact-table admin-mini-table">
+                        <thead><tr><th>Doctor</th><th>Today</th><th>Mo (A/B)</th><th>Mo Revenue</th><th>Rate</th></tr></thead>
                         <tbody>
                             @forelse ($doctorWorkload as $doctor)
-                                <tr><td><strong>{{ $doctor->doctor_name }}</strong><br><span class="muted">{{ $doctor->specialization }}</span></td><td>{{ $doctor->room }}</td><td>{{ $doctor->appointments_count }}</td><td><span class="status-pill success">{{ $doctor->completed_today_count }}</span></td></tr>
+                                <tr>
+                                    <td><strong>{{ $doctor->doctor_name }}</strong><br><span class="muted">{{ $doctor->room }}</span></td>
+                                    <td>{{ $doctor->appointments_count }} / {{ $doctor->completed_today_count }}</td>
+                                    <td><span class="muted">A:{{ $doctor->month_outpatient }} · B:{{ $doctor->month_checkup }}</span></td>
+                                    <td><strong>RM {{ number_format($doctor->month_revenue, 2) }}</strong></td>
+                                    <td><span class="status-pill pill-compact {{ $doctor->month_completion_rate >= 70 ? 'success' : 'warning' }}">{{ $doctor->month_completion_rate }}%</span></td>
+                                </tr>
                             @empty
-                                <tr><td colspan="4">No doctors are registered yet.</td></tr>
+                                <tr><td colspan="5">No doctors are registered yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </article>
-
-            <article class="panel">
-                <div class="panel-title">
-                    <div><span class="eyebrow">Patient relationships</span><h2>Recently added patients</h2></div>
-                    <a class="text-link" href="{{ route('admin.patients.index') }}">Manage patients <i data-lucide="arrow-up-right"></i></a>
-                </div>
-                <div class="recent-patient-list">
-                    @forelse ($patients as $patient)
-                        <a href="{{ route('admin.patients.show', $patient) }}" class="recent-patient-row">
-                            <span class="patient-avatar-mini">{{ collect(explode(' ', $patient->patient_name))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('') }}</span>
-                            <span><strong>{{ $patient->patient_name }}</strong><small>{{ $patient->email }} · Patient #{{ $patient->id }}</small></span>
-                            <i data-lucide="chevron-right"></i>
-                        </a>
-                    @empty
-                        <div class="empty-state"><i data-lucide="user-round"></i><strong>No patient accounts</strong><span>Create a patient profile to begin.</span></div>
-                    @endforelse
-                </div>
-            </article>
         </section>
 
-        <section class="panel">
+        {{-- Insights Row: Balanced 2-column stacks (no empty space) --}}
+        <section class="doc-bento-lower">
+            <div class="doc-stack">
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div><span class="eyebrow">Monthly mix · {{ $graphMonth }}</span><h2>Services, payment banks &amp; expenses</h2></div>
+                        <a class="text-link" href="{{ route('admin.reports.index') }}">Reports &rarr;</a>
+                    </div>
+                    <div class="admin-breakdown-grid">
+                        <div class="service-donut-wrap">
+                            <svg width="96" height="96" viewBox="0 0 112 112" role="img" aria-label="Outpatient vs Medical Checkup distribution">
+                                <circle cx="56" cy="56" r="42" fill="none" stroke="#fce2ee" stroke-width="16"></circle>
+                                <circle cx="56" cy="56" r="42" fill="none" stroke="#d41c6b" stroke-width="16" stroke-dasharray="{{ number_format($outpatientArc, 2, '.', '') }} {{ number_format($ringCircumference, 2, '.', '') }}" stroke-linecap="round" transform="rotate(-90 56 56)"></circle>
+                                <text x="56" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="#2f1c28">{{ ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0) }}</text>
+                                <text x="56" y="68" text-anchor="middle" font-size="9" fill="#7a5f6e">Visits</text>
+                            </svg>
+                            <div class="service-donut-legend">
+                                <div class="service-donut-item"><span><i class="service-dot" style="background:#d41c6b;"></i>Outpatient A</span><strong>{{ $outpatientTotalCount ?? 0 }} ({{ $outpatientPct }}%)</strong></div>
+                                <div class="service-donut-item"><span><i class="service-dot" style="background:#f9a8d4;"></i>Checkup B</span><strong>{{ $medicalCheckupTotalCount ?? 0 }} ({{ $checkupPct }}%)</strong></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="ai-sub-title" style="margin-top:0;">Top Payment Methods ({{ $graphMonth }})</div>
+                            <div class="doc-flow-bars">
+                                @forelse ($paymentMethodBreakdownMonth as $pm)
+                                    @php($pmPct = max(4, (int) round(($pm['amount'] / $maxBankAmt) * 100)))
+                                    <div class="doc-flow-bar-row">
+                                        <span><strong>{{ $pm['method'] }}</strong> <small class="muted">({{ $pm['count'] }})</small></span>
+                                        <small>RM {{ number_format($pm['amount'], 2) }}</small>
+                                        <div class="doc-flow-track"><span class="doc-flow-fill is-outpatient" style="width:{{ $pmPct }}%;"></span></div>
+                                    </div>
+                                @empty
+                                    <p class="muted" style="margin:0;font-size:.75rem;">No paid transactions this month.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-section-divider" style="margin:10px 0;"></div>
+                    <div class="ai-sub-title" style="margin:0 0 6px;">Expense Categories ({{ $graphMonth }})</div>
+                    <div class="doc-chip-row">
+                        @forelse ($expenseCategoryBreakdownMonth as $ec)
+                            <span class="status-pill pill-compact warning">{{ $ec['category'] }}: RM {{ number_format($ec['amount'], 2) }} ({{ $ec['count'] }})</span>
+                        @empty
+                            <span class="muted" style="font-size:.75rem;">No expense entries recorded this month.</span>
+                        @endforelse
+                    </div>
+                </article>
+
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div><span class="eyebrow">Today's check-ins</span><h2>Live queue snapshot</h2></div>
+                        <a class="text-link" href="{{ route('admin.queue.index') }}">Full queue <i data-lucide="arrow-up-right"></i></a>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse ($queues->take(6) as $queue)
+                            <div class="doc-mini-row">
+                                <div>
+                                    <strong>{{ $queue->queue_number ?? 'Awaiting QR' }} · {{ $queue->appointment?->patient?->patient_name ?? 'Patient' }}</strong>
+                                    <small>#Pt {{ $queue->appointment?->patient_id }} · {{ $queue->appointment?->doctor?->doctor_name ?? 'Unassigned' }} · {{ $queue->room ?? 'Room pending' }}</small>
+                                </div>
+                                <span class="status-pill pill-compact {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : 'success' }}">{{ $queue->queue_status === 'awaiting_scan' ? 'QR check-in' : str_replace('_', ' ', $queue->queue_status) }}</span>
+                            </div>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.75rem;">All caught up — no active queue entries right now.</p>
+                        @endforelse
+                    </div>
+                </article>
+            </div>
+
+            <div class="doc-stack">
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div><span class="eyebrow">Cash desk</span><h2>Recent payments</h2></div>
+                        <a class="text-link" href="{{ route('admin.payments.index') }}">Ledger <i data-lucide="arrow-up-right"></i></a>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse ($payments->take(5) as $payment)
+                            <div class="doc-mini-row">
+                                <div>
+                                    <strong>{{ $payment->appointment?->patient?->patient_name ?? 'Patient' }}</strong>
+                                    <small>{{ $payment->updated_at?->format('d M · h:i A') ?? '—' }} · {{ $payment->payment_method }}</small>
+                                </div>
+                                <span class="status-pill pill-compact {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">RM {{ number_format($payment->payment_amount, 2) }}</span>
+                            </div>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.75rem;">No transactions yet.</p>
+                        @endforelse
+                    </div>
+                </article>
+
+                <article class="panel doc-slim-panel">
+                    <div class="panel-title">
+                        <div><span class="eyebrow">New accounts</span><h2>Recently added patients</h2></div>
+                        <a class="text-link" href="{{ route('admin.patients.index') }}">All patients <i data-lucide="arrow-up-right"></i></a>
+                    </div>
+                    <div class="doc-chip-row">
+                        @forelse ($patients->take(6) as $patient)
+                            <a href="{{ route('admin.patients.show', $patient) }}" class="slot-cap-pill"><span>{{ $patient->patient_name }}</span><small>#{{ $patient->id }}</small></a>
+                        @empty
+                            <span class="muted" style="font-size:.75rem;">No patient accounts yet.</span>
+                        @endforelse
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel doc-slim-panel">
             <div class="panel-title">
                 <div><span class="eyebrow">Latest activity</span><h2>Recent appointments</h2></div>
                 <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.index') }}"><i data-lucide="calendar-days"></i> Appointment register</a>
             </div>
             <div class="table-wrap">
-                <table class="data-table">
-                    <thead><tr><th>Patient</th><th>Doctor</th><th>Visit date</th><th>Payment</th><th>Queue</th><th>Status</th><th>View</th></tr></thead>
+                <table class="data-table compact-table table-slim-aligned">
+                    <thead><tr><th>Patient</th><th>Visit Type</th><th>Doctor</th><th>Date &amp; Slot</th><th>Payment</th><th>Queue</th><th>Status</th><th>View</th></tr></thead>
                     <tbody>
                         @forelse ($appointments as $appointment)
                             <tr>
                                 <td><strong>{{ $appointment->patient?->patient_name ?? 'Patient unavailable' }}</strong><br><span class="muted">#{{ $appointment->patient_id }}</span></td>
+                                <td><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
                                 <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
-                                <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->appointment_time->format('h:i A') }}</span></td>
-                                <td><span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
-                                <td>{{ $appointment->queue?->queue_number ?? 'Awaiting check-in' }}</td>
+                                <td>{{ $appointment->appointment_date->format('d M Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                <td><span class="status-pill pill-compact {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span></td>
+                                <td><strong>{{ $appointment->queue?->queue_number ?? 'Awaiting scan' }}</strong></td>
                                 <td>{{ str_replace('_', ' ', $appointment->appointment_status) }}</td>
-                                <td><a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="arrow-up-right"></i> Details</a></td>
+                                <td><a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}">Details</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7">No appointments have been booked yet.</td></tr>
+                            <tr><td colspan="8">No appointments have been booked yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </section>
     </div>
-    <script>
-        (() => {
-            const root = document.querySelector('[data-finance-chart]');
-            const dataNode = document.getElementById('finance-chart-data');
-            if (!root || !dataNode) return;
-
-            const series = JSON.parse(dataNode.textContent);
-            const svg = root.querySelector('.finance-chart-svg');
-            const hitLayer = root.querySelector('.finance-chart-hits');
-            const labels = root.querySelector('.finance-chart-labels');
-            const detail = root.querySelector('.finance-chart-detail');
-            const ns = 'http://www.w3.org/2000/svg';
-            let period = 'day';
-
-            const money = value => new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(Number(value || 0));
-            const addSvg = (tag, attrs) => {
-                const node = document.createElementNS(ns, tag);
-                Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
-                svg.appendChild(node);
-                return node;
-            };
-
-            function render(nextPeriod) {
-                period = nextPeriod;
-                const rows = series[period] || [];
-                const width = Math.max(420, Math.round(root.querySelector('.finance-chart-canvas').getBoundingClientRect().width));
-                const height = 270;
-                const inset = { left: 62, right: 22, top: 20, bottom: 24 };
-                const values = rows.flatMap(row => [Number(row.revenue), Number(row.expenses), Number(row.profit)]);
-                const low = Math.min(0, ...values);
-                const high = Math.max(1, ...values);
-                const range = Math.max(1, high - low);
-                const xAt = index => inset.left + (width - inset.left - inset.right) * (rows.length < 2 ? 0.5 : index / (rows.length - 1));
-                const yAt = value => inset.top + (height - inset.top - inset.bottom) * ((high - Number(value)) / range);
-
-                svg.replaceChildren();
-                svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-                svg.setAttribute('aria-label', period === 'day' ? 'Daily clinic collections, recorded expenses, and net profit' : 'Monthly clinic collections, recorded expenses, and net profit');
-                [0, 0.25, 0.5, 0.75, 1].forEach(fraction => {
-                    const y = inset.top + (height - inset.top - inset.bottom) * fraction;
-                    addSvg('line', { x1: inset.left, y1: y, x2: width - inset.right, y2: y, class: 'finance-gridline' });
-                    const tick = addSvg('text', { x: inset.left - 8, y: y + 4, 'text-anchor': 'end', fill: '#66505d', 'font-size': 11 });
-                    tick.textContent = 'RM ' + (high - range * fraction).toFixed(0);
-                });
-
-                const barWidth = Math.max(3, Math.min(16, (width - inset.left - inset.right) / Math.max(1, rows.length) * .32));
-                if (rows.length) {
-                    const points = rows.map((row, index) => `${xAt(index)},${yAt(row.profit)}`).join(' ');
-                    addSvg('polygon', { points: `${xAt(0)},${yAt(0)} ${points} ${xAt(rows.length - 1)},${yAt(0)}`, fill: '#168467', 'fill-opacity': '.13' });
-                    rows.forEach((row, index) => {
-                        [['revenue', '#d66c98', -barWidth], ['expenses', '#c48623', 1]].forEach(([key, color, offset]) => {
-                            addSvg('rect', { x: xAt(index) + offset, y: Math.min(yAt(row[key]), yAt(0)), width: barWidth, height: Math.abs(yAt(row[key]) - yAt(0)), fill: color, rx: 2 });
-                        });
-                    });
-                    addSvg('polyline', { points, fill: 'none', stroke: '#168467', 'stroke-width': 3 });
-                    rows.forEach((row, index) => addSvg('circle', { cx: xAt(index), cy: yAt(row.profit), r: 3, fill: '#168467' }));
-                }
-
-                hitLayer.replaceChildren();
-                labels.replaceChildren();
-                const tickIndexes = new Set([0, rows.length - 1]);
-                const interval = period === 'day' ? 5 : 1;
-                rows.forEach((row, index) => {
-                    const x = xAt(index);
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'finance-chart-hit';
-                    button.style.left = `${(x / width) * 100}%`;
-                    button.style.width = `${Math.max(12, Math.min(24, (width / Math.max(1, rows.length - 1)) * .86))}px`;
-                    button.style.setProperty('--profit-position', `${(yAt(row.profit) / height) * 100}%`);
-                    button.setAttribute('aria-label', `Show financial breakdown for ${row.date}`);
-                    button.title = `View ${row.date}`;
-                    button.addEventListener('click', () => showDetails(row, button));
-                    button.addEventListener('focus', () => showDetails(row, button));
-                    button.addEventListener('mouseenter', () => showDetails(row, button));
-                    hitLayer.appendChild(button);
-
-                    if (index % interval === 0 || index === rows.length - 1) tickIndexes.add(index);
-                });
-                [...tickIndexes].sort((a, b) => a - b).forEach(index => {
-                    const label = document.createElement('span');
-                    label.textContent = rows[index].label;
-                    label.style.left = `${(xAt(index) / width) * 100}%`;
-                    labels.appendChild(label);
-                });
-                detail.classList.remove('has-selection');
-                detail.innerHTML = '<span class="finance-detail-pointer" aria-hidden="true">i</span><span>Click any day or month on the chart to view its financial details.</span>';
-            }
-
-            function showDetails(row, selectedButton) {
-                hitLayer.querySelectorAll('.finance-chart-hit').forEach(button => button.classList.toggle('selected', button === selectedButton));
-                detail.classList.add('has-selection');
-                const periodLabel = period === 'day' ? 'Day' : 'Month';
-                detail.innerHTML = `<div class="finance-detail-heading"><span>${periodLabel} breakdown</span><strong>${row.date}</strong></div>
-                    <div class="finance-detail-values"><div><span>Collected</span><strong>${money(row.revenue)}</strong></div>
-                    <div><span>Recorded expenses</span><strong>${money(row.expenses)}</strong></div>
-                    <div class="net"><span>Net profit</span><strong>${money(row.profit)}</strong></div></div>
-                    <small>${row.transactions} paid transaction${row.transactions === 1 ? '' : 's'} · ${row.expense_entries} expense entr${row.expense_entries === 1 ? 'y' : 'ies'}</small>`;
-            }
-
-            root.closest('.finance-panel').querySelectorAll('[data-period]').forEach(button => {
-                button.addEventListener('click', () => {
-                    root.closest('.finance-panel').querySelectorAll('[data-period]').forEach(tab => {
-                        const active = tab === button;
-                        tab.classList.toggle('active', active);
-                        tab.setAttribute('aria-selected', active ? 'true' : 'false');
-                    });
-                    render(button.dataset.period);
-                });
-            });
-
-            render('day');
-            window.addEventListener('resize', () => render(period), { passive: true });
-        })();
-    </script>
 @endsection

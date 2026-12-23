@@ -67,8 +67,10 @@ class ClinicCheckInController extends Controller
                 }
 
                 $slot = $appointment->checkInDeadline();
+                $windowStart = $appointment->checkInWindowStart();
                 $timelyScan = $capturedAt && $capturedAt->isToday() && $slot->isToday()
-                    && $capturedAt->betweenIncluded($appointment->created_at, now()) && $capturedAt->lt($slot);
+                    && $capturedAt->betweenIncluded($appointment->created_at, now()) && $capturedAt->lt($slot)
+                    && (! $windowStart || $capturedAt->gte($windowStart));
                 $windowBookedCount = $appointment->slot_window
                     ? Appointment::whereDate('appointment_date', today())
                         ->where('slot_window', $appointment->slot_window)
@@ -85,12 +87,21 @@ class ClinicCheckInController extends Controller
                     return ['code' => 409, 'body' => ['message' => 'This booking has been cancelled.']];
                 }
 
+                $appointment->loadMissing('patient');
+                $patientName = $appointment->patient?->patient_name ?? 'Patient';
+                $serviceType = $appointment->service_type ?? 'outpatient';
+                $serviceTypeLabel = $appointment->serviceTypeLabel();
+                $slotLabel = $appointment->slotWindowLabel();
+
                 if ($qrCode->status === 'checked_in' || in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
                     if ($station && $qrCode->status === 'checked_in' && $appointment->appointment_date->isToday()
                         && (int) $station->appointment_id === $appointment->id && $queue->queue_number) {
                         return ['code' => 200, 'body' => [
                             'already_checked_in' => true, 'queue_number' => $queue->queue_number,
                             'appointment_id' => $appointment->id, 'sensor_active' => (bool) $station->sensor_active,
+                            'patient_name' => $patientName, 'service_type' => $serviceType,
+                            'service_type_label' => $serviceTypeLabel, 'slot_label' => $slotLabel,
+                            'message' => "Already checked in · Queue {$queue->queue_number}",
                         ]];
                     }
                     return ['code' => 409, 'body' => ['message' => 'This booking QR has already been used for check-in.']];
@@ -101,17 +112,18 @@ class ClinicCheckInController extends Controller
                 }
 
                 if (! $timelyScan && app(ClinicNoShowService::class)->expireLocked($appointment, $queue, $qrCode)) {
-                    return ['code' => 409, 'body' => ['message' => 'Check-in deadline passed (' . $slot->format('h:i A') . '). This QR has expired; please book another available time slot to get a new QR.']];
+                    return ['code' => 409, 'body' => ['message' => 'Check-in window ended (' . $slot->format('h:i A') . '). This QR is no longer valid — please book a new available slot to get a fresh QR code.']];
                 }
 
                 if ($appointment->appointment_date->toDateString() !== today()->toDateString()) {
-                    return ['code' => 409, 'body' => ['message' => 'Check-in is available on the appointment date.']];
+                    app(ClinicNoShowService::class)->invalidateOutsideWindowLocked($appointment, $queue, $qrCode);
+                    return ['code' => 409, 'body' => ['message' => "Invalid QR scan date: your booking is for {$appointment->appointment_date->format('d M Y')} ({$slotLabel}). This QR is no longer valid — please book a new available slot to get a fresh QR code."]];
                 }
 
-                $windowStart = $appointment->checkInWindowStart();
                 $scanAt = $capturedAt ?? now();
                 if ($windowStart && $scanAt->lt($windowStart)) {
-                    return ['code' => 409, 'body' => ['message' => "This booking QR is only valid during {$appointment->slotWindowLabel()}. Check-in opens at {$windowStart->format('h:i A')}."]];
+                    app(ClinicNoShowService::class)->invalidateOutsideWindowLocked($appointment, $queue, $qrCode);
+                    return ['code' => 409, 'body' => ['message' => "Invalid QR scan time: your booking slot is {$slotLabel} (opens at {$windowStart->format('h:i A')}). Scanning outside your booked slot invalidates this QR — please book a new available slot to get a fresh QR code."]];
                 }
 
                 if ($queue->queue_status !== 'awaiting_scan') {
@@ -126,7 +138,7 @@ class ClinicCheckInController extends Controller
 
                 $checkedInAt = now();
                 $queue->update([
-                    'queue_number' => ClinicCodes::nextQueueNumber(),
+                    'queue_number' => ClinicCodes::nextQueueNumber($serviceType),
                     'queue_status' => 'waiting',
                     'check_in_time' => $checkedInAt,
                     'room' => $appointment->doctor_id ? $appointment->doctor->room : 'Waiting for doctor',
@@ -154,6 +166,10 @@ class ClinicCheckInController extends Controller
                     'queue_number' => $queue->queue_number,
                     'queue_status' => 'waiting',
                     'room' => $queue->room,
+                    'patient_name' => $patientName,
+                    'service_type' => $serviceType,
+                    'service_type_label' => $serviceTypeLabel,
+                    'slot_label' => $slotLabel,
                 ]];
             }));
 

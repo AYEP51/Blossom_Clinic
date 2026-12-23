@@ -58,9 +58,9 @@
         </div>
     </div>
 
-    <span class="journey-scroll-hint"><i data-lucide="move-horizontal"></i> Swipe to follow every checkpoint</span>
+    <span class="journey-scroll-hint"><i data-lucide="move-horizontal"></i> Single-row connected visit tracker</span>
     <div class="journey-scroll">
-        <div class="journey-steps" style="--journey-progress: {{ $progress['journeyPercent'] }}%" aria-label="Clinic visit checkpoints">
+        <div class="journey-steps" style="--steps-count: {{ count($checkpoints) }}; --journey-progress: {{ $progress['journeyPercent'] }}%" aria-label="Clinic visit checkpoints">
             @foreach ($checkpoints as $checkpoint)
                 <div class="journey-step {{ $checkpoint['state'] }}">
                     <span class="journey-node"><i data-lucide="{{ $checkpoint['icon'] }}"></i></span>
@@ -71,9 +71,9 @@
     </div>
 
     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
-        <a class="btn btn-primary" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay consultation invoice</a>
+        <a class="btn btn-primary" href="{{ route('patient.payment', $appointment) }}" style="margin-top:12px;"><i data-lucide="credit-card" aria-hidden="true"></i> Pay consultation invoice</a>
     @endif
-    <div class="journey-note"><i data-lucide="info"></i><span>Show your QR first, then complete height and weight measurements. Wait estimates use 10–20 minutes per patient and refresh when the doctor calls the next queue number. Actual wait can vary.</span></div>
+    <div class="journey-note"><i data-lucide="info"></i><span>Live tracker refreshes automatically every 15 seconds as staff screening and consultation progress.</span></div>
 </section>
 
 @once

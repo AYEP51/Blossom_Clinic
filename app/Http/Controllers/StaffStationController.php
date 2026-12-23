@@ -7,6 +7,7 @@ use App\Models\AppointmentScreening;
 use App\Models\User;
 use App\Services\ClinicNoShowService;
 use App\Services\ClinicStationMaintenance;
+use App\Support\ClinicHours;
 use App\Support\LocalCameraBridge;
 use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
@@ -48,8 +49,8 @@ class StaffStationController extends Controller
             'status' => $station->status,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $station->last_camera_seen_at && now()->diffInSeconds($station->last_camera_seen_at) < 90,
-            'sensor_online' => $station->last_sensor_seen_at && now()->diffInSeconds($station->last_sensor_seen_at) < 50,
+            'camera_online' => $station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90)),
+            'sensor_online' => $station->last_sensor_seen_at && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50)),
             'height_calibrated' => (bool) $station->height_calibrated,
             'height_prototype_mode' => (bool) $station->height_prototype_mode,
             'qr_visible' => (bool) $station->qr_visible,
@@ -57,11 +58,12 @@ class StaffStationController extends Controller
             'weight_calibrated' => (bool) $station->weight_calibrated,
             'live_height_cm' => $station->live_height_cm,
             'prototype_demo_height_cm' => $station->height_prototype_mode && $station->last_sensor_seen_at
-                && now()->diffInSeconds($station->last_sensor_seen_at) < 50
+                && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50))
                     ? PrototypeHeight::demoCentimetres($station->live_height_cm) : null,
             'live_weight_kg' => $station->live_weight_kg,
             'now_serving' => $nowServing,
             'latest_queue_number' => $latestQueue,
+            'slot_windows' => array_values(ClinicHours::slotWindowSummary(today()->toDateString())),
             'today_bookings' => $todayBookings
                 ->map(fn ($visit) => [
                     'appointment_id' => $visit->id,
@@ -69,6 +71,7 @@ class StaffStationController extends Controller
                     'service_type_label' => $visit->serviceTypeLabel(),
                     'queue' => $visit->queue?->queue_number,
                     'name' => $visit->patient?->patient_name ?? 'Patient unavailable',
+                    'slot_window' => $visit->resolvedSlotWindow(),
                     'slot' => $visit->slotWindowLabel(),
                     'arrived_at' => $visit->queue?->check_in_time?->format('h:i A'),
                     'height_cm' => $visit->height_cm,
@@ -83,7 +86,7 @@ class StaffStationController extends Controller
                         && in_array($visit->queue?->queue_status, ['waiting', 'called'], true)
                         && $visit->height_cm === null && ! $station->appointment_id,
                     'can_select' => $visit->queue?->check_in_time?->isToday()
-                        && in_array($visit->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true)
+                        && in_array($visit->queue?->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)
                         && $visit->appointment_status !== 'cancelled',
                 ])->values(),
             'patient' => $appointment ? [
@@ -127,21 +130,37 @@ class StaffStationController extends Controller
             'station_id' => ['required', 'integer', 'in:1'],
             'qr_code' => ['required', 'string', 'max:42'],
         ]);
-        return DB::transaction(function () use ($data) {
+        $qrValue = strtoupper(trim($data['qr_code']));
+        return DB::transaction(function () use ($data, $qrValue) {
             $station = DB::table('iot_stations')->where('id', $data['station_id'])->lockForUpdate()->first();
-            $appointment = $station?->appointment_id ? Appointment::with(['qrCode', 'queue'])->find($station->appointment_id) : null;
+            $appointment = Appointment::with(['qrCode', 'queue'])
+                ->whereHas('qrCode', fn ($query) => $query->where('qr_code', $qrValue)->where('status', 'checked_in'))
+                ->lockForUpdate()
+                ->first();
+
             abort_unless($appointment && $appointment->appointment_date->isToday()
-                && $appointment->qrCode?->status === 'checked_in'
-                && hash_equals($appointment->qrCode->qr_code, strtoupper(trim($data['qr_code'])))
                 && $appointment->queue?->check_in_time?->isToday()
-                && in_array($appointment->queue?->queue_status, ['waiting', 'called'], true)
-                && $appointment->height_cm === null
-                && in_array($station->status, ['scanned', 'measuring'], true), 409,
+                && in_array($appointment->queue?->queue_status, ['waiting', 'called', 'in_consultation'], true)
+                && $appointment->height_cm === null, 409,
                 'Offline measurement does not match an active checked-in visit.');
+
+            abort_if($station && $station->appointment_id && (int) $station->appointment_id !== $appointment->id
+                && in_array($station->status, ['measuring'], true), 409,
+                'Another patient is currently being measured at the station.');
+
             DB::table('iot_stations')->where('id', $data['station_id'])->update([
-                'sensor_active' => true, 'status' => 'measuring', 'updated_at' => now(),
+                'appointment_id' => $appointment->id,
+                'sensor_active' => true,
+                'camera_active' => false,
+                'qr_visible' => false,
+                'status' => 'measuring',
+                'scanned_at' => $appointment->queue->check_in_time,
+                'updated_at' => now(),
             ]);
-            return response()->json(['message' => 'Queued measurement may now sync.']);
+            return response()->json([
+                'message' => 'Queued measurement may now sync.',
+                'appointment_id' => $appointment->id,
+            ]);
         });
     }
 
@@ -203,30 +222,68 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
 
         $allowedSteps = $appointment->isMedicalCheckup()
-            ? ['temperature', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
+            ? ['temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
             : ['temperature'];
 
         abort_unless(in_array($step, $allowedSteps, true), 422, 'This screening step is not applicable to '.$appointment->serviceTypeLabel().'.');
 
         $payload = match ($step) {
-            'temperature' => [
-                'temperature_c' => $request->validate(['temperature_c' => ['required', 'numeric', 'between:30,45']])['temperature_c'],
-                'temperature_recorded_at' => now(),
-            ],
+            'temperature' => (function () use ($request) {
+                $data = $request->validate([
+                    'temperature_c' => ['required', 'numeric', 'between:30,45'],
+                    'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
+                    'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
+                    'pain_score' => ['nullable', 'integer', 'between:0,10'],
+                ]);
+
+                $result = [
+                    'temperature_c' => $data['temperature_c'],
+                    'temperature_recorded_at' => now(),
+                ];
+                foreach (['spo2_percent', 'heart_rate_bpm', 'pain_score'] as $vitalKey) {
+                    if (array_key_exists($vitalKey, $data) && $data[$vitalKey] !== null) {
+                        $result[$vitalKey] = $data[$vitalKey];
+                    }
+                }
+
+                return $result;
+            })(),
+            'blood_test' => (function () use ($request) {
+                $data = $request->validate([
+                    'blood_fbc_result' => ['required', 'string', 'max:120'],
+                    'blood_sugar_result' => ['nullable', 'string', 'max:120'],
+                    'blood_lipid_result' => ['required', 'string', 'max:120'],
+                    'blood_test_notes' => ['nullable', 'string', 'max:255'],
+                ]);
+
+                return [
+                    'blood_fbc_result' => $data['blood_fbc_result'],
+                    'blood_sugar_result' => $data['blood_sugar_result'] ?? null,
+                    'blood_lipid_result' => $data['blood_lipid_result'],
+                    'blood_test_notes' => $data['blood_test_notes'] ?? null,
+                    'blood_test_recorded_at' => now(),
+                ];
+            })(),
             'blood_pressure' => (function () use ($request) {
                 $data = $request->validate([
                     'blood_pressure_systolic' => ['required_without:bp_systolic', 'integer', 'between:50,260'],
                     'bp_systolic' => ['required_without:blood_pressure_systolic', 'integer', 'between:50,260'],
                     'blood_pressure_diastolic' => ['required_without:bp_diastolic', 'integer', 'between:30,180'],
                     'bp_diastolic' => ['required_without:blood_pressure_diastolic', 'integer', 'between:30,180'],
+                    'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
+                    'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
                     'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
+                    'pain_score' => ['nullable', 'integer', 'between:0,10'],
                     'bp_notes' => ['nullable', 'string', 'max:255'],
                 ]);
 
                 return [
                     'bp_systolic' => $data['bp_systolic'] ?? $data['blood_pressure_systolic'],
                     'bp_diastolic' => $data['bp_diastolic'] ?? $data['blood_pressure_diastolic'],
+                    'spo2_percent' => $data['spo2_percent'] ?? null,
+                    'heart_rate_bpm' => $data['heart_rate_bpm'] ?? null,
                     'pulse_bpm' => $data['pulse_bpm'] ?? null,
+                    'pain_score' => $data['pain_score'] ?? null,
                     'bp_notes' => $data['bp_notes'] ?? null,
                     'bp_recorded_at' => now(),
                 ];
@@ -278,6 +335,88 @@ class StaffStationController extends Controller
 
         return response()->json([
             'message' => ucfirst(str_replace('_', ' ', $step)).' saved to Supabase.',
+            'screening' => $screening->fresh()->clinicalSummary(),
+        ]);
+    }
+
+    public function saveVitalSigns(Request $request, Appointment $appointment)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+
+        $rules = [
+            'temperature_c' => ['required', 'numeric', 'between:30,45'],
+            'blood_pressure_systolic' => [$appointment->isMedicalCheckup() ? 'required' : 'nullable', 'integer', 'between:50,260'],
+            'blood_pressure_diastolic' => [$appointment->isMedicalCheckup() ? 'required' : 'nullable', 'integer', 'between:30,180'],
+            'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
+            'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
+            'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
+            'pain_score' => ['nullable', 'integer', 'between:0,10'],
+            'bp_notes' => ['nullable', 'string', 'max:255'],
+        ];
+        if ($appointment->isMedicalCheckup()) {
+            $rules += [
+                'blood_fbc_result' => ['required', 'string', 'max:120'],
+                'blood_sugar_result' => ['nullable', 'string', 'max:120'],
+                'blood_lipid_result' => ['required', 'string', 'max:120'],
+                'blood_test_notes' => ['nullable', 'string', 'max:255'],
+                'urine_test_result' => ['required', 'string', 'max:120'],
+                'urine_test_notes' => ['nullable', 'string', 'max:255'],
+                'eyes_test_left' => ['required', 'string', 'max:60'],
+                'eyes_test_right' => ['required', 'string', 'max:60'],
+                'eyes_test_notes' => ['nullable', 'string', 'max:255'],
+                'colour_blindness_result' => ['required', 'string', 'max:120'],
+                'colour_blindness_notes' => ['nullable', 'string', 'max:255'],
+            ];
+        }
+
+        $data = $request->validate($rules);
+        $now = now();
+        $payload = [
+            'temperature_c' => $data['temperature_c'],
+            'temperature_recorded_at' => $now,
+            'spo2_percent' => $data['spo2_percent'] ?? null,
+            'heart_rate_bpm' => $data['heart_rate_bpm'] ?? null,
+            'pulse_bpm' => $data['pulse_bpm'] ?? null,
+            'pain_score' => $data['pain_score'] ?? null,
+            'recorded_by' => $request->user()->id,
+        ];
+
+        if (($data['blood_pressure_systolic'] ?? null) !== null && ($data['blood_pressure_diastolic'] ?? null) !== null) {
+            $payload['bp_systolic'] = $data['blood_pressure_systolic'];
+            $payload['bp_diastolic'] = $data['blood_pressure_diastolic'];
+            $payload['bp_notes'] = $data['bp_notes'] ?? null;
+            $payload['bp_recorded_at'] = $now;
+        } elseif (! empty($data['bp_notes'])) {
+            $payload['bp_notes'] = $data['bp_notes'];
+        }
+
+        if ($appointment->isMedicalCheckup()) {
+            $payload += [
+                'blood_fbc_result' => $data['blood_fbc_result'],
+                'blood_sugar_result' => $data['blood_sugar_result'] ?? null,
+                'blood_lipid_result' => $data['blood_lipid_result'],
+                'blood_test_notes' => $data['blood_test_notes'] ?? null,
+                'blood_test_recorded_at' => $now,
+                'urine_result' => $data['urine_test_result'],
+                'urine_notes' => $data['urine_test_notes'] ?? null,
+                'urine_recorded_at' => $now,
+                'eyes_left' => $data['eyes_test_left'],
+                'eyes_right' => $data['eyes_test_right'],
+                'eyes_notes' => $data['eyes_test_notes'] ?? null,
+                'eyes_recorded_at' => $now,
+                'colour_blindness_result' => $data['colour_blindness_result'],
+                'colour_blindness_notes' => $data['colour_blindness_notes'] ?? null,
+                'colour_blindness_recorded_at' => $now,
+            ];
+        }
+
+        $screening = AppointmentScreening::updateOrCreate(
+            ['appointment_id' => $appointment->id],
+            $payload
+        );
+
+        return response()->json([
+            'message' => 'All Vital Signs saved cleanly for ' . ($appointment->patient?->patient_name ?? 'patient') . '.',
             'screening' => $screening->fresh()->clinicalSummary(),
         ]);
     }
@@ -338,7 +477,45 @@ class StaffStationController extends Controller
     public function staffAccounts(Request $request)
     {
         abort_unless($request->user()->role === 'admin', 403);
-        return view('admin.staff.index', ['staff' => User::where('role', 'staff')->orderByDesc('created_at')->orderByDesc('id')->get()]);
+        $search = trim((string) $request->query('search'));
+        $sort = $request->query('sort', 'id');
+
+        $query = User::where('role', 'staff');
+        \App\Support\ClinicSearch::apply($query, $search);
+
+        if ($sort === 'name') {
+            $query->orderBy('name');
+        } elseif ($sort === 'latest') {
+            $query->orderByDesc('created_at')->orderByDesc('id');
+        } else {
+            $query->orderBy('id');
+        }
+
+        $staff = $query->get();
+        $screenings = \App\Models\AppointmentScreening::with('appointment:id,service_type')
+            ->get()
+            ->groupBy('recorded_by');
+
+        $staff = $staff->map(function (User $member) use ($screenings) {
+            $rows = $screenings->get($member->id, collect());
+            $member->screenings_recorded = $rows->count();
+            $member->temperatures_recorded = $rows->filter(fn ($s) => $s->hasTemperature())->count();
+            $member->checkups_screened = $rows->filter(fn ($s) => $s->appointment?->service_type === 'medical_checkup')->count();
+            $member->last_screening_at = $rows->max('updated_at');
+            return $member;
+        });
+
+        return view('admin.staff.index', [
+            'staff' => $staff,
+            'search' => $search,
+            'sort' => $sort,
+        ]);
+    }
+
+    public function createStaffForm(Request $request)
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        return view('admin.staff.create');
     }
 
     public function createStaff(Request $request)
@@ -356,7 +533,7 @@ class StaffStationController extends Controller
             'password' => Hash::make($data['password']), 'role' => 'staff',
             'avatar' => 'images/avatars/bloom-' . ($data['avatar_choice'] ?? 1) . '.svg']);
         if ($request->hasFile('avatar')) $staff->update(['avatar' => $this->storeAvatar($request, $staff)]);
-        return back()->with('status', 'Staff account created.');
+        return redirect()->route('admin.staff.index')->with('status', 'Staff account created.');
     }
 
     public function startCamera(Request $request)
@@ -412,16 +589,17 @@ class StaffStationController extends Controller
     public function updateStaff(Request $request, User $staff)
     {
         abort_unless($request->user()->role === 'admin' && $staff->role === 'staff', 404);
+        if ($request->filled('password') || $request->filled('password_confirmation')) {
+            abort(403, 'Admin cannot edit or change a staff password.');
+        }
         $request->merge(['email' => strtolower(trim((string) $request->email))]);
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $staff->id],
-            'password' => ['nullable', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], \App\Support\ClinicInputRules::messages());
         $updates = ['name' => $data['name'], 'email' => $data['email']];
-        if (! empty($data['password'])) $updates['password'] = Hash::make($data['password']);
         if ($request->hasFile('avatar')) $updates['avatar'] = $this->storeAvatar($request, $staff);
         elseif (isset($data['avatar_choice'])) $updates['avatar'] = 'images/avatars/bloom-' . $data['avatar_choice'] . '.svg';
         $staff->update($updates);
@@ -448,16 +626,23 @@ class StaffStationController extends Controller
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['required_with:password', 'nullable', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
         ], \App\Support\ClinicInputRules::messages());
         $staff = $request->user();
         $updates = ['name' => $data['name']];
-        if (! empty($data['password'])) $updates['password'] = Hash::make($data['password']);
+        $passwordChanged = ! empty($data['password']);
+        if ($passwordChanged) {
+            $updates['password'] = Hash::make($data['password']);
+        }
         if ($request->hasFile('avatar')) $updates['avatar'] = $this->storeAvatar($request, $staff);
         elseif (isset($data['avatar_choice'])) $updates['avatar'] = 'images/avatars/bloom-' . $data['avatar_choice'] . '.svg';
         $staff->update($updates);
+        if ($passwordChanged) {
+            $staff->forceFill(['remember_token' => Str::random(60)])->save();
+            $request->session()->regenerate();
+        }
         return back()->with('status', 'Staff profile saved.');
     }
 

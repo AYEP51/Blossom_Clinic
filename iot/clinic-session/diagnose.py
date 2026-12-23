@@ -53,9 +53,14 @@ def main():
             frames = []
             for chunk in response.iter_content(4096):
                 data += chunk
-                while b'\xff\xd8' in data and b'\xff\xd9' in data:
-                    start = data.index(b'\xff\xd8')
-                    end = data.index(b'\xff\xd9', start) + 2
+                while True:
+                    start = data.find(b'\xff\xd8')
+                    if start < 0:
+                        break
+                    end_marker = data.find(b'\xff\xd9', start + 2)
+                    if end_marker < 0:
+                        break
+                    end = end_marker + 2
                     frames.append(hashlib.sha256(data[start:end]).digest())
                     data = data[end:]
                     if len(frames) >= 3:

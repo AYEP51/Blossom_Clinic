@@ -5,42 +5,76 @@
 @section('page_title', 'Outpatient Care & Live Flow')
 
 @section('content')
+    @php
+        $outpatientIcons = [
+            ['calendar-check', 'Booking'],
+            ['scan-line', 'QR Check-In'],
+            ['ruler', 'Measurement'],
+            ['heart-pulse', 'Vital Signs'],
+            ['stethoscope', 'Consultation'],
+            ['pill', 'Medication'],
+            ['credit-card', 'Payment'],
+            ['check-circle-2', 'Complete'],
+        ];
+    @endphp
     <div class="grid">
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <div>
                     <h2>Outpatient Consultation Journey</h2>
-                    <p class="muted">Flow: Booking &rarr; QR Check-In &rarr; Height &amp; Weight &rarr; Temperature &rarr; Consultation &rarr; Payment &rarr; Medicine &rarr; Complete</p>
+                    <span class="muted">Queue A001+ · 8-Stage Fast-Track Flow</span>
                 </div>
-                <a class="btn btn-primary" href="{{ route('patient.appointments.create', ['service_type' => 'outpatient']) }}">
+                <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create', ['service_type' => 'outpatient']) }}">
                     <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Outpatient
                 </a>
+            </div>
+            <div class="mini-flow-strip" aria-label="Outpatient flow steps">
+                @foreach ($outpatientIcons as [$icon, $label])
+                    <div class="mini-flow-node">
+                        <span class="mini-flow-circle"><i data-lucide="{{ $icon }}" aria-hidden="true"></i></span>
+                        <span>{{ $label }}</span>
+                    </div>
+                    @if (! $loop->last)
+                        <span class="mini-flow-connector" aria-hidden="true"></span>
+                    @endif
+                @endforeach
             </div>
         </section>
 
         @if ($activeVisit && $progress)
             @include('patient.queue.tracker', ['appointment' => $activeVisit, 'progress' => $progress])
-            @include('partials.visit-vitals', ['vitalsAppointment' => $activeVisit, 'vitalsTitle' => 'Current Outpatient Measurements'])
+            @include('partials.visit-vitals', ['vitalsAppointment' => $activeVisit, 'vitalsTitle' => 'Measurement (Height, Weight & BMI)'])
         @else
-            <section class="panel">
-                <p class="muted">You do not have an active Outpatient booking today. Book an open 2-hour slot to begin your outpatient flow.</p>
+            <section class="slim-alert-ribbon is-rose">
+                <span class="slim-alert-icon"><i data-lucide="info" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><span class="muted">No active Outpatient visit today. Book an open 2-hour slot to begin your outpatient flow.</span></div>
             </section>
         @endif
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Outpatient Visit History</h2>
-                <span class="status-pill">{{ $appointments->count() }} {{ $appointments->count() === 1 ? 'visit' : 'visits' }}</span>
+                <span class="status-pill pill-compact">{{ $appointments->count() }} {{ $appointments->count() === 1 ? 'visit' : 'visits' }}</span>
             </div>
+            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.outpatient') }}">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search ?? '' }}" placeholder="Search outpatient visits by date, doctor, queue, or status...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                @if (! empty($search))
+                    <a class="text-link" href="{{ route('patient.outpatient') }}">Clear</a>
+                @endif
+            </form>
             <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Date &amp; Slot</th>
                             <th>Doctor</th>
                             <th>Queue</th>
                             <th>Height / Weight / BMI</th>
-                            <th>Temperature</th>
+                            <th>Temp</th>
                             <th>Fee &amp; Payment</th>
                             <th>Status</th>
                             <th>Action</th>
@@ -49,21 +83,23 @@
                     <tbody>
                         @forelse ($appointments as $appointment)
                             <tr>
-                                <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
-                                <td>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
-                                <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
-                                <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
-                                <td>
+                                <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending' }}</span></td>
+                                <td class="nowrap-cell"><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></td>
+                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
+                                <td class="nowrap-cell">{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
+                                <td class="nowrap-cell">
                                     @if ($appointment->payment)
-                                        <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong><br>
-                                        <span class="status-pill {{ $appointment->payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment->payment_status }}</span>
+                                        <span class="pay-inline-cell">
+                                            <span class="status-pill pill-compact {{ $appointment->payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($appointment->payment->payment_status) }}</span>
+                                            <span class="pay-inline-amt">RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</span>
+                                        </span>
                                     @else
-                                        <span class="muted">After consultation</span>
+                                        <span class="muted">Post-visit</span>
                                     @endif
                                 </td>
-                                <td><span class="status-pill {{ $appointment->missed_check_in_at ? 'warning' : '' }}">{{ $appointment->careStatus() }}</span></td>
-                                <td class="action-bar">
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $appointment->missed_check_in_at || $appointment->appointment_status === 'cancelled' ? 'warning' : ($appointment->appointment_status === 'completed' ? 'success' : '') }}">{{ $appointment->careStatus() }}</span></td>
+                                <td class="action-bar nowrap-cell">
                                     @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
                                     @elseif ($appointment->medicalRecord)
@@ -77,7 +113,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8">No outpatient visits recorded yet.</td>
+                                <td colspan="8">No outpatient visits matched your search.</td>
                             </tr>
                         @endforelse
                     </tbody>

@@ -63,9 +63,14 @@ class RouteServiceProvider extends ServiceProvider
             ];
         });
 
-        // Login attempts need a tighter limit than ordinary page views.
+        // Login attempts need a tighter limit than ordinary page views (per IP and per target email).
         RateLimiter::for('clinic-login', function (Request $request) {
-            return Limit::perMinute(5)->by('login-ip:'.($request->ip() ?: 'unknown'));
+            $email = \Illuminate\Support\Str::lower(trim((string) $request->input('email')));
+
+            return array_values(array_filter([
+                Limit::perMinute(5)->by('login-ip:'.($request->ip() ?: 'unknown')),
+                $email !== '' ? Limit::perMinute(5)->by('login-email:'.$email) : null,
+            ]));
         });
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

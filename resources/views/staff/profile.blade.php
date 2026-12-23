@@ -1,10 +1,88 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Staff Profile · Blossom Clinic</title><link rel="stylesheet" href="{{ asset('css/blossom.css') }}"><link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><link rel="stylesheet" href="{{ asset('css/staff-station.css') }}"><script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script><script>document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());</script></head>
-<body><header class="station-header"><div class="brand"><span class="flower">✿</span><div><strong>Blossom Clinic</strong><small>Staff profile</small></div></div><a href="{{ route('staff.dashboard') }}" class="staff-profile-link">← Back to IoT station</a></header>
-<main><section class="card" style="max-width:760px;margin:auto"><span class="eyebrow">YOUR ACCOUNT</span><h1>Profile & avatar</h1><p class="hint">Choose a Blossom cartoon avatar or upload your own photo. Your email is managed by the clinic administrator.</p>
-@if(session('status'))<p role="status" class="message">{{ session('status') }}</p>@endif
-@foreach($errors->all() as $error)<p class="field-error">{{ $error }}</p>@endforeach
-<form class="form-stack" method="POST" action="{{ route('staff.profile.update') }}" enctype="multipart/form-data">@csrf @method('PUT')
-    @include('partials.avatar-picker')
-    <div class="form-grid"><div class="field"><label>Current avatar</label>@if(auth()->user()->avatar)<img src="{{ asset(auth()->user()->avatar) }}" alt="Current staff avatar" style="display:block;width:96px;height:96px;border-radius:50%">@endif</div><div class="field"><label>Own photo</label><input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="field"><label>Name</label><input name="name" value="{{ old('name', auth()->user()->name) }}" required></div><div class="field"><label>Email</label><input value="{{ auth()->user()->email }}" disabled></div><div class="field"><label>Current password (to change password)</label><input name="current_password" type="password"></div><div class="field"><label>New password</label><input name="password" type="password" minlength="10"></div><div class="field"><label>Confirm new password</label><input name="password_confirmation" type="password"></div></div>
-    <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save profile</button>
-</form></section>@include('partials.profile-account-extras')</main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Staff Profile &amp; Settings · Blossom Clinic</title>
+    <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/staff-station.css') }}?v={{ filemtime(public_path('css/staff-station.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
+    <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
+    <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
+    <script>document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());</script>
+</head>
+<body class="clinic-portal clinic-station staff-profile-page">
+    <header class="station-header">
+        <div class="brand">
+            <span class="flower">✿</span>
+            <div><strong>Blossom Clinic</strong><small>Staff · Account &amp; Settings</small></div>
+        </div>
+        <div class="header-actions">
+            <a href="{{ route('staff.dashboard') }}" class="header-back-btn">
+                <i data-lucide="arrow-left" aria-hidden="true"></i> Back to IoT Station
+            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit"><i data-lucide="log-out" aria-hidden="true"></i> Log out</button>
+            </form>
+        </div>
+    </header>
+    <main>
+        @if (session('status'))
+            <div class="alert-toast success" role="status" style="margin-bottom:14px;">
+                <i data-lucide="badge-check" aria-hidden="true"></i>
+                <p>{{ session('status') }}</p>
+            </div>
+        @endif
+        @if ($errors->any())
+            <div class="alert-toast danger" role="alert" style="margin-bottom:14px;">
+                <i data-lucide="triangle-alert" aria-hidden="true"></i>
+                <div>
+                    @foreach ($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @php ob_start(); @endphp
+        <form class="form-stack" method="POST" action="{{ route('staff.profile.update') }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+            @include('partials.avatar-picker')
+            <div class="profile-editor">
+                <div class="avatar-preview">
+                    @if (auth()->user()->avatar)
+                        <img src="{{ asset(auth()->user()->avatar) }}" alt="{{ auth()->user()->name }}">
+                    @else
+                        <span>{{ collect(explode(' ', auth()->user()->name))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('') }}</span>
+                    @endif
+                </div>
+                <div class="field">
+                    <label for="staff_avatar">Profile Picture</label>
+                    <input id="staff_avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp">
+                    @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="staff_name">Full Name</label>
+                    <input id="staff_name" name="name" value="{{ old('name', auth()->user()->name) }}" required>
+                </div>
+                <div class="field">
+                    <label for="staff_email">Email Address (Managed by Admin)</label>
+                    <input id="staff_email" value="{{ auth()->user()->email }}" disabled>
+                </div>
+            </div>
+            <div>
+                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
+            </div>
+        </form>
+        @php $profileFormHtml = ob_get_clean(); @endphp
+
+        @include('partials.profile-settings-shell', ['profileFormHtml' => $profileFormHtml])
+    </main>
+</body>
+</html>

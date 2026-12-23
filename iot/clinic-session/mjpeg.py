@@ -12,9 +12,9 @@ class MjpegStream:
         # The camera is on the clinic LAN; a system HTTP proxy must not
         # intercept its private IP stream.
         self.session.trust_env = False
-        self.response = self.session.get(url, stream=True, timeout=(3, 5))
+        self.response = self.session.get(url, stream=True, timeout=(4, 6))
         self.response.raise_for_status()
-        self.chunks = self.response.iter_content(chunk_size=2048)
+        self.chunks = self.response.iter_content(chunk_size=1024)
         self.buffer = bytearray()
 
     def read_frame(self):

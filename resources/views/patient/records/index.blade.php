@@ -5,27 +5,30 @@
 @section('page_title', 'Medical Records')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <h2>Consultation Records</h2>
-            <span class="status-pill">{{ $records->count() }} records</span>
+            <span class="status-pill pill-compact">{{ $records->count() }} records</span>
         </div>
-        <form class="search-form" method="GET" action="{{ route('patient.records.index') }}">
-            <input name="search" value="{{ $search }}" placeholder="Search diagnosis, treatment, medicine, doctor, date, payment, queue, or notes">
-            <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
+        <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.records.index') }}">
+            <div class="search-input-wrap">
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input name="search" value="{{ $search }}" placeholder="Search diagnosis, treatment, medicine, doctor, date, payment, queue, or notes...">
+            </div>
+            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
             @if ($search)
                 <a class="text-link" href="{{ route('patient.records.index') }}">Clear</a>
             @endif
         </form>
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table table-slim-aligned">
                 <thead>
                     <tr>
                         <th>Report Date</th>
+                        <th>Visit Type</th>
                         <th>Doctor</th>
-                        <th>Diagnosis</th>
-                        <th>Medicine</th>
-                        <th>Height</th><th>Weight</th><th>BMI</th>
+                        <th>Diagnosis &amp; Medicine</th>
+                        <th>Body Metrics</th>
                         <th>Follow-Up</th>
                         <th>Report</th>
                     </tr>
@@ -33,19 +36,20 @@
                 <tbody>
                     @forelse ($records as $record)
                         <tr>
-                            <td>{{ $record->record_date->format('M d, Y') }}</td>
+                            <td class="nowrap-cell"><strong>{{ $record->record_date->format('d M Y') }}</strong></td>
+                            <td class="nowrap-cell"><span class="status-pill pill-compact {{ $record->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $record->appointment?->serviceTypeLabel() ?? 'Outpatient' }}</span></td>
                             <td>{{ $record->doctor->doctor_name }}<br><span class="muted">{{ $record->doctor->specialization }}</span></td>
-                            <td>{{ $record->diagnosis }}</td>
-                            <td>{{ $record->medicine ?: '-' }}</td>
-                            <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
-                            <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
-                            <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>
-                            <td>{{ $record->follow_up_at?->format('M d, Y h:i A') ?? '-' }}</td>
-                            <td><a class="btn btn-primary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="file-text"></i> View Report</a></td>
+                            <td><strong>{{ $record->diagnosis }}</strong><br><span class="muted">{{ $record->medicine ?: 'No medicine prescribed' }}</span></td>
+                            <td class="nowrap-cell">{{ $record->appointment?->displayHeight() ?? '—' }} · {{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}<br><span class="muted">BMI {{ $record->appointment?->displayBmi() ?? '—' }}</span></td>
+                            <td class="nowrap-cell">{{ $record->follow_up_date?->format('d M Y') ?? $record->follow_up_at?->format('d M Y') ?? '—' }}</td>
+                            <td class="action-bar nowrap-cell">
+                                <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="eye"></i> View Report</a>
+                                <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}"><i data-lucide="file-down"></i> PDF</a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9">No medical records yet.</td>
+                            <td colspan="7">No medical records yet.</td>
                         </tr>
                     @endforelse
                 </tbody>

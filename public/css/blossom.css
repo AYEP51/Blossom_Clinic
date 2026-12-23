@@ -640,12 +640,95 @@
 }
 
 @media print {
-    body * { visibility: hidden !important; }
-    .booking-pass, .booking-pass * { visibility: visible !important; }
-    .booking-pass { position: absolute; inset: 0; width: 100%; border: 0; box-shadow: none; }
-    .booking-pass-code .qr-svg { width: 250px; }
-    .booking-pass button { display: none; }
-    .qr-fullscreen { display: none !important; }
+    @page {
+        margin: 12mm;
+    }
+    body {
+        background: #fff !important;
+        color: #1f1620 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sidebar,
+    .topbar,
+    .app-brand-footer,
+    .alert-toast,
+    .no-print,
+    .print-toolbar,
+    .receipt-toolbar,
+    .booking-pass-actions,
+    .qr-fullscreen,
+    .utility-button,
+    .btn,
+    .search-form,
+    .sakura-hero,
+    .settings-nav {
+        display: none !important;
+    }
+    .app-shell,
+    .content-shell,
+    .main-content {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+    .print-report,
+    .report-sheet {
+        border: 1px solid #e6cad8 !important;
+        box-shadow: none !important;
+        padding: 14px !important;
+        font-size: 11px !important;
+        width: 100% !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .print-report table,
+    .report-sheet table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 10.5px !important;
+    }
+    .print-report th,
+    .print-report td,
+    .report-sheet th,
+    .report-sheet td {
+        border: 1px solid #e3c8d6 !important;
+        padding: 5px 8px !important;
+        text-align: left;
+    }
+    .print-report th,
+    .report-sheet th {
+        background: #fdf1f6 !important;
+        color: #6d2649 !important;
+        font-weight: 700 !important;
+    }
+    .report-sign-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    body:has(.booking-pass):not(:has(.print-report)) .kpi-strip,
+    body:has(.booking-pass):not(:has(.print-report)) .patient-tracker,
+    body:has(.booking-pass):not(:has(.print-report)) .vitals-panel,
+    body:has(.booking-pass):not(:has(.print-report)) .bento-2,
+    body:has(.booking-pass):not(:has(.print-report)) .bento-3,
+    body:has(.booking-pass):not(:has(.print-report)) .check-in-reminder,
+    body:has(.booking-pass):not(:has(.print-report)) .appointment-summary,
+    body:has(.booking-pass):not(:has(.print-report)) .dashboard-grid,
+    body:has(.booking-pass):not(:has(.print-report)) .panel:not(.booking-pass) {
+        display: none !important;
+    }
+    .booking-pass {
+        width: 100% !important;
+        border: 1px solid #e6cad8 !important;
+        box-shadow: none !important;
+    }
+    .booking-pass-code .qr-svg {
+        width: 240px !important;
+    }
 }
 
 * {
@@ -919,8 +1002,9 @@ textarea {
 }
 
 .settings-only .content-shell {
-    width: min(100%, 980px);
-    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
 }
 
 .app-shell::before {

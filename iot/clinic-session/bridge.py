@@ -3,9 +3,12 @@ import json
 import hmac
 import os
 import re
+import socket
 import subprocess
+import sys
 import threading
 import time
+from collections import deque
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,7 +24,7 @@ from serial.tools import list_ports
 from measurement import MeasurementGate
 from prototype_height import PrototypeHeightGate
 from camera_discovery import camera_ip_from_serial, stream_url_with_ip
-from serial_camera import FRAME_PREFIX, read_jpeg_frame
+from serial_camera import FRAME_PREFIX, SerialCameraBuffer, read_jpeg_frame
 from mjpeg import MjpegStream
 from outbox import Outbox
 from station_config import setting, validate_api_url
@@ -35,7 +38,23 @@ PREVIEW_PORT = int(setting('IOT_PREVIEW_PORT', '8765'))
 CAMERA_KEY = parse_qs(urlparse(CAMERA_URL).query).get('key', [''])[0]
 TOKEN = setting('CLINIC_SCANNER_TOKEN')
 HEADERS = {'X-Clinic-Scanner-Key': TOKEN, 'Accept': 'application/json'}
-PREVIEW_ORIGINS = {setting('APP_URL').rstrip('/'), setting('IOT_PREVIEW_ALLOWED_ORIGIN').rstrip('/')}
+def expand_preview_origins(*origins):
+    """Allow both 127.0.0.1 and localhost variants for each configured local origin."""
+    expanded = set()
+    for raw in origins:
+        origin = (raw or '').strip().rstrip('/')
+        if not origin:
+            continue
+        expanded.add(origin)
+        parsed = urlparse(origin)
+        if parsed.scheme and parsed.hostname in ('127.0.0.1', 'localhost'):
+            alt_host = 'localhost' if parsed.hostname == '127.0.0.1' else '127.0.0.1'
+            port_part = f':{parsed.port}' if parsed.port else ''
+            expanded.add(f'{parsed.scheme}://{alt_host}{port_part}')
+    return expanded
+
+
+PREVIEW_ORIGINS = expand_preview_origins(setting('APP_URL'), setting('IOT_PREVIEW_ALLOWED_ORIGIN'))
 if not TOKEN:
     raise SystemExit('Set CLINIC_SCANNER_TOKEN in the Laravel .env file first.')
 
@@ -48,6 +67,11 @@ preview_condition = threading.Condition()
 preview_frame = b''
 preview_sequence = 0
 preview_at = 0.0
+preview_timestamps = deque(maxlen=40)
+preview_fps = 0.0
+preview_source_kind = 'waiting'
+last_frame_global_at = 0.0
+outbox_instance = None
 camera_stream_url = CAMERA_URL
 camera_port = None
 camera_discovered = threading.Event()
@@ -60,11 +84,135 @@ wifi_frame = (0.0, b'')
 sync_message = 'Waiting for a booking QR.'
 measurement_step = 'idle'
 measurement_diagnostics = {}
+scan_event = None
+scan_event_id = 0
 api_start_lock = threading.Lock()
 last_api_start = 0.0
 
 
+def set_scan_event(status, message, qr_code='', queue_number=None, patient_name=None,
+                   service_type_label=None, slot_label=None):
+    """Record the latest QR scan event for instant browser beep & queue display."""
+    global scan_event, scan_event_id
+    with lock:
+        scan_event_id += 1
+        scan_event = {
+            'id': scan_event_id,
+            'status': status,
+            'qr_code': qr_code,
+            'queue_number': queue_number,
+            'patient_name': patient_name,
+            'service_type_label': service_type_label,
+            'slot_label': slot_label,
+            'message': message,
+            'at': round(time.time(), 3),
+        }
+        return scan_event
+
+
+def publish_preview_frame(jpeg, source_kind='wifi'):
+    """Publish a camera JPEG immediately to connected browser previews with zero main-loop lag."""
+    global preview_frame, preview_sequence, preview_at, preview_fps, preview_source_kind, last_frame_global_at
+    if not jpeg:
+        return
+    now_mono = time.monotonic()
+    with preview_condition:
+        preview_frame = jpeg
+        preview_sequence += 1
+        preview_at = now_mono
+        last_frame_global_at = now_mono
+        preview_source_kind = source_kind
+        preview_timestamps.append(now_mono)
+        cutoff = now_mono - 1.5
+        while preview_timestamps and preview_timestamps[0] < cutoff:
+            preview_timestamps.popleft()
+        if len(preview_timestamps) >= 2:
+            span = max(0.05, preview_timestamps[-1] - preview_timestamps[0])
+            preview_fps = round((len(preview_timestamps) - 1) / span, 1)
+        preview_condition.notify_all()
+
+
+BLOSSOM_QR_PATTERN = re.compile(r'^BC-[A-Z0-9]{2,39}(?:-[A-Z0-9]{1,20})*$')
+
+
+def is_blossom_clinic_qr(raw_value):
+    """Return True strictly for genuine Blossom Clinic booking QR tokens (BC-...)."""
+    if not isinstance(raw_value, str):
+        return False
+    candidate = raw_value.strip().upper()
+    if not candidate or len(candidate) > 42:
+        return False
+    return bool(BLOSSOM_QR_PATTERN.fullmatch(candidate))
+
+
+def decode_qr_fast(detector, frame, deep_scan=False):
+    """Fast QR detector that skips heavy passes when no QR is in view to keep live video silky-smooth."""
+    if frame is None or frame.size == 0:
+        return '', None, None
+    decoded, points, straight = detector.detectAndDecode(frame)
+    if decoded:
+        return decoded, points, straight
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+    # Quick locator check (<2ms): skip expensive CLAHE/blur/upscale when no QR pattern is present.
+    if not deep_scan and hasattr(detector, 'detect'):
+        found, _ = detector.detect(gray)
+        if not found:
+            return '', None, None
+    clahe = cv2.createCLAHE(clipLimit=2.4, tileGridSize=(8, 8))
+    enhanced = clahe.apply(gray)
+    decoded, points, straight = detector.detectAndDecode(enhanced)
+    if decoded:
+        return decoded, points, straight
+    blurred = cv2.GaussianBlur(enhanced, (0, 0), 1.2)
+    sharpened = cv2.addWeighted(enhanced, 1.55, blurred, -0.55, 0)
+    decoded, points, straight = detector.detectAndDecode(sharpened)
+    if decoded:
+        return decoded, points, straight
+    height, width = gray.shape[:2]
+    if height >= 120 and width >= 120:
+        margin_y = int(height * 0.12)
+        margin_x = int(width * 0.12)
+        crop = sharpened[margin_y:height - margin_y, margin_x:width - margin_x]
+        upscaled = cv2.resize(crop, None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)
+        decoded, points, straight = detector.detectAndDecode(upscaled)
+        if decoded:
+            return decoded, points, straight
+    return '', None, None
+
+
+def is_clean_jpeg(jpeg_bytes):
+    """Validate JPEG integrity without dropping valid frames of uniform walls or desks."""
+    if not jpeg_bytes or len(jpeg_bytes) < 400:
+        return False
+    if jpeg_bytes[:2] != b'\xff\xd8' or jpeg_bytes[-2:] != b'\xff\xd9' or b'\xff\xda' not in jpeg_bytes:
+        return False
+    try:
+        frame = cv2.imdecode(np.frombuffer(jpeg_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if frame is None or frame.shape[0] < 60 or frame.shape[1] < 60:
+            return False
+        return True
+    except (cv2.error, ValueError):
+        return False
+
+
+def decode_qr_from_jpeg(detector, jpeg_bytes, deep_scan=False):
+    """Decode JPEG bytes off the main loop so live video streaming never stalls."""
+    if not jpeg_bytes:
+        return '', None, None
+    frame = cv2.imdecode(np.frombuffer(jpeg_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if frame is None:
+        return '', None, None
+    return decode_qr_fast(detector, frame, deep_scan=deep_scan)
+
+
 class PreviewHandler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+
     def do_GET(self):
         global preview_frame, preview_sequence
         request = urlparse(self.path)
@@ -78,15 +226,29 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')
             self.allow_origin()
             self.end_headers()
+            with lock:
+                current_event = dict(scan_event) if scan_event else None
+            pending = outbox_instance.summary() if outbox_instance is not None else {
+                'pending_scans': 0, 'pending_vitals': 0, 'total': 0
+            }
+            alive = bool(preview_frame) and (time.monotonic() - preview_at <= 15)
             try:
-                self.wfile.write(json.dumps({'message': sync_message, 'frame_sequence': preview_sequence,
-                                             'measurement_step': measurement_step,
-                                             'sensor': measurement_diagnostics}).encode())
+                self.wfile.write(json.dumps({
+                    'message': sync_message,
+                    'frame_sequence': preview_sequence,
+                    'measurement_step': measurement_step,
+                    'sensor': measurement_diagnostics,
+                    'preview_alive': alive,
+                    'preview_fps': preview_fps if alive else 0.0,
+                    'preview_source': preview_source_kind if alive else 'offline',
+                    'pending_sync': pending,
+                    'scan_event': current_event,
+                }).encode())
             except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, OSError):
                 pass
             return
         with preview_condition:
-            available = bool(preview_frame) and time.monotonic() - preview_at <= 4
+            available = bool(preview_frame) and time.monotonic() - preview_at <= 15
         if not available:
             try:
                 self.send_error(503, 'Camera stream is starting')
@@ -95,29 +257,60 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+        self.send_header('X-Accel-Buffering', 'no')
         self.allow_origin()
         self.end_headers()
         seen = 0
+        last_sent_at = 0.0
         try:
+            # Emit the latest valid frame immediately so the browser paints frame #1 in <20ms.
+            with preview_condition:
+                if preview_frame:
+                    seen, initial_frame = preview_sequence, preview_frame
+                else:
+                    initial_frame = None
+            if initial_frame:
+                self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
+                                 str(len(initial_frame)).encode('ascii') + b'\r\n\r\n' + initial_frame + b'\r\n')
+                self.wfile.flush()
+                last_sent_at = time.monotonic()
             while True:
                 with preview_condition:
-                    preview_condition.wait_for(lambda: preview_sequence != seen, timeout=5)
-                    if preview_sequence == seen and time.monotonic() - preview_at > 6:
-                        return
-                    if preview_sequence == seen or not preview_frame:
-                        continue
-                    seen, frame = preview_sequence, preview_frame
+                    preview_condition.wait_for(lambda: preview_sequence != seen, timeout=1.0)
+                    now_mono = time.monotonic()
+                    if preview_sequence == seen:
+                        if not preview_frame or now_mono - preview_at > 25:
+                            return
+                        # Re-send the last good frame gently so brief ESP32-CAM hiccups
+                        # never tear down the browser <img> stream and flicker black.
+                        if now_mono - last_sent_at < 2.0:
+                            continue
+                        frame = preview_frame
+                    else:
+                        if not preview_frame:
+                            continue
+                        seen, frame = preview_sequence, preview_frame
                 self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
                                  str(len(frame)).encode('ascii') + b'\r\n\r\n' + frame + b'\r\n')
                 self.wfile.flush()
+                last_sent_at = time.monotonic()
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.allow_origin()
+        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_header('Access-Control-Max-Age', '600')
+        self.end_headers()
 
     def allow_origin(self):
         origin = self.headers.get('Origin', '')
         if origin and origin in PREVIEW_ORIGINS:
             self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
             self.send_header('Vary', 'Origin')
 
     def log_message(self, *_):
@@ -128,18 +321,28 @@ def preview_worker(server):
     server.serve_forever()
 
 
-def play_check_in_sound():
-    """Play a short confirmation on the reception PC after a saved check-in."""
+def play_tone_safe(kind='accepted'):
+    """Play a short non-blocking confirmation or rejection beep on the reception PC."""
     try:
         import winsound
-        winsound.Beep(1046, 110)
-        winsound.Beep(1318, 130)
+        if kind == 'scanning':
+            winsound.Beep(1480, 70)
+        elif kind == 'rejected':
+            winsound.Beep(320, 130)
+            winsound.Beep(220, 180)
+        else:
+            winsound.Beep(1046, 95)
+            winsound.Beep(1568, 140)
     except (ImportError, RuntimeError, OSError):
         try:
             import winsound
             winsound.MessageBeep()
         except (ImportError, RuntimeError, OSError):
             pass
+
+
+def play_check_in_sound():
+    play_tone_safe('accepted')
 
 
 def reset_camera_usb():
@@ -163,9 +366,11 @@ class ApiError(RuntimeError):
 
 
 def api(method, path, **kwargs):
-    # A cold Supabase connection can take longer than the local camera startup.
+    # Use bounded timeouts so offline disconnects queue locally promptly
+    # without stalling status checks or check-in/vitals sync loops.
+    req_timeout = (4, 25) if path in ('/station/status', '/station/heartbeat') else (4, 20)
     try:
-        response = requests.request(method, API + path, headers=HEADERS, timeout=(3, 60), **kwargs)
+        response = requests.request(method, API + path, headers=HEADERS, timeout=req_timeout, **kwargs)
     except requests.ConnectionError:
         ensure_local_api()
         raise
@@ -224,19 +429,27 @@ def serial_port_worker(port):
     try:
         print(f'IoT USB: checking {port}', flush=True)
         details = next((item for item in list_ports.comports() if item.device == port), None)
-        initial_baud = 921600 if details and details.vid == 0x0403 else 115200
+        baud_candidates = (460800, 921600, 115200) if details and details.vid == 0x0403 else (115200, 460800, 921600)
+        initial_baud = baud_candidates[0]
         with serial.Serial(port, initial_baud, timeout=0.5, dsrdtr=False, rtscts=False) as device:
+            # Expand Windows FTDI serial RX buffer (default 4 KB overflows mid-JPEG).
+            if hasattr(device, 'set_buffer_size'):
+                try:
+                    device.set_buffer_size(rx_size=131072, tx_size=8192)
+                except (OSError, serial.SerialException):
+                    pass
             # USB programmer boards hold ESP32-CAM in reset when these lines remain asserted.
             device.dtr = False
             device.rts = False
             deadline = time.monotonic() + 55
-            switch_baud_at = time.monotonic() + 27
-            switched_baud = False
+            baud_idx = 0
+            next_baud_at = time.monotonic() + 6
             ready = False
             while time.monotonic() < deadline:
-                if not switched_baud and time.monotonic() >= switch_baud_at:
-                    device.baudrate = 115200 if initial_baud == 921600 else 921600
-                    switched_baud = True
+                if time.monotonic() >= next_baud_at:
+                    baud_idx = (baud_idx + 1) % len(baud_candidates)
+                    device.baudrate = baud_candidates[baud_idx]
+                    next_baud_at = time.monotonic() + 6
                 line = device.readline().decode('utf-8', errors='replace').strip()
                 camera_ip = camera_ip_from_serial(line)
                 if camera_ip:
@@ -282,60 +495,88 @@ def serial_port_worker(port):
             if not ready:
                 return
             last_line = time.monotonic()
-            while True:
-                if port == camera_port and usb_video_requested.is_set():
-                    device.write(b'BC-CAM-USB\n')
-                    usb_video_requested.clear()
-                if port == camera_port and camera_reset_requested.is_set():
-                    device.dtr = False
-                    device.rts = True
-                    time.sleep(0.15)
-                    device.rts = False
-                    camera_reset_requested.clear()
-                    camera_discovered.clear()
-                    print(f'ESP32-CAM reset on {port}; waiting for Wi-Fi reconnect.', flush=True)
-                line = device.readline().decode('utf-8', errors='replace').strip()
-                if not line:
-                    if port != camera_port and time.monotonic() - last_line > 10:
-                        return
-                    continue
-                last_line = time.monotonic()
-                camera_ip = camera_ip_from_serial(line)
-                if camera_ip:
-                    discovered_url = stream_url_with_ip(CAMERA_URL, camera_ip)
-                    with lock:
-                        changed = discovered_url != camera_stream_url
-                        camera_stream_url = discovered_url
-                        camera_port = port
-                    camera_discovered.set()
-                    if changed:
-                        print(f'ESP32-CAM Wi-Fi IP changed to {camera_ip}; reconnecting video.', flush=True)
-                    continue
-                if line.startswith(FRAME_PREFIX):
-                    jpeg = read_jpeg_frame(device, line)
-                    if jpeg:
-                        with lock:
-                            camera_port = port
-                            first_usb_frame = serial_camera_sequence == 0
-                            serial_camera_frame = jpeg
-                            serial_camera_at = time.monotonic()
-                            serial_camera_sequence += 1
-                        if first_usb_frame:
-                            print('ESP32-CAM USB video frames received.', flush=True)
-                    continue
-                if line == 'BC-CAM-USB-ACTIVE':
-                    print('ESP32-CAM switched to USB-only video.', flush=True)
-                    continue
-                if kind == 'sensor' and line.startswith('{'):
-                    try:
-                        reading = json.loads(line)
-                    except json.JSONDecodeError:
+            usb_mode_acked = False
+            if kind == 'camera':
+                # Switch to low-latency rolling chunk reads so dropped serial bytes never stall video.
+                device.timeout = 0.05
+                cam_buf = SerialCameraBuffer()
+                while True:
+                    if port == camera_port and usb_video_requested.is_set():
+                        if not usb_mode_acked:
+                            device.write(b'BC-CAM-USB\n')
+                        usb_video_requested.clear()
+                    if port == camera_port and camera_reset_requested.is_set():
+                        device.dtr = False
+                        device.rts = True
+                        time.sleep(0.15)
+                        device.rts = False
+                        usb_mode_acked = False
+                        cam_buf = SerialCameraBuffer()
+                        camera_reset_requested.clear()
+                        camera_discovered.clear()
+                        print(f'ESP32-CAM reset on {port}; waiting for Wi-Fi reconnect.', flush=True)
+                    waiting = device.in_waiting
+                    chunk = device.read(max(1, min(waiting, 16384))) if waiting else device.read(1)
+                    if not chunk:
                         continue
-                    if reading.get('type') == 'vitals':
-                        with lock:
-                            sensor_port = port
-                            latest_sensor = reading
-                            last_sensor_at = time.monotonic()
+                    last_line = time.monotonic()
+                    for event_kind, payload in cam_buf.feed(chunk):
+                        if event_kind == 'line':
+                            line = payload
+                            if any(token in line for token in (
+                                'Configured hotspot', 'Wi-Fi', 'Camera init', 'Camera sensor',
+                                'Native JPEG', 'Camera stream stalled', 'BC-CAM-READY',
+                            )):
+                                safe_line = line.encode('ascii', errors='replace').decode('ascii')
+                                print(f'ESP32-CAM ({port}): {safe_line}', flush=True)
+                            camera_ip = camera_ip_from_serial(line)
+                            if camera_ip:
+                                discovered_url = stream_url_with_ip(CAMERA_URL, camera_ip)
+                                with lock:
+                                    changed = discovered_url != camera_stream_url
+                                    camera_stream_url = discovered_url
+                                    camera_port = port
+                                usb_mode_acked = False
+                                camera_discovered.set()
+                                if changed:
+                                    print(f'ESP32-CAM Wi-Fi IP changed to {camera_ip}; reconnecting video.', flush=True)
+                            elif line == 'BC-CAM-USB-ACTIVE':
+                                if not usb_mode_acked:
+                                    print('ESP32-CAM switched to USB-only video.', flush=True)
+                                usb_mode_acked = True
+                        elif event_kind == 'frame':
+                            jpeg = payload
+                            if is_clean_jpeg(jpeg):
+                                usb_mode_acked = True
+                                with lock:
+                                    camera_port = port
+                                    first_usb_frame = serial_camera_sequence == 0
+                                    serial_camera_frame = jpeg
+                                    serial_camera_at = time.monotonic()
+                                    serial_camera_sequence += 1
+                                    wifi_stale = time.monotonic() - wifi_frame[0] > 1.5
+                                if wifi_stale:
+                                    publish_preview_frame(jpeg, source_kind='usb')
+                                if first_usb_frame:
+                                    print('ESP32-CAM USB video frames received.', flush=True)
+            else:
+                while True:
+                    line = device.readline().decode('utf-8', errors='replace').strip()
+                    if not line:
+                        if time.monotonic() - last_line > 10:
+                            return
+                        continue
+                    last_line = time.monotonic()
+                    if kind == 'sensor' and line.startswith('{'):
+                        try:
+                            reading = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if reading.get('type') == 'vitals':
+                            with lock:
+                                sensor_port = port
+                                latest_sensor = reading
+                                last_sensor_at = time.monotonic()
     except (OSError, serial.SerialException, ValueError, json.JSONDecodeError) as error:
         print(f'IoT USB unavailable on {port}: {error}', flush=True)
     finally:
@@ -382,16 +623,35 @@ def wifi_camera_worker():
                     if url != camera_stream_url:
                         break
                     wifi_frame = (time.monotonic(), jpeg)
+                publish_preview_frame(jpeg, source_kind='wifi')
         except (requests.RequestException, ConnectionError, StopIteration, OSError, ValueError):
             pass
         finally:
             if camera:
                 camera.close()
-        time.sleep(2)
+        time.sleep(0.8)
 
 
 def run():
-    global preview_frame, preview_sequence, preview_at, sync_message, measurement_step, measurement_diagnostics
+    global preview_frame, preview_sequence, preview_at, sync_message, measurement_step, measurement_diagnostics, outbox_instance
+    bridge_mutex = None
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        bridge_mutex = kernel.CreateMutexW(None, False, 'Local\\BlossomClinicIoTBridgeProcess')
+        if bridge_mutex and ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            kernel.CloseHandle(bridge_mutex)
+            print('Another Clinic IoT bridge instance is already running. Exiting duplicate.', flush=True)
+            return
+    try:
+        if hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except (OSError, ValueError):
+        pass
     try:
         preview_server = ThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler)
     except OSError as error:
@@ -406,6 +666,7 @@ def run():
     cv2.setNumThreads(1)
     detector = cv2.QRCodeDetector()
     outbox = Outbox(ROOT / '.runtime' / 'clinic-station-outbox.sqlite3')
+    outbox_instance = outbox
     threading.Thread(target=wifi_camera_worker, daemon=True).start()
     last_wifi_at = 0.0
     last_usb_request = 0.0
@@ -413,11 +674,12 @@ def run():
     last_frame_at = 0
     started_at = time.monotonic()
     last_usb_reset = started_at
-    last_preview_at = 0
     first_preview_sent = False
     last_decode_at = 0
+    decode_cycle = 0
     last_qr_seen_at = 0
     last_decoded_code = ''
+    last_queued_offline_qr = None
     last_scan = {}
     gate = MeasurementGate()
     prototype_gate = PrototypeHeightGate()
@@ -471,40 +733,35 @@ def run():
         elif usb_recent and usb_sequence != last_serial_sequence and now - wifi_at > 1:
             last_serial_sequence = usb_sequence
             source_jpeg = usb_jpeg
+        if last_frame_global_at > last_frame_at:
+            last_frame_at = last_frame_global_at
         if source_jpeg:
-            last_frame_at = time.monotonic()
-            if now - last_preview_at >= 0.08:
-                # Forward the camera's JPEG unchanged. Decoding and encoding every
-                # preview frame delayed video on the reception laptop.
-                with preview_condition:
-                    preview_frame = source_jpeg
-                    preview_sequence += 1
-                    preview_at = time.monotonic()
-                    preview_condition.notify_all()
-                if not first_preview_sent:
-                    print('First live camera frame is available.', flush=True)
-                    first_preview_sent = True
-                last_preview_at = now
+            last_frame_at = max(time.monotonic(), last_frame_global_at)
+            if not first_preview_sent:
+                print('First live camera frame is available.', flush=True)
+                first_preview_sent = True
             if (decode_future is None and station.get('status') in ('ready', 'paused', 'done')
-                    and now - last_decode_at >= 0.45):
-                frame = cv2.imdecode(np.frombuffer(source_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if frame is not None:
-                    decode_future = qr_workers.submit(detector.detectAndDecode, frame)
+                    and now - last_decode_at >= 0.25):
+                decode_cycle += 1
+                deep_scan = (decode_cycle % 3 == 0)
+                decode_future = qr_workers.submit(decode_qr_from_jpeg, detector, source_jpeg, deep_scan)
                 last_decode_at = now
         if decode_future is not None and decode_future.done():
             try:
                 decoded, _, _ = decode_future.result()
-                if decoded and re.fullmatch(r'BC-[A-Z0-9-]{1,39}', decoded, re.IGNORECASE):
-                    last_decoded_code = decoded
+                # Strictly accept ONLY genuine Blossom Clinic booking QRs (BC-...).
+                # Unrelated objects & third-party QR codes are silently ignored.
+                if is_blossom_clinic_qr(decoded):
+                    last_decoded_code = decoded.strip().upper()
                     last_qr_seen_at = now
             except cv2.error as error:
                 print(f'QR decoder unavailable: {type(error).__name__}', flush=True)
             decode_future = None
-        if usb_port and now - max(last_frame_at, started_at) > 10 and now - last_usb_request > 12:
+        if usb_port and now - max(last_frame_at, started_at) > 25 and now - last_usb_request > 30:
             usb_video_requested.set()
             last_usb_request = now
-        if (now - max(last_frame_at, started_at) > 40
-                and now - last_usb_reset > 60):
+        if (now - max(last_frame_at, started_at) > 120
+                and now - last_usb_reset > 120):
             last_usb_reset = now
             reset_camera_usb()
         blossom_qr_visible = bool(now - last_qr_seen_at < 1)
@@ -513,8 +770,24 @@ def run():
                 result = scan_future.result()
                 station_changed_at = now
                 outbox.acknowledge(scan_request[0])
-                sync_message = 'Check-in saved. Clear the measuring surface.'
-                print('Checked in queue ' + str(result.get('queue_number', '')), flush=True)
+                queue_num = str(result.get('queue_number') or '').strip()
+                patient_name = result.get('patient_name') or 'Patient'
+                service_label = result.get('service_type_label') or 'Visit'
+                slot_label = result.get('slot_label') or ''
+                if result.get('already_checked_in'):
+                    sync_message = f'Already checked in · Queue {queue_num} ({patient_name}).'
+                else:
+                    sync_message = f'Check-in saved · Queue {queue_num} ({patient_name} · {service_label}).'
+                set_scan_event(
+                    'accepted',
+                    sync_message,
+                    qr_code=scan_request[2]['qr_code'],
+                    queue_number=queue_num or None,
+                    patient_name=patient_name,
+                    service_type_label=service_label,
+                    slot_label=slot_label,
+                )
+                print('Checked in queue ' + queue_num, flush=True)
                 if result.get('sensor_active'):
                     station.update(status='measuring', camera_active=False, sensor_active=True,
                                    appointment_id=result['appointment_id'], qr_code=scan_request[2]['qr_code'])
@@ -522,23 +795,34 @@ def run():
                     station.update(status='scanned', camera_active=False, sensor_active=False,
                                    appointment_id=result['appointment_id'], qr_code=scan_request[2]['qr_code'])
                 if not result.get('already_checked_in'):
-                    threading.Thread(target=play_check_in_sound, daemon=True).start()
+                    threading.Thread(target=play_tone_safe, args=('accepted',), daemon=True).start()
             except (requests.RequestException, RuntimeError, ValueError) as error:
                 if isinstance(error, ApiError) and error.rejected:
-                    sync_message = 'Check-in declined. Check the booking status and slot time.'
+                    reject_detail = str(error).strip() or 'Check-in declined. Please book a new available slot.'
+                    sync_message = reject_detail
+                    set_scan_event(
+                        'rejected',
+                        reject_detail,
+                        qr_code=scan_request[2]['qr_code'],
+                    )
                     outbox.reject_scan(scan_request[2]['qr_code'])
-                    print(f'QR check-in rejected ({error.status}): {error}', flush=True)
+                    threading.Thread(target=play_tone_safe, args=('rejected',), daemon=True).start()
+                    print(f'QR check-in rejected ({error.status}): {reject_detail}', flush=True)
                 else:
-                    sync_message = 'Check-in waiting for connection. Clear the surface, then place the object.'
+                    sync_message = 'Offline · QR saved locally. Will auto-sync to Supabase when internet returns.'
                     print('QR check-in saved locally. Waiting to reconnect.', flush=True)
-                    next_scan_attempt = now + 8
+                    next_scan_attempt = now + 4
             scan_future = None
-        if blossom_qr_visible and last_decoded_code not in last_scan and not outbox.first('scan') and not station.get('sensor_active'):
+        if blossom_qr_visible and last_decoded_code not in last_scan and not outbox.has('scan', last_decoded_code.upper()) and not station.get('sensor_active'):
+            qr_upper = last_decoded_code.upper()
             last_scan[last_decoded_code] = now
+            last_queued_offline_qr = qr_upper
             outbox.put('scan', '/check-in', {
-                'captured_at': datetime.now(timezone.utc).isoformat(), 'qr_code': last_decoded_code.upper(), 'station_id': 1, 'auto_measure': False,
+                'captured_at': datetime.now(timezone.utc).isoformat(), 'qr_code': qr_upper, 'station_id': 1, 'auto_measure': False,
             })
             sync_message = 'QR detected · confirming booking and queue. You may lower the phone.'
+            set_scan_event('scanning', sync_message, qr_code=qr_upper)
+            threading.Thread(target=play_tone_safe, args=('scanning',), daemon=True).start()
         last_scan = {code: seen for code, seen in last_scan.items() if now - seen < 20}
         pending_scan = outbox.first('scan')
         if pending_scan and scan_future is None and now >= next_scan_attempt:
@@ -573,13 +857,15 @@ def run():
                     sync_message = 'Measurement declined. Check the active visit before measuring again.'
                     print(f'Measurement rejected ({error.status}): {error}', flush=True)
                 else:
-                    sync_message = 'Measurement saved locally. Waiting for connection.'
+                    sync_message = 'Offline · Height/weight saved locally. Will auto-sync to Supabase when internet returns.'
                     print('Measurement saved locally. Waiting to reconnect.', flush=True)
-                    next_vitals_attempt = now + 8
+                    next_vitals_attempt = now + 4
             vitals_future = None
         capture_qr = station.get('qr_code') if station.get('sensor_active') else None
         if not capture_qr and pending_scan:
             capture_qr = pending_scan[2]['qr_code']
+        if not capture_qr and last_queued_offline_qr and outbox.has('scan', last_queued_offline_qr):
+            capture_qr = last_queued_offline_qr
         gate.select(capture_qr)
         prototype_gate.select(capture_qr)
         if capture_qr and sensor_recent and reading and sensor_time != last_processed_sensor_at:
@@ -590,8 +876,16 @@ def run():
                 endpoint = '/prototype-height' if prototype else '/vitals'
                 outbox.put('vitals', endpoint, {
                     **stable, 'qr_code': capture_qr, 'station_id': 1,
-                    'sensor_state': {'sensor': True, 'height_prototype_mode': prototype,
-                                     'height_calibrated': bool(reading.get('height_calibrated'))},
+                    'sensor_state': {
+                        'sensor': True,
+                        'height_prototype_mode': prototype,
+                        'height_calibrated': bool(reading.get('height_calibrated')),
+                        'weight_connected': bool(reading.get('weight_connected')),
+                        'weight_calibrated': bool(reading.get('weight_calibrated')),
+                        'live_height_cm': (prototype_gate.live_object_height_cm
+                                           if prototype else reading.get('height_cm')),
+                        'live_weight_kg': reading.get('weight_kg'),
+                    },
                 })
         if station.get('status') == 'done':
             measurement_step = 'saved'
@@ -641,7 +935,7 @@ def run():
             heartbeat_future = api_workers.submit(api, 'POST', '/station/heartbeat', json=heartbeat)
             last_heartbeat = now
         if source_jpeg is None:
-            time.sleep(0.08)
+            time.sleep(0.02)
 
 
 if __name__ == '__main__':

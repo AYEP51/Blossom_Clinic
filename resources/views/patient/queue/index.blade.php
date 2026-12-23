@@ -7,32 +7,29 @@
 @section('content')
     {{-- My queue page: patient tracks current serving number and their own queue status. --}}
     <div class="grid">
-        <section class="dashboard-grid">
-            <div class="panel">
-                <div class="panel-title">
+        <section class="panel panel-slim">
+            <div class="live-queue-bar">
+                <div class="live-queue-head">
                     <h2>Live Queue Status</h2>
-                    @if ($activeAppointment)
-                        <span class="status-pill">{{ str_replace('_', ' ', $activeAppointment->appointment_status) }}</span>
-                    @endif
+                    <span class="muted">{{ $patientsAhead }} ahead · auto-refresh 15s</span>
                 </div>
-                <div class="queue-card">
-                    <div>
+                <div class="queue-card-slim">
+                    <div class="queue-stat-chip">
                         <span class="muted">Now Serving</span>
-                        <span class="queue-number">{{ $nowServing }}</span>
-                        <span class="muted">{{ $activeQueue?->room ?? 'Waiting for room' }}</span>
+                        <strong>{{ $nowServing }}</strong>
                     </div>
-                    <span class="queue-divider"></span>
-                    <div>
+                    <span class="queue-divider-slim"></span>
+                    <div class="queue-stat-chip">
                         <span class="muted">Your Number</span>
-                        <span class="queue-number rose">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : 'Pending') }}</span>
-                        <span class="status-pill {{ $activeQueue?->queue_status === 'waiting' ? 'success' : 'warning' }}">{{ $activeQueue?->queue_status ? str_replace('_', ' ', $activeQueue->queue_status) : 'No active queue' }}</span>
+                        <strong class="is-rose">{{ $activeQueue?->queue_number ?? ($activeQueue?->queue_status === 'awaiting_scan' ? 'Scan QR' : 'Pending') }}</strong>
                     </div>
+                    <span class="queue-divider-slim"></span>
+                    <div class="queue-stat-chip">
+                        <span class="muted">Room</span>
+                        <strong>{{ $activeQueue?->room ?? 'Waiting' }}</strong>
+                    </div>
+                    <span class="status-pill pill-compact {{ $activeQueue?->queue_status === 'waiting' ? 'success' : 'warning' }}">{{ $activeQueue?->queue_status ? ucwords(str_replace('_', ' ', $activeQueue->queue_status)) : 'No active queue' }}</span>
                 </div>
-            </div>
-
-            <div class="panel announcement">
-                <h2>Queue Reminder</h2>
-                <p>{{ $patientsAhead }} patient{{ $patientsAhead === 1 ? '' : 's' }} ahead of you. The timeline refreshes every 15 seconds and estimates 10–20 minutes per consultation.</p>
             </div>
         </section>
 
@@ -41,29 +38,39 @@
             @include('patient.partials.booking-pass', ['appointment' => $activeAppointment])
         @endif
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Queue Timeline</h2>
+                <span class="status-pill pill-compact">{{ $appointments->count() }} entries</span>
             </div>
-            <form class="search-form" method="GET" action="{{ route('patient.queue.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search queue number, status, patient, doctor, payment, date, room, QR, or amount">
-                <button class="btn btn-secondary" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.queue.index') }}">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search queue number, doctor, date, or status...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>
                 @endif
             </form>
-            <div class="timeline">
+            <div class="timeline timeline-slim">
                 @forelse ($appointments as $appointment)
                     <div class="timeline-item">
-                        <span class="timeline-dot">{{ $appointment->queue?->queue_number ? substr($appointment->queue->queue_number, -3) : '-' }}</span>
-                        <div>
+                        <span class="timeline-dot">{{ $appointment->queue?->queue_number ?? '—' }}</span>
+                        <div class="timeline-copy">
                             <strong>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong>
-                            <p class="muted">{{ $appointment->appointment_date->format('M d, Y') }} &middot; {{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }}</p>
+                            <span class="muted">· {{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</span>
                         </div>
-                        <span class="status-pill">{{ $appointment->queue?->queue_status ? str_replace('_', ' ', $appointment->queue->queue_status) : 'not assigned' }}</span>
+                        <span class="status-pill pill-compact {{ $appointment->appointment_status === 'cancelled' || $appointment->missed_check_in_at ? 'warning' : ($appointment->appointment_status === 'completed' ? 'success' : '') }}">
+                            @if ($appointment->appointment_status === 'cancelled' || $appointment->missed_check_in_at)
+                                {{ $appointment->careStatus() }}
+                            @else
+                                {{ $appointment->queue?->queue_status ? ucwords(str_replace('_', ' ', $appointment->queue->queue_status)) : 'Not assigned' }}
+                            @endif
+                        </span>
                     </div>
                 @empty
-                    <p>No queue activity yet.</p>
+                    <p class="muted">No queue activity yet.</p>
                 @endforelse
             </div>
         </section>

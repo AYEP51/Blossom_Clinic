@@ -26,11 +26,11 @@
                             <span>{{ $appointment->appointment_date->format('D') }}</span>
                         </div>
                         <div>
-                            <h2>Consultation summary</h2>
-                            <p>Doctor assigned when the next available room calls your number.</p>
-                            <p>{{ \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') }} &middot; {{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</p>
-                            <p class="muted">Reason: {{ $appointment->reason }}</p>
-                            <p class="muted">Symptoms: {{ implode(', ', $appointment->symptom_details ?? []) }}</p>
+                            <h2>Consultation summary <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></h2>
+                            <p>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }} · {{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Clinic Room' }}</p>
+                            <p>{{ $appointment->slotWindowLabel() }} · Queue {{ $appointment->queue?->queue_number ?? 'Pending' }}</p>
+                            @if ($appointment->reason)<p class="muted">Reason: {{ $appointment->reason }}</p>@endif
+                            <p class="muted">Symptoms: {{ implode(', ', $appointment->symptom_details ?? []) ?: '—' }}</p>
                         </div>
                     </div>
                 </div>

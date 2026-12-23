@@ -3,7 +3,19 @@
         Options -MultiViews -Indexes
     </IfModule>
 
+    # Block hidden files (.env, .git, etc.) and sensitive extensions if Apache serves this directory directly.
+    <FilesMatch "(^\.|\.(env|git|sql|sqlite|log|bak|sh|ps1|yml|yaml|ini)$)">
+        <IfModule mod_authz_core.c>
+            Require all denied
+        </IfModule>
+        <IfModule !mod_authz_core.c>
+            Order allow,deny
+            Deny from all
+        </IfModule>
+    </FilesMatch>
+
     RewriteEngine On
+    RewriteRule (^|/)\. - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

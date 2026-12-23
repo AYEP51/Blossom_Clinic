@@ -5,104 +5,128 @@
 @section('page_title', 'My Appointments')
 
 @section('content')
-    {{-- My appointments page: patient can pay pending booking or open queue after payment. --}}
+    @php
+        $outpatientAppointments = $appointments->filter(fn ($a) => ! $a->isMedicalCheckup())->values();
+        $checkupAppointments = $appointments->filter(fn ($a) => $a->isMedicalCheckup())->values();
+        $appointmentGroups = [
+            ['title' => 'Outpatient Appointments', 'prefix' => 'A001+', 'tone' => 'success', 'items' => $outpatientAppointments],
+            ['title' => 'Medical Checkup Appointments', 'prefix' => 'B001+', 'tone' => 'warning', 'items' => $checkupAppointments],
+        ];
+    @endphp
     <div class="grid">
-        <section class="metric-grid">
-            <div class="metric-card">
+        <section class="metric-grid kpi-strip-slim">
+            <div class="metric-card kpi-glow-rose">
                 <span class="metric-icon"><i data-lucide="calendar-days"></i></span>
-                <div>
+                <div class="kpi-body">
                     <div class="metric-value">{{ $appointments->count() }}</div>
                     <span class="muted">Total Bookings</span>
                 </div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card kpi-glow-violet">
                 <span class="metric-icon"><i data-lucide="calendar-clock"></i></span>
-                <div>
+                <div class="kpi-body">
                     <div class="metric-value">{{ $upcomingAppointments->count() }}</div>
                     <span class="muted">Upcoming</span>
                 </div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card is-paid-glow">
                 <span class="metric-icon"><i data-lucide="calendar-check"></i></span>
-                <div>
+                <div class="kpi-body">
                     <div class="metric-value">{{ $completedAppointments->count() }}</div>
                     <span class="muted">Completed</span>
                 </div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card kpi-glow-teal">
                 <span class="metric-icon"><i data-lucide="list-ordered"></i></span>
-                <div>
+                <div class="kpi-body">
                     <div class="metric-value">{{ $appointments->first()?->queue?->queue_number ?? '-' }}</div>
                     <span class="muted">Latest Queue</span>
                 </div>
             </div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
-                <h2>Appointment List</h2>
-                <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
+                <h2>Search &amp; Book Appointments</h2>
+                <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
             </div>
-            <form class="search-form" method="GET" action="{{ route('patient.appointments.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search doctor, symptoms, status, reason, date, payment, queue, QR, amount, or room">
-                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
+            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.appointments.index') }}">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search doctor, date, slot, queue, or status...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
                 @if ($search)
                     <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
                 @endif
             </form>
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Date &amp; Slot</th>
-                            <th>Visit Type</th>
-                            <th>Doctor</th>
-                            <th>Symptoms</th>
-                            <th>Payment</th>
-                            <th>Queue</th>
-                            <th>Height / Weight / BMI / Temp</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($appointments as $appointment)
-                            <tr>
-                                <td>{{ $appointment->appointment_date->format('M d, Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
-                                <td><span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
-                                <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
-                                <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                <td>
-                                    <span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'After consultation' }}</span>
-                                    @if ($appointment->payment)
-                                        <div class="muted">RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</div>
-                                    @endif
-                                </td>
-                                <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }} / {{ $appointment->screening?->temperature_c ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
-                                <td><span class="status-pill {{ $appointment->missed_check_in_at ? 'warning' : '' }}">{{ $appointment->careStatus() }}</span></td>
-                                <td class="action-bar">
-                                    @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
-                                        <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay</a>
-                                    @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">Booking QR &amp; status</a>
-                                    @elseif ($appointment->medicalRecord && $appointment->payment?->payment_status === 'paid')
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">View Report</a>
-                                    @elseif ($appointment->qrCode?->status === 'revoked')
-                                        <span class="status-pill warning">{{ $appointment->missed_check_in_at ? 'Missed check-in · book again' : 'QR revoked' }}</span>
-                                    @else
-                                        <span class="status-pill warning">{{ $appointment->payment?->payment_status ?? 'cancelled' }}</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9">No appointments yet.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </section>
+
+        @foreach ($appointmentGroups as $group)
+            <section class="panel panel-slim">
+                <div class="panel-title">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <h2 style="margin:0;">{{ $group['title'] }}</h2>
+                        <span class="status-pill pill-compact {{ $group['tone'] }}">{{ $group['prefix'] }}</span>
+                    </div>
+                    <span class="status-pill pill-compact">{{ $group['items']->count() }} record{{ $group['items']->count() === 1 ? '' : 's' }}</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table table-slim-aligned">
+                        <thead>
+                            <tr>
+                                <th>Date &amp; Slot</th>
+                                <th>Visit Type</th>
+                                <th>Doctor</th>
+                                <th>Symptoms</th>
+                                <th>Payment</th>
+                                <th>Queue</th>
+                                <th>Metrics &amp; Temp</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($group['items'] as $appointment)
+                                <tr>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
+                                    <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
+                                    <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
+                                    <td class="nowrap-cell">
+                                        <span class="pay-inline-cell">
+                                            <span class="status-pill pill-compact {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment ? ucfirst($appointment->payment->payment_status) : 'Post-visit' }}</span>
+                                            @if ($appointment->payment)
+                                                <span class="pay-inline-amt">RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</span>
+                                            @endif
+                                        </span>
+                                    </td>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></td>
+                                    <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }}<br><span class="muted">BMI {{ $appointment->displayBmi() }} · {{ $appointment->screening?->temperature_c ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : 'Temp —' }}</span></td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact {{ $appointment->missed_check_in_at || $appointment->appointment_status === 'cancelled' ? 'warning' : ($appointment->appointment_status === 'completed' ? 'success' : '') }}">{{ $appointment->careStatus() }}</span></td>
+                                    <td class="action-bar nowrap-cell">
+                                        @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
+                                            <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay</a>
+                                        @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+                                            <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">QR &amp; Status</a>
+                                        @elseif ($appointment->medicalRecord && $appointment->payment?->payment_status === 'paid')
+                                            <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">View Report</a>
+                                        @elseif ($appointment->qrCode?->status === 'revoked')
+                                            <span class="status-pill pill-compact warning">{{ $appointment->missed_check_in_at ? 'Missed · Rebook' : 'QR revoked' }}</span>
+                                        @else
+                                            <span class="status-pill pill-compact warning">{{ $appointment->payment?->payment_status ?? 'Cancelled' }}</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="9">No {{ strtolower($group['title']) }} yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endforeach
     </div>
 @endsection
