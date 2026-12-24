@@ -360,6 +360,28 @@
 html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%}
 main,section,header,footer,.section-shell{max-width:100%;min-width:0}
 .hero-copy,.hero-visual,.cap-explorer>*,.reviews-layout>*,.unified-location-card>*,.scroll-motion-stage>*,.flow-board,.compare-card,.advantage-card,.award-card,.impact-stat{min-width:0}
+.mobile-carousel-dots{display:none}
+
+/* Crisp Un-Zoomed Executive Laptop / Desktop Scale (Apple / Petronas / Shell density) */
+h1{font-size:clamp(2.3rem,4vw,3.55rem);line-height:1.05}
+h2{font-size:clamp(1.6rem,2.75vw,2.35rem);line-height:1.1}
+p{font-size:14.5px;line-height:1.62}
+.section-shell{width:min(1180px,calc(100% - 56px))}
+.section-space{padding-top:62px}
+.site-header{width:min(1220px,calc(100% - 40px));margin:10px auto;padding:10px 20px}
+.site-header nav a{font-size:13.5px;min-height:36px;padding:6px 10px}
+.welcome-banner{margin:8px 0 4px;padding:9px 0}
+.welcome-banner-track>span{font-size:13.5px}
+.hero{gap:36px;padding-top:16px}
+.hero-copy{padding:10px 0}
+.hero-copy>p{margin:16px 0 18px}
+.hero-footnote{margin-top:20px}
+.hero-pulse-stage{padding:18px 18px 16px;border-radius:26px;gap:11px}
+.hero-doctors-cutout img{height:clamp(205px,21vw,260px)}
+.quick-strip{padding:12px 10px;margin-top:18px}
+.doctor-photo{aspect-ratio:4/5}
+.doctor-caption{padding:16px 18px}
+.scroll-motion-stage{margin-top:56px;margin-bottom:44px;padding:30px 36px}
 
 @media(max-width:1020px){
     .section-shell{width:calc(100% - 28px)}
@@ -442,13 +464,7 @@ main,section,header,footer,.section-shell{max-width:100%;min-width:0}
     .cap-mini-box strong{font-size:.74rem}
     .cap-mini-box span{font-size:.64rem;margin-top:2px;line-height:1.25}
 
-    /* 2-Col Advantages, Compare Strip & Compact Flow Track */
-    .advantages-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:14px}
-    .advantage-card{padding:11px 10px;border-radius:14px;gap:5px}
-    .advantage-icon{width:30px;height:30px;border-radius:9px}
-    .advantage-icon svg{width:15px;height:15px}
-    .advantage-card h3{font-size:.82rem;line-height:1.22}
-    .advantage-card p{font-size:.72rem;line-height:1.4}
+    /* Compact Compare Strip & Slim Flow Boards */
     .compare-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-top:12px}
     .compare-card{padding:11px 10px;border-radius:14px;gap:5px}
     .compare-card h3{font-size:.84rem}
@@ -468,25 +484,56 @@ main,section,header,footer,.section-shell{max-width:100%;min-width:0}
     .flow-step-item .flow-node-state{font-size:.54rem;padding:1px 5px}
     .flow-live-caption{font-size:.72rem;padding:6px 9px;margin-top:6px}
 
-    /* 3-Column Side-by-Side Doctors (All 3 visible in 1 row, exact same height!) */
-    .team-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;align-items:stretch}
-    .doctor-card{border-radius:14px;max-width:none!important;display:flex;flex-direction:column;height:100%}
-    .doctor-photo{height:auto!important;aspect-ratio:4/5!important;background-size:300% auto!important;flex:0 0 auto}
-    .doctor-caption{padding:8px 7px!important;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:4px;flex:1}
-    .doctor-caption span{font-size:8px;letter-spacing:.08em}
-    .doctor-caption h3{font-size:.76rem;margin-top:2px;line-height:1.18}
-    .doctor-rating-chip{font-size:.62rem;padding:2px 6px}
+    /* Horizontal Swipe Carousels with Dot Pagination (Apple / Petronas Mobile UX) */
+    .mobile-carousel-dots{display:flex!important;justify-content:center;align-items:center;gap:7px;margin:8px 0 4px}
+    .mobile-carousel-dots button{
+        width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#e4bfd1;
+        cursor:pointer;transition:width .22s ease,background .22s ease;
+    }
+    .mobile-carousel-dots button.is-active{width:22px;background:linear-gradient(90deg,#f43f8e,#d41c6b)}
 
-    /* 2x2 Impact Stats & Awards */
-    .impact-metrics-grid,.awards-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:10px}
-    .impact-stat,.award-card{padding:11px 10px;border-radius:14px;gap:4px}
+    .advantages-grid[data-mobile-carousel],
+    .awards-grid[data-mobile-carousel],
+    .team-grid[data-mobile-carousel]{
+        display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;
+        scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+        gap:10px!important;padding:2px 2px 6px!important;margin-bottom:2px!important;
+    }
+    .advantages-grid[data-mobile-carousel]::-webkit-scrollbar,
+    .awards-grid[data-mobile-carousel]::-webkit-scrollbar,
+    .team-grid[data-mobile-carousel]::-webkit-scrollbar{display:none}
+    .advantages-grid[data-mobile-carousel] .advantage-card,
+    .awards-grid[data-mobile-carousel] .award-card{
+        flex:0 0 78%!important;scroll-snap-align:center;padding:13px 13px!important;border-radius:16px;gap:6px;
+    }
+    .team-grid[data-mobile-carousel] .doctor-card{
+        flex:0 0 76%!important;scroll-snap-align:center;border-radius:16px;max-width:none!important;
+        display:flex;flex-direction:column;height:auto!important;
+    }
+    .team-grid[data-mobile-carousel] .doctor-photo{
+        height:auto!important;aspect-ratio:4/3.8!important;background-size:300% auto!important;flex:0 0 auto;
+    }
+    .team-grid[data-mobile-carousel] .doctor-caption{
+        padding:11px 12px!important;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex:1;
+    }
+    .team-grid[data-mobile-carousel] .doctor-caption span{font-size:9.5px;letter-spacing:.08em}
+    .team-grid[data-mobile-carousel] .doctor-caption h3{font-size:.92rem;margin-top:2px;line-height:1.18}
+    .team-grid[data-mobile-carousel] .doctor-rating-chip{font-size:.7rem;padding:3px 8px;flex-shrink:0}
+
+    /* 2x2 Impact Stats */
+    .impact-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:10px}
+    .impact-stat{padding:11px 10px;border-radius:14px;gap:4px}
     .impact-stat strong{font-size:1.25rem;margin-bottom:2px}
     .impact-stat span{font-size:.76rem}
     .impact-stat small{font-size:.66rem;line-height:1.3}
     .award-icon{width:30px;height:30px;border-radius:9px}
     .award-icon svg{width:15px;height:15px}
-    .award-card h3{font-size:.82rem}
-    .award-card p{font-size:.71rem;line-height:1.38}
+    .award-card h3{font-size:.86rem}
+    .award-card p{font-size:.74rem;line-height:1.4}
+    .advantage-icon{width:30px;height:30px;border-radius:9px}
+    .advantage-icon svg{width:15px;height:15px}
+    .advantage-card h3{font-size:.86rem;line-height:1.22}
+    .advantage-card p{font-size:.74rem;line-height:1.42}
 
     /* Compact Reviews, Map, FAQ, Finale & 2-Col Footer */
     .rating-pill-summary{padding:8px 12px;gap:8px;border-radius:14px;flex-wrap:wrap}

@@ -250,3 +250,12 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-station .measure-grid{gap:5px!important}
     .clinic-station .measure-grid strong{font-size:1rem!important}
 }
+
+/* Crisp table row alignment & sleeker laptop proportions (camera/sensor behavior untouched) */
+.clinic-station .arrivals-table{border-collapse:collapse!important}
+.clinic-station .arrivals-table th,.clinic-station .arrivals-table td{vertical-align:middle!important}
+@media(min-width:769px){
+    .clinic-station .station-header{padding:.6rem max(18px,2.5vw)!important}
+    .clinic-station main{padding:.8rem max(18px,2.5vw)!important}
+    .clinic-station .intro{margin-bottom:.55rem!important}
+}

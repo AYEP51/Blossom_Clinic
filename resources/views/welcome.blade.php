@@ -209,7 +209,7 @@
         <p>Unlike traditional paper clinics, every role—Patient, Reception Staff, Doctor, and Admin—stays synchronized in real time.</p>
     </div>
 
-    <div class="advantages-grid" data-reveal>
+    <div class="advantages-grid" data-reveal data-mobile-carousel="advantages">
         <article class="advantage-card" data-spotlight-card>
             <span class="advantage-icon"><i data-lucide="layers" aria-hidden="true"></i></span>
             <h3>Separate Outpatient &amp; Checkup Modes</h3>
@@ -240,6 +240,11 @@
             <h3>1-Page Overall Admin &amp; Invoice Print</h3>
             <p>Generate individual Flower-Seal patient statements or condense clinic-wide Doctor, Staff, and Admin logs onto 1 landscape page.</p>
         </article>
+    </div>
+    <div class="mobile-carousel-dots" data-carousel-dots="advantages" role="tablist" aria-label="Platform advantages slides">
+        @for ($i = 0; $i < 6; $i++)
+            <button type="button" class="{{ $i === 0 ? 'is-active' : '' }}" role="tab" aria-selected="{{ $i === 0 ? 'true' : 'false' }}" aria-label="Slide {{ $i + 1 }}"></button>
+        @endfor
     </div>
 
     @php
@@ -346,7 +351,7 @@
 </section>
 <section class="section-shell section-space" id="team">
     <div class="section-heading" data-reveal><div><span class="eyebrow">03 / The people behind your care</span><h2>A human connection.<br><em>At every step.</em></h2></div><p>Your consultation is assigned through the clinic queue. See your assigned doctor and room in your patient account after you are called.</p></div>
-    <div class="team-grid">
+    <div class="team-grid" data-mobile-carousel="doctors">
         @foreach ([
             ['Dr. Ilyana Farah', 'left', 'Preventive Health & Checkups', 'Room 1'],
             ['Dr. Arif Hakim', 'center', 'General Practice & Family Care', 'Room 2'],
@@ -362,6 +367,11 @@
                 <span class="doctor-rating-chip">5.0 ★</span>
             </div>
         </article>
+        @endforeach
+    </div>
+    <div class="mobile-carousel-dots" data-carousel-dots="doctors" role="tablist" aria-label="Doctor cards slides">
+        @foreach (['Dr. Ilyana Farah', 'Dr. Arif Hakim', 'Dr. Batrisya Sofea'] as $idx => $docName)
+            <button type="button" class="{{ $idx === 0 ? 'is-active' : '' }}" role="tab" aria-selected="{{ $idx === 0 ? 'true' : 'false' }}" aria-label="View {{ $docName }}"></button>
         @endforeach
     </div>
 </section>
@@ -397,7 +407,7 @@
         </div>
     </div>
 
-    <div class="awards-grid" data-reveal>
+    <div class="awards-grid" data-reveal data-mobile-carousel="awards">
         <article class="award-card">
             <span class="award-icon"><i data-lucide="award" aria-hidden="true"></i></span>
             <h3>Best Smart Digital Clinic</h3>
@@ -418,6 +428,11 @@
             <h3>Top Rated Privacy &amp; Service</h3>
             <p>PDPA-compliant reporting where sensitive screening tests remain confidential to Doctors &amp; Admin with official invoice seals.</p>
         </article>
+    </div>
+    <div class="mobile-carousel-dots" data-carousel-dots="awards" role="tablist" aria-label="Clinic awards slides">
+        @for ($i = 0; $i < 4; $i++)
+            <button type="button" class="{{ $i === 0 ? 'is-active' : '' }}" role="tab" aria-selected="{{ $i === 0 ? 'true' : 'false' }}" aria-label="Award slide {{ $i + 1 }}"></button>
+        @endfor
     </div>
 </section>
 
@@ -622,5 +637,52 @@
 </section>
 </main>
 <footer class="site-footer"><div class="footer-top"><a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>BlossomClinic<small>Bloom with love. Heal with heart.</small></span></a><div><h3>Explore</h3><a href="#care">Our care</a><a href="#team">Our team</a><a href="#journey">Your visit</a></div><div><h3>Your account</h3><a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a><a href="{{ $visitUrl }}">Book an appointment</a></div><div><h3>Visit Blossom</h3><p>{{ $clinicInfo['address'] }}</p><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $clinicInfo['name'] }}</span><span>For urgent medical concerns, seek urgent medical care.</span><a href="#main">Back to top ↑</a></div></footer>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-mobile-carousel]').forEach((track) => {
+        const key = track.getAttribute('data-mobile-carousel');
+        const dotsWrap = document.querySelector(`[data-carousel-dots="${key}"]`);
+        if (!dotsWrap) return;
+        const dots = [...dotsWrap.querySelectorAll('button')];
+        const slides = [...track.children].filter((el) => el.nodeType === 1);
+        const setActive = (index) => {
+            dots.forEach((dot, i) => {
+                const active = i === index;
+                dot.classList.toggle('is-active', active);
+                dot.setAttribute('aria-selected', String(active));
+            });
+        };
+        dots.forEach((dot, idx) => {
+            dot.addEventListener('click', () => {
+                const target = slides[idx];
+                if (!target) return;
+                const left = Math.max(0, target.offsetLeft - track.offsetLeft - (track.clientWidth - target.clientWidth) / 2);
+                track.scrollTo({ left, behavior: 'smooth' });
+                setActive(idx);
+            });
+        });
+        let ticking = false;
+        track.addEventListener('scroll', () => {
+            if (ticking) return;
+            ticking = true;
+            window.requestAnimationFrame(() => {
+                const center = track.scrollLeft + track.clientWidth / 2;
+                let closest = 0;
+                let bestDist = Infinity;
+                slides.forEach((slide, idx) => {
+                    const slideCenter = (slide.offsetLeft - track.offsetLeft) + slide.clientWidth / 2;
+                    const dist = Math.abs(slideCenter - center);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        closest = idx;
+                    }
+                });
+                setActive(closest);
+                ticking = false;
+            });
+        }, { passive: true });
+    });
+});
+</script>
 </body>
 </html>
