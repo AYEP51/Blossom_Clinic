@@ -303,3 +303,9 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.36rem .38rem!important;font-size:.7rem!important}
     .clinic-station .arrivals-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+@media(max-width:380px){
+    .clinic-station .staff-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+    .clinic-station .screening-row-2{grid-template-columns:1fr 1fr!important;gap:.35rem!important}
+    .clinic-station .measure-grid strong{font-size:.86rem!important}
+    .clinic-station .queue-overview strong{font-size:.88rem!important}
+}
