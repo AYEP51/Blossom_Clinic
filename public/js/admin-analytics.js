@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const inspector = root.querySelector('[data-admin-inspector]');
     const periodButtons = Array.from(root.querySelectorAll('[data-period]'));
     const legendButtons = Array.from(root.querySelectorAll('[data-admin-series]'));
+    const resetBtn = root.querySelector('[data-admin-series-reset]');
     if (!stage || !svg || !tooltip || !inspector) return;
 
     const NS = 'http://www.w3.org/2000/svg';
@@ -30,9 +31,13 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     let currentPeriod = 'day';
-    let isolatedSeries = null;
+    const selectedSeries = new Set();
     let selectedIndex = null;
     let hoverVisible = false;
+
+    const hasFilter = () => selectedSeries.size > 0;
+    const isDimmedSeries = (key) => hasFilter() && !selectedSeries.has(key);
+    const isHighlightedSeries = (key) => hasFilter() && selectedSeries.has(key);
 
     const el = (tag, attrs = {}, text = null) => {
         const node = document.createElementNS(NS, tag);
@@ -300,8 +305,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Bars: Collected (revenue) & Expenses
         const barW = Math.max(3, Math.min(14, (plotW / Math.max(1, rows.length)) * 0.34));
-        const revDim = isolatedSeries && isolatedSeries !== 'revenue';
-        const expDim = isolatedSeries && isolatedSeries !== 'expenses';
+        const revDim = isDimmedSeries('revenue');
+        const expDim = isDimmedSeries('expenses');
         rows.forEach((r, idx) => {
             const cx = xAt(idx);
             const revY = yMoney(r.revenue);
@@ -327,19 +332,19 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Area under Profit line
-        if (!isolatedSeries || isolatedSeries === 'profit') {
+        if (!isDimmedSeries('profit')) {
             const profitPts = rows.map((r, idx) => `${xAt(idx).toFixed(1)},${yMoney(r.profit).toFixed(1)}`).join(' ');
             svg.append(el('polygon', {
                 points: `${xAt(0).toFixed(1)},${yZero.toFixed(1)} ${profitPts} ${xAt(rows.length - 1).toFixed(1)},${yZero.toFixed(1)}`,
                 fill: 'url(#adminProfitFill)',
-                opacity: isolatedSeries === 'profit' ? 1 : 0.8,
+                opacity: isHighlightedSeries('profit') ? 1 : 0.8,
             }));
         }
 
         // Line series (Profit, Unpaid, Completed, Pending, Cancelled)
         SERIES.filter((s) => s.type === 'line').forEach((s) => {
-            const isDim = isolatedSeries && isolatedSeries !== s.key;
-            const isHi = isolatedSeries === s.key;
+            const isDim = isDimmedSeries(s.key);
+            const isHi = isHighlightedSeries(s.key);
             const coords = rows.map((r, idx) => [
                 xAt(idx),
                 s.axis === 'money' ? yMoney(r[s.key]) : yCount(r[s.key]),
@@ -449,17 +454,44 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const syncLegendState = () => {
+        const filtering = hasFilter();
+        if (resetBtn) {
+            resetBtn.classList.toggle('is-selected', !filtering);
+            resetBtn.setAttribute('aria-pressed', !filtering ? 'true' : 'false');
+        }
+        legendButtons.forEach((b) => {
+            const key = b.dataset.adminSeries;
+            const active = selectedSeries.has(key);
+            b.classList.toggle('is-selected', active);
+            b.classList.toggle('is-dimmed', filtering && !active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    };
+
     legendButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
             const key = btn.dataset.adminSeries;
-            isolatedSeries = isolatedSeries === key ? null : key;
-            legendButtons.forEach((b) => {
-                b.classList.toggle('is-selected', isolatedSeries === b.dataset.adminSeries);
-                b.classList.toggle('is-dimmed', Boolean(isolatedSeries && isolatedSeries !== b.dataset.adminSeries));
-            });
+            if (!key) return;
+            if (selectedSeries.has(key)) {
+                selectedSeries.delete(key);
+            } else {
+                selectedSeries.add(key);
+            }
+            syncLegendState();
             render();
         });
     });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            selectedSeries.clear();
+            syncLegendState();
+            render();
+        });
+    }
+
+    syncLegendState();
 
     stage.addEventListener('mouseleave', () => {
         hoverVisible = false;

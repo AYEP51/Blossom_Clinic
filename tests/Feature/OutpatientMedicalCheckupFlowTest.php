@@ -416,7 +416,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.reports.print-overall'))
             ->assertOk()
-            ->assertSee('size: A4 portrait')
+            ->assertSee('size: A4 landscape')
             ->assertSee('Single-Page Print Edition')
             ->assertSee('Dr Arif')
             ->assertSee('Nurse Mei');

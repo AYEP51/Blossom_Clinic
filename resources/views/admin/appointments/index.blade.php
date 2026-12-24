@@ -146,7 +146,7 @@
                                                                     <td class="nowrap-cell">{{ $appointment->appointment_date->format('d M Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
                                                                     <td><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
                                                                     <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
-                                                                    <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
+                                                                    <td class="cell-wrap">{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
                                                                     <td>
                                                                         @if ($appointment->payment)
                                                                             <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong><br>

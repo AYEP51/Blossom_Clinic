@@ -6,7 +6,7 @@
 
 @section('content')
     <script src="{{ asset('js/admin-flow.js') }}" defer></script>
-    <script src="{{ asset('js/admin-analytics.js') }}" defer></script>
+    <script src="{{ asset('js/admin-analytics.js') }}?v={{ filemtime(public_path('js/admin-analytics.js')) }}" defer></script>
     @php
         $totalServiceVisits = max(1, ($outpatientTotalCount ?? 0) + ($medicalCheckupTotalCount ?? 0));
         $outpatientPct = (int) round((($outpatientTotalCount ?? 0) / $totalServiceVisits) * 100);
@@ -106,16 +106,17 @@
             </div>
 
             <div class="doc-chart-toolbar">
-                <div class="doc-legend-pills" aria-label="Click to highlight a specific data series">
-                    <button type="button" class="doc-legend-pill" data-admin-series="revenue"><i style="background:#e11d74;"></i> Collected (RM)</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="expenses"><i style="background:#f59e0b;"></i> Expenses (RM)</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="profit"><i style="background:#10b981;"></i> Net Profit (RM)</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="unpaid_amount"><i style="background:#8b5cf6;"></i> Unpaid (RM)</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="completed"><i style="background:#0d9488;"></i> Completed</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="pending"><i style="background:#0284c7;"></i> Pending</button>
-                    <button type="button" class="doc-legend-pill" data-admin-series="cancelled"><i style="background:#ef4444;"></i> Cancelled</button>
+                <div class="doc-legend-pills" aria-label="Toggle one or more data series to compare">
+                    <button type="button" class="doc-legend-pill is-reset is-selected" data-admin-series-reset aria-pressed="true">All</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="revenue" aria-pressed="false"><i style="background:#e11d74;"></i> Collected (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="expenses" aria-pressed="false"><i style="background:#f59e0b;"></i> Expenses (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="profit" aria-pressed="false"><i style="background:#10b981;"></i> Net Profit (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="unpaid_amount" aria-pressed="false"><i style="background:#8b5cf6;"></i> Unpaid (RM)</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="completed" aria-pressed="false"><i style="background:#0d9488;"></i> Completed</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="pending" aria-pressed="false"><i style="background:#0284c7;"></i> Pending</button>
+                    <button type="button" class="doc-legend-pill" data-admin-series="cancelled" aria-pressed="false"><i style="background:#ef4444;"></i> Cancelled</button>
                 </div>
-                <span class="muted" style="font-size:.69rem;">Move cursor / touch any point to highlight full details</span>
+                <span class="muted" style="font-size:.69rem;">Click multiple pills to compare · Hover/touch graph for details</span>
             </div>
 
             <div class="admin-chart-stage" data-admin-chart-stage>

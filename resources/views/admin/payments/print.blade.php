@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Blossom Clinic · Payment &amp; Profit Statement</title>
     <style>
-        @page { size: A4 portrait; margin: 6mm; }
+        @page { size: A4 landscape; margin: 5mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
@@ -67,10 +67,14 @@
         }
         @media print {
             .toolbar { display: none !important; }
-            .sheet { padding: 0; }
-            body { zoom: 0.90; }
-            .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-            .split-2 { grid-template-columns: 1fr; }
+            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.6px; line-height: 1.24; }
+            .sheet { width: 100%; max-width: 100%; margin: 0; padding: 0; }
+            .kpi-strip { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 5px !important; }
+            .split-2 { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+            table { width: 100% !important; table-layout: auto !important; }
+            th, td { padding: 2.5px 4px !important; font-size: 7.2px !important; }
+            th { font-size: 7px !important; }
+            tr { break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
 </head>

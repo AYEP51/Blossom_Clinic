@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Blossom Clinic · Comprehensive Overall Report</title>
     <style>
-        @page { size: A4 portrait; margin: 6mm; }
+        @page { size: A4 landscape; margin: 5mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
@@ -101,10 +101,15 @@
         }
         @media print {
             .toolbar { display: none !important; }
-            .sheet { padding: 0; }
-            body { zoom: 0.90; }
-            .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-            .split-grid { grid-template-columns: 1fr; }
+            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.4px; line-height: 1.24; }
+            .sheet { width: 100%; max-width: 100%; margin: 0; padding: 0; }
+            .kpi-strip { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; gap: 4px !important; }
+            .split-grid { grid-template-columns: 1.25fr 1fr 1fr !important; gap: 6px !important; }
+            table { width: 100% !important; table-layout: auto !important; }
+            th, td { padding: 2px 3.5px !important; font-size: 7px !important; }
+            th { font-size: 6.8px !important; }
+            td.wrap { max-width: 155px !important; }
+            tr { break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
 </head>
@@ -299,7 +304,7 @@
                         <th>Staff</th>
                         <th>Vitals (H/W/BMI/T)</th>
                         <th>Screening (BP · SpO2 · Blood · Kidney · Eye)</th>
-                        <th>Diagnosis &amp; Medicine</th>
+                        <th>Diagnosis &amp; Medication</th>
                         <th class="nowrap">Follow-Up</th>
                         <th class="nowrap">Method</th>
                         <th class="nowrap">Pay</th>

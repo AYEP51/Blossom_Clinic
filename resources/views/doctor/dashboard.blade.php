@@ -5,7 +5,7 @@
 @section('page_title', 'Doctor Workroom')
 
 @section('content')
-    <script src="{{ asset('js/doctor-analytics.js') }}" defer></script>
+    <script src="{{ asset('js/doctor-analytics.js') }}?v={{ filemtime(public_path('js/doctor-analytics.js')) }}" defer></script>
     @php
         $hour = now()->hour;
         $timeGreeting = $hour < 12 ? 'Good Morning' : ($hour < 18 ? 'Good Afternoon' : 'Good Evening');
@@ -97,14 +97,15 @@
                 </div>
 
                 <div class="doc-chart-toolbar">
-                    <div class="doc-legend-pills" aria-label="Highlight a graph line">
-                        <button type="button" class="doc-legend-pill" data-doc-series="profit"><i style="background:#10b981;"></i> Profit (RM)</button>
-                        <button type="button" class="doc-legend-pill" data-doc-series="completed"><i style="background:#e11d74;"></i> Completed</button>
-                        <button type="button" class="doc-legend-pill" data-doc-series="pending"><i style="background:#0284c7;"></i> Pending</button>
-                        <button type="button" class="doc-legend-pill" data-doc-series="unpaid"><i style="background:#f59e0b;"></i> Unpaid</button>
-                        <button type="button" class="doc-legend-pill" data-doc-series="cancelled"><i style="background:#ef4444;"></i> Cancelled</button>
+                    <div class="doc-legend-pills" aria-label="Toggle one or more graph lines to compare">
+                        <button type="button" class="doc-legend-pill is-reset is-selected" data-doc-series-reset aria-pressed="true">All</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="profit" aria-pressed="false"><i style="background:#10b981;"></i> Profit (RM)</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="completed" aria-pressed="false"><i style="background:#e11d74;"></i> Completed</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="pending" aria-pressed="false"><i style="background:#0284c7;"></i> Pending</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="unpaid" aria-pressed="false"><i style="background:#f59e0b;"></i> Unpaid</button>
+                        <button type="button" class="doc-legend-pill" data-doc-series="cancelled" aria-pressed="false"><i style="background:#ef4444;"></i> Cancelled</button>
                     </div>
-                    <span class="muted" style="font-size:.67rem;">Click a legend pill to highlight line</span>
+                    <span class="muted" style="font-size:.67rem;">Click multiple pills to compare lines</span>
                 </div>
 
                 <div class="doc-chart-wrap">

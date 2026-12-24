@@ -193,7 +193,7 @@
                                         @foreach ($group['items'] as $expense)
                                             <tr>
                                                 <td><strong>#{{ $expense->id }}</strong></td>
-                                                <td><strong>{{ $expense->title }}</strong>@if($expense->notes)<br><span class="muted">{{ $expense->notes }}</span>@endif</td>
+                                                <td class="cell-wrap"><strong>{{ $expense->title }}</strong>@if($expense->notes)<br><span class="muted">{{ $expense->notes }}</span>@endif</td>
                                                 <td><span class="status-pill pill-compact">{{ $expense->category }}</span></td>
                                                 <td>{{ $expense->expense_date->format('d M Y') }}</td>
                                                 <td>{{ $expense->recordedBy?->name ?? 'Clinic admin' }}</td>

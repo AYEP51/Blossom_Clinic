@@ -77,8 +77,8 @@
                                 <td><span class="status-pill {{ $record->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $record->appointment?->serviceTypeLabel() ?? 'Outpatient' }}</span></td>
                                 <td><strong>#{{ $record->patient->id }}</strong></td>
                                 <td>{{ $record->patient->patient_name }}</td>
-                                <td>{{ $record->diagnosis }}</td>
-                                <td>{{ $record->medicine ?: '-' }}</td>
+                                <td class="cell-wrap">{{ $record->diagnosis }}</td>
+                                <td class="cell-wrap">{{ $record->medicine ?: '-' }}</td>
                                 <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
                                 <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
                                 <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>

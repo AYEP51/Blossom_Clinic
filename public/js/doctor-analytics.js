@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const readout = root.querySelector('[data-doc-readout]');
     const periodButtons = Array.from(root.querySelectorAll('[data-doc-period]'));
     const legendButtons = Array.from(root.querySelectorAll('[data-doc-series]'));
+    const resetBtn = root.querySelector('[data-doc-series-reset]');
     if (!svg || !readout) return;
 
     const SERIES = [
@@ -35,8 +36,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const NS = 'http://www.w3.org/2000/svg';
 
     let currentPeriod = 'day';
-    let isolatedSeries = null;
+    const selectedSeries = new Set();
     let selectedIndex = null;
+
+    const hasFilter = () => selectedSeries.size > 0;
+    const isDimmedSeries = (key) => hasFilter() && !selectedSeries.has(key);
+    const isHighlightedSeries = (key) => hasFilter() && selectedSeries.has(key);
 
     const el = (tag, attrs = {}, text = null) => {
         const node = document.createElementNS(NS, tag);
@@ -59,15 +64,15 @@ document.addEventListener('DOMContentLoaded', () => {
         readout.append(dateEl);
 
         const chips = [
-            ['is-profit', `Profit: ${fmtRM(point.profit)}`],
-            ['is-completed', `Completed: ${point.completed}`],
-            ['is-pending', `Pending: ${point.pending}`],
-            ['is-unpaid', `Unpaid: ${point.unpaid}`],
-            ['is-cancelled', `Cancelled: ${point.cancelled}`],
+            ['profit', 'is-profit', `Profit: ${fmtRM(point.profit)}`],
+            ['completed', 'is-completed', `Completed: ${point.completed}`],
+            ['pending', 'is-pending', `Pending: ${point.pending}`],
+            ['unpaid', 'is-unpaid', `Unpaid: ${point.unpaid}`],
+            ['cancelled', 'is-cancelled', `Cancelled: ${point.cancelled}`],
         ];
-        chips.forEach(([cls, text]) => {
+        chips.forEach(([key, cls, text]) => {
             const chip = document.createElement('span');
-            chip.className = `doc-readout-chip ${cls}`;
+            chip.className = `doc-readout-chip ${cls}${isDimmedSeries(key) ? ' is-dimmed' : ''}`;
             chip.textContent = text;
             readout.append(chip);
         });
@@ -146,14 +151,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Straight-line series polylines & data nodes
         SERIES.forEach((s) => {
-            const isDimmed = isolatedSeries && isolatedSeries !== s.key;
-            const isHighlighted = isolatedSeries === s.key;
+            const isDimmed = isDimmedSeries(s.key);
+            const isHighlighted = isHighlightedSeries(s.key);
             const coords = points.map((p, idx) => [
                 xAt(idx),
                 s.axis === 'profit' ? yProfit(p[s.key]) : yCount(p[s.key]),
             ]);
 
-            if (isHighlighted || !isolatedSeries) {
+            if (!isDimmed) {
                 svg.append(el('polyline', {
                     points: coords.map((c) => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' '),
                     fill: 'none',
@@ -170,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 fill: 'none',
                 stroke: s.color,
                 'stroke-width': isHighlighted ? 2.8 : 2,
-                'stroke-opacity': isDimmed ? 0.16 : 1,
+                'stroke-opacity': isDimmed ? 0.14 : 1,
                 'stroke-linejoin': 'round',
                 'stroke-linecap': 'round',
             }));
@@ -184,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     fill: isSel ? s.color : '#fff',
                     stroke: s.color,
                     'stroke-width': isSel ? 2 : 1.6,
-                    opacity: isDimmed ? 0.16 : 1,
+                    opacity: isDimmed ? 0.14 : 1,
                 }));
             });
         });
@@ -225,17 +230,43 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const syncLegendState = () => {
+        const filtering = hasFilter();
+        if (resetBtn) {
+            resetBtn.classList.toggle('is-selected', !filtering);
+            resetBtn.setAttribute('aria-pressed', !filtering ? 'true' : 'false');
+        }
+        legendButtons.forEach((b) => {
+            const key = b.dataset.docSeries;
+            const active = selectedSeries.has(key);
+            b.classList.toggle('is-selected', active);
+            b.classList.toggle('is-dimmed', filtering && !active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    };
+
     legendButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
             const key = btn.dataset.docSeries;
-            isolatedSeries = isolatedSeries === key ? null : key;
-            legendButtons.forEach((b) => {
-                b.classList.toggle('is-selected', isolatedSeries === b.dataset.docSeries);
-                b.classList.toggle('is-dimmed', Boolean(isolatedSeries && isolatedSeries !== b.dataset.docSeries));
-            });
+            if (!key) return;
+            if (selectedSeries.has(key)) {
+                selectedSeries.delete(key);
+            } else {
+                selectedSeries.add(key);
+            }
+            syncLegendState();
             render();
         });
     });
 
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            selectedSeries.clear();
+            syncLegendState();
+            render();
+        });
+    }
+
+    syncLegendState();
     render();
 });

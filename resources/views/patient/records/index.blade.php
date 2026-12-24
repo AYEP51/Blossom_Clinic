@@ -39,7 +39,7 @@
                             <td class="nowrap-cell"><strong>{{ $record->record_date->format('d M Y') }}</strong></td>
                             <td class="nowrap-cell"><span class="status-pill pill-compact {{ $record->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $record->appointment?->serviceTypeLabel() ?? 'Outpatient' }}</span></td>
                             <td>{{ $record->doctor->doctor_name }}<br><span class="muted">{{ $record->doctor->specialization }}</span></td>
-                            <td><strong>{{ $record->diagnosis }}</strong><br><span class="muted">{{ $record->medicine ?: 'No medicine prescribed' }}</span></td>
+                            <td class="cell-wrap"><strong>{{ $record->diagnosis }}</strong><br><span class="muted">{{ $record->medicine ?: 'No medication prescribed' }}</span></td>
                             <td class="nowrap-cell">{{ $record->appointment?->displayHeight() ?? '—' }} · {{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}<br><span class="muted">BMI {{ $record->appointment?->displayBmi() ?? '—' }}</span></td>
                             <td class="nowrap-cell">{{ $record->follow_up_date?->format('d M Y') ?? $record->follow_up_at?->format('d M Y') ?? '—' }}</td>
                             <td class="action-bar nowrap-cell">
