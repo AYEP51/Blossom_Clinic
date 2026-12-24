@@ -301,7 +301,8 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-station input[data-instant-search]{height:34px!important;min-height:34px!important;max-height:34px!important;font-size:.8rem!important;padding:4px 10px 4px 30px!important;transition:none!important}
     .clinic-station :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){font-size:.8rem!important;min-height:34px!important;padding:4px 8px!important}
     .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.36rem .38rem!important;font-size:.7rem!important}
-    .clinic-station .arrivals-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .clinic-station .arrivals-table-wrap{max-width:100%;max-height:340px!important;overflow-y:auto!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+    .clinic-station .arrivals-table thead th{position:sticky;top:0;z-index:2;background:#fff0f6}
 }
 @media(max-width:380px){
     .clinic-station .staff-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}

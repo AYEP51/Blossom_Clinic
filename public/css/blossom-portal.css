@@ -1803,3 +1803,224 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
         border-radius:9px!important;
     }
 }
+
+/* ========================================================================
+   REAL IPHONE/ANDROID FIXES FROM 25 USER SCREENSHOTS:
+   1. Kill giant 200px tall search/select boxes (flex-basis -> height bug!)
+   2. Fix Qearch icon overlap (padding-left: 32px after generic input rule)
+   3. Fix iOS date/month input protruding past card border
+   4. Symmetrical KPI mini-card grids (zero orphan cards / zero fat stacks)
+   5. Keep mobile drawer compact so bottom Log Out button is always visible
+   6. 10-row scrollable phone lists with sticky headers (all 4 roles!)
+   ======================================================================== */
+
+@media(max-width:1024px){
+    .clinic-portal .sidebar{
+        padding:10px 10px!important;
+        gap:4px!important;
+        display:flex!important;
+        flex-direction:column!important;
+    }
+    .clinic-portal .sidebar-heading{padding-bottom:8px!important;margin-bottom:4px!important}
+    .clinic-portal .nav-list{gap:2px!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+    .clinic-portal .nav-link{min-height:34px!important;padding:6px 10px!important;font-size:.8rem!important;margin:0!important;border-radius:10px!important}
+    .clinic-portal .sidebar-footer-card,
+    .clinic-portal .sidebar-blossom-motif{display:none!important}
+    .clinic-portal .sidebar-logout-form{margin-top:auto!important;padding-top:6px!important;border-top:1px solid #f2dce7!important;flex:0 0 auto!important}
+}
+
+@media(max-width:767px){
+    /* 1. Kill flex-basis height explosion inside .search-form on phone */
+    .clinic-portal .search-form,
+    .clinic-portal .search-form.search-bar-wide{
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:5px!important;
+        align-items:center!important;
+        margin-bottom:8px!important;
+        flex-direction:unset!important;
+    }
+    /* Simple single-input + button search bar stays on ONE sleek row */
+    .clinic-portal .search-form:has(> .search-input-wrap):not(:has(select)):not(:has(input[type="date"])){
+        grid-template-columns:minmax(0,1fr) auto!important;
+    }
+    .clinic-portal .search-form > .search-input-wrap,
+    .clinic-portal .search-form > input[type="search"],
+    .clinic-portal .search-form > input[name="search"],
+    .clinic-portal .search-form > input[name="user_name"]{
+        grid-column:1 / -1!important;
+        flex:0 0 auto!important;
+        width:100%!important;
+        min-width:0!important;
+    }
+    .clinic-portal .search-form:has(> .search-input-wrap):not(:has(select)):not(:has(input[type="date"])) > .search-input-wrap{
+        grid-column:1 / 2!important;
+    }
+    .clinic-portal .search-form > select,
+    .clinic-portal .search-form > input[type="date"],
+    .clinic-portal .search-form > input[type="month"],
+    .clinic-portal .search-form > input:not([type=checkbox]):not([type=radio]):not([type=hidden]){
+        flex:0 0 auto!important;
+        width:100%!important;
+        min-width:0!important;
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+        padding:4px 8px!important;
+        font-size:.76rem!important;
+        line-height:1.2!important;
+        border-radius:9px!important;
+        box-sizing:border-box!important;
+    }
+    .clinic-portal .search-form > .btn,
+    .clinic-portal .search-form > button[type="submit"]{
+        grid-column:1 / -1!important;
+        flex:0 0 auto!important;
+        width:100%!important;
+        height:32px!important;
+        min-height:32px!important;
+        padding:0 12px!important;
+        font-size:.74rem!important;
+        justify-content:center!important;
+    }
+    .clinic-portal .search-form:has(> .search-input-wrap):not(:has(select)):not(:has(input[type="date"])) > .btn,
+    .clinic-portal .search-form:has(> .search-input-wrap):not(:has(select)):not(:has(input[type="date"])) > button[type="submit"]{
+        grid-column:2 / 3!important;
+        width:auto!important;
+    }
+
+    /* 2. Fix overlapping magnifying glass icon ("Qearch...") */
+    .clinic-portal .search-input-wrap{
+        position:relative!important;
+        display:flex!important;
+        align-items:center!important;
+        flex:0 0 auto!important;
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+    }
+    .clinic-portal .search-input-wrap > svg,
+    .clinic-portal .search-input-wrap > i{
+        position:absolute!important;
+        left:10px!important;
+        top:50%!important;
+        transform:translateY(-50%)!important;
+        width:14px!important;
+        height:14px!important;
+        pointer-events:none!important;
+        z-index:2!important;
+    }
+    .clinic-portal .search-input-wrap > input,
+    .clinic-portal .search-form .search-input-wrap > input,
+    .clinic-portal .search-form input[data-instant-search]{
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+        width:100%!important;
+        padding:4px 10px 4px 32px!important;
+        font-size:.76rem!important;
+        border-radius:9px!important;
+        box-sizing:border-box!important;
+        flex:0 0 auto!important;
+    }
+
+    /* 3. Fix iOS Safari date/month inputs protruding past card borders */
+    .clinic-portal input[type="date"],
+    .clinic-portal input[type="month"],
+    .clinic-portal input[type="time"]{
+        -webkit-appearance:none!important;
+        appearance:none!important;
+        display:block!important;
+        width:100%!important;
+        max-width:100%!important;
+        min-width:0!important;
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+        padding:4px 8px!important;
+        box-sizing:border-box!important;
+        text-align:left!important;
+    }
+
+    /* 4. Symmetrical KPI Grids across ALL pages (.admin-grid, .doctor-grid, .kpi-strip, .kpi-strip-slim) */
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim){
+        display:grid!important;
+        gap:5px!important;
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(3):last-child),
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(6):last-child){
+        grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(4):last-child){
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(5):last-child),
+    .clinic-portal .kpi-strip-slim.kpi-strip-5{
+        grid-template-columns:repeat(6,minmax(0,1fr))!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(5):last-child) > :nth-child(-n+3),
+    .clinic-portal .kpi-strip-slim.kpi-strip-5 > :nth-child(-n+3){
+        grid-column:span 2!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim):has(> :nth-child(5):last-child) > :nth-child(n+4),
+    .clinic-portal .kpi-strip-slim.kpi-strip-5 > :nth-child(n+4){
+        grid-column:span 3!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) > .metric-card{
+        padding:6px 7px!important;
+        gap:4px!important;
+        border-radius:10px!important;
+        min-height:0!important;
+        min-width:0!important;
+        flex-direction:column!important;
+        align-items:flex-start!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) .metric-icon{
+        width:22px!important;height:22px!important;flex:0 0 22px!important;border-radius:6px!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) .metric-icon svg{width:12px!important;height:12px!important}
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) .metric-value{
+        font-size:.82rem!important;line-height:1.12!important;letter-spacing:-.02em!important;
+    }
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) .muted{font-size:.6rem!important;line-height:1.15!important}
+    .clinic-portal :is(.admin-grid,.doctor-grid,.kpi-strip,.kpi-strip-slim) small{font-size:.56rem!important;line-height:1.15!important}
+
+    /* Fix Doctor queue filter buttons into slim 1-row pills */
+    .clinic-portal .doctor-queue-controls,
+    .clinic-portal .action-bar{gap:5px!important;flex-wrap:wrap!important}
+    .clinic-portal .btn{padding:6px 10px!important;font-size:.73rem!important;min-height:30px!important;line-height:1.2!important}
+
+    /* Fix Admin chart inspector sub-cards so values stay on 1 neat line */
+    .clinic-portal .admin-inspector{grid-template-columns:1fr!important;gap:6px!important}
+    .clinic-portal .admin-inspector-row{white-space:normal!important;gap:6px!important;font-size:.72rem!important}
+
+    /* 6. 10-Row Scrollable Slim Lists on Phone with Sticky Header (ALL roles) */
+    .clinic-portal .table-wrap:not(.no-scroll-cap){
+        max-height:360px!important;
+        overflow-y:auto!important;
+        overflow-x:auto!important;
+        -webkit-overflow-scrolling:touch!important;
+        border-radius:11px!important;
+    }
+    .clinic-portal .table-wrap:not(.no-scroll-cap) .data-table thead th{
+        position:sticky!important;
+        top:0!important;
+        z-index:2!important;
+        background:#fff0f6!important;
+    }
+    .clinic-portal .table-wrap:not(.no-scroll-cap) .data-table th{
+        padding:5px 6px!important;
+        font-size:.58rem!important;
+        white-space:nowrap!important;
+    }
+    .clinic-portal .table-wrap:not(.no-scroll-cap) .data-table td{
+        padding:4px 6px!important;
+        font-size:.68rem!important;
+        line-height:1.24!important;
+    }
+    .clinic-portal .table-wrap:not(.no-scroll-cap) .status-pill{
+        padding:2px 6px!important;
+        font-size:.6rem!important;
+    }
+}

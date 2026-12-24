@@ -269,6 +269,51 @@ motion.add('(prefers-reduced-motion: no-preference)', () => {
         });
     }
 
+    // Subtle parallax depth on hero visual stage card.
+    const heroCard = document.querySelector('.hero-visual-stage');
+    if (heroCard) {
+        gsap.to(heroCard, {
+            y: -26,
+            ease: 'none',
+            scrollTrigger: {
+                trigger: '.hero',
+                start: 'top top',
+                end: 'bottom top',
+                scrub: 0.9,
+            },
+        });
+    }
+
+    // Pinned Horizontal Scroll Care & IoT Showcase (desktop only; native swipe on mobile/tablet).
+    const pinnedSection = document.querySelector('[data-pinned-horizontal]');
+    const pinnedTrack = pinnedSection?.querySelector('[data-pinned-track]');
+    const pinnedProgress = pinnedSection?.querySelector('[data-pinned-progress]');
+    if (pinnedSection && pinnedTrack && window.matchMedia('(min-width: 1025px)').matches) {
+        const getScrollDistance = () => {
+            const viewport = pinnedTrack.parentElement;
+            if (!viewport) return 0;
+            return Math.max(0, pinnedTrack.scrollWidth - viewport.clientWidth + 16);
+        };
+        gsap.to(pinnedTrack, {
+            x: () => -getScrollDistance(),
+            ease: 'none',
+            scrollTrigger: {
+                trigger: pinnedSection,
+                start: 'top top+=72',
+                end: () => `+=${Math.max(420, getScrollDistance())}`,
+                pin: true,
+                scrub: 0.7,
+                anticipatePin: 1,
+                invalidateOnRefresh: true,
+                onUpdate: (self) => {
+                    if (pinnedProgress) {
+                        pinnedProgress.style.width = `${Math.max(12, Math.round(self.progress * 100))}%`;
+                    }
+                },
+            },
+        });
+    }
+
     return () => {
         gsap.ticker.remove(tick);
         lenis.destroy();

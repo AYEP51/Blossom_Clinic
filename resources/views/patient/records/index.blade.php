@@ -27,7 +27,7 @@
                         <th>Report Date</th>
                         <th>Visit Type</th>
                         <th>Doctor</th>
-                        <th>Diagnosis &amp; Medicine</th>
+                        <th>Diagnosis &amp; Medication</th>
                         <th>Body Metrics</th>
                         <th>Follow-Up</th>
                         <th>Report</th>

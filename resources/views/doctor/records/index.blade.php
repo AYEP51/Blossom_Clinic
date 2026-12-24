@@ -63,7 +63,7 @@
                             <th>Patient ID</th>
                             <th>Patient</th>
                             <th>Diagnosis</th>
-                            <th>Medicine</th>
+                            <th>Medication</th>
                             <th>Height</th><th>Weight</th><th>BMI</th><th>Temp</th>
                             <th>Fee (RM)</th>
                             <th>Follow-Up</th>

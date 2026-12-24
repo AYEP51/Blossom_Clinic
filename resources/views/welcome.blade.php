@@ -550,6 +550,55 @@
     </div>
 </section>
 
+<section class="pinned-scroll-section" id="care-horizontal-showcase" data-pinned-horizontal aria-label="Blossom Clinic interactive horizontal scroll journey">
+    <div class="pinned-scroll-inner section-shell">
+        <div class="pinned-scroll-head">
+            <div>
+                <span class="eyebrow">Interactive Tour · Scroll Down or Swipe</span>
+                <h2>From booking to <em>Flower-Seal report.</em></h2>
+            </div>
+            <div class="pinned-progress-wrap" aria-hidden="true">
+                <span class="pinned-progress-label">Scroll journey</span>
+                <div class="pinned-progress-bar"><span data-pinned-progress></span></div>
+            </div>
+        </div>
+        <div class="pinned-track-viewport">
+            <div class="pinned-track" data-pinned-track>
+                <article class="pinned-card" data-parallax-card>
+                    <span class="pinned-step-num">01</span>
+                    <span class="pinned-icon"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
+                    <h3>Independent 2-Hour Slots</h3>
+                    <p>Seven separate 2-hour booking windows (8 AM – 10 PM). Each window accepts up to 10 patients independently.</p>
+                </article>
+                <article class="pinned-card" data-parallax-card>
+                    <span class="pinned-step-num">02</span>
+                    <span class="pinned-icon"><i data-lucide="scan-qr-code" aria-hidden="true"></i></span>
+                    <h3>ESP32-CAM Live Check-In</h3>
+                    <p>Flash your booking QR within your slot window. Reception camera verifies instantly and issues A001+ or B001+.</p>
+                </article>
+                <article class="pinned-card" data-parallax-card>
+                    <span class="pinned-step-num">03</span>
+                    <span class="pinned-icon"><i data-lucide="ruler" aria-hidden="true"></i></span>
+                    <h3>Smart IoT Height &amp; Weight</h3>
+                    <p>Ultrasonic and load-cell station syncs readings live to Supabase so phone, laptop, and doctor stay in sync.</p>
+                </article>
+                <article class="pinned-card" data-parallax-card>
+                    <span class="pinned-step-num">04</span>
+                    <span class="pinned-icon"><i data-lucide="heart-pulse" aria-hidden="true"></i></span>
+                    <h3>11-Stage Screening &amp; Care</h3>
+                    <p>Vital signs, blood test, urine kidney check, eye test, doctor consultation, and medication tracked cleanly.</p>
+                </article>
+                <article class="pinned-card" data-parallax-card>
+                    <span class="pinned-step-num">05</span>
+                    <span class="pinned-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+                    <h3>FPX TAC &amp; Portrait PDF</h3>
+                    <p>Complete simulated FPX authorization and view or download crisp 1-page portrait Flower-Seal clinical reports.</p>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+
 <section class="section-shell section-space" id="visit">
     <div class="section-heading" data-reveal><div><span class="eyebrow">06 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Clinic contact details and live Google Maps integrated seamlessly inside one card so you can navigate straight to reception.</p></div>
 

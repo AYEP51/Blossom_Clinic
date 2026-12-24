@@ -587,3 +587,53 @@ p{font-size:14.5px;line-height:1.62}
     .cap-demo-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
     .compare-strip{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* Pinned Horizontal Scroll Care & IoT Showcase (GSAP desktop pin + native mobile swipe) */
+.pinned-scroll-section{
+    position:relative;
+    width:100%;
+    overflow-x:clip;
+    padding:42px 0;
+    background:linear-gradient(180deg,rgba(255,244,249,.65) 0%,rgba(255,255,255,.92) 100%);
+    border-block:1px solid #f2dce7;
+}
+.pinned-scroll-inner{display:grid;gap:20px}
+.pinned-scroll-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.pinned-scroll-head h2{margin:4px 0 0;font-size:clamp(1.45rem,2.6vw,2.15rem);line-height:1.15;color:#2f1c28}
+.pinned-scroll-head em{color:#be1460;font-style:italic}
+.pinned-progress-wrap{min-width:160px;display:grid;gap:5px}
+.pinned-progress-label{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8c6378}
+.pinned-progress-bar{height:5px;border-radius:999px;background:#f4d8e5;overflow:hidden}
+.pinned-progress-bar span{display:block;height:100%;width:12%;border-radius:999px;background:linear-gradient(90deg,#f43f8e 0%,#b52f67 100%)}
+.pinned-track-viewport{overflow:hidden;width:100%}
+.pinned-track{display:flex;gap:16px;will-change:transform}
+.pinned-card{
+    flex:0 0 310px;
+    background:#fff;
+    border:1.5px solid #f2dce7;
+    border-radius:18px;
+    padding:18px 18px 16px;
+    box-shadow:0 10px 26px rgba(190,20,96,.07);
+    display:grid;
+    gap:8px;
+    align-content:start;
+    position:relative;
+}
+.pinned-step-num{position:absolute;top:14px;right:16px;font-size:1.15rem;font-weight:800;color:#f3bfd6;font-variant-numeric:tabular-nums}
+.pinned-icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:#fff0f6;color:#c0266e}
+.pinned-icon svg{width:19px;height:19px}
+.pinned-card h3{margin:2px 0 0;font-size:.98rem;color:#2f1c28;line-height:1.25}
+.pinned-card p{margin:0;font-size:.82rem;color:#6f5563;line-height:1.45}
+
+@media(max-width:1024px){
+    .pinned-scroll-section{padding:22px 0}
+    .pinned-scroll-inner{gap:12px}
+    .pinned-track-viewport{overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+    .pinned-track-viewport::-webkit-scrollbar{display:none}
+    .pinned-track{gap:10px;transform:none!important}
+    .pinned-card{flex:0 0 min(78vw,255px);scroll-snap-align:start;padding:13px 14px;border-radius:14px}
+    .pinned-icon{width:32px;height:32px}
+    .pinned-card h3{font-size:.88rem}
+    .pinned-card p{font-size:.76rem;line-height:1.38}
+    .pinned-progress-wrap{display:none}
+}

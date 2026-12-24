@@ -187,35 +187,39 @@
 
         /* Compact portrait view on phones — full report visible without rotating */
         @media screen and (max-width: 767px) {
-            .print-page, .report-view-frame { padding: 6px !important; max-width: 100% !important; }
+            .print-page, .report-view-frame { padding: 4px !important; max-width: 100% !important; width: 100% !important; overflow: hidden !important; }
             .report-sheet.print-report {
-                padding: 8px 9px !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow: hidden !important;
+                padding: 7px 7px !important;
                 border-radius: 10px !important;
-                font-size: 9px !important;
-                line-height: 1.28 !important;
-            }
-            .report-sheet.print-report .report-header-wrap { padding-bottom: 6px !important; margin-bottom: 6px !important; }
-            .report-sheet.print-report .report-logo-cell { width: 78px !important; padding-right: 6px !important; }
-            .report-sheet.print-report .report-logo-img { width: 72px !important; height: 24px !important; }
-            .report-sheet.print-report .report-title { font-size: 12px !important; line-height: 1.2 !important; }
-            .report-sheet.print-report .report-subtitle { font-size: 8.2px !important; }
-            .report-sheet.print-report .report-meta { font-size: 8px !important; line-height: 1.28 !important; }
-            .report-sheet.print-report .report-table-box { margin-bottom: 6px !important; overflow: visible !important; }
-            .report-sheet.print-report table.data-table { width: 100% !important; table-layout: fixed !important; }
-            .report-sheet.print-report table.data-table th,
-            .report-sheet.print-report table.data-table td {
-                padding: 3px 4px !important;
                 font-size: 8.2px !important;
                 line-height: 1.24 !important;
+            }
+            .report-sheet.print-report .report-header-wrap { padding-bottom: 5px !important; margin-bottom: 5px !important; }
+            .report-sheet.print-report .report-logo-cell { width: 64px !important; padding-right: 5px !important; }
+            .report-sheet.print-report .report-logo-img { width: 60px !important; height: 20px !important; }
+            .report-sheet.print-report .report-title { font-size: 10.5px !important; line-height: 1.18 !important; }
+            .report-sheet.print-report .report-subtitle { font-size: 7.4px !important; line-height: 1.2 !important; }
+            .report-sheet.print-report .report-meta { font-size: 7.2px !important; line-height: 1.24 !important; }
+            .report-sheet.print-report .report-table-box { margin-bottom: 5px !important; overflow: hidden !important; width: 100% !important; }
+            .report-sheet.print-report table.data-table { width: 100% !important; min-width: 0 !important; max-width: 100% !important; table-layout: fixed !important; }
+            .report-sheet.print-report table.data-table th,
+            .report-sheet.print-report table.data-table td {
+                padding: 2.5px 3px !important;
+                font-size: 7.4px !important;
+                line-height: 1.2 !important;
                 word-break: break-word !important;
                 overflow-wrap: anywhere !important;
+                white-space: normal !important;
             }
-            .report-sheet.print-report table.data-table th { font-size: 7.8px !important; }
-            .report-sheet.print-report .status-pill { padding: 1px 5px !important; font-size: 7.5px !important; white-space: normal !important; }
-            .report-sheet.print-report .report-seal-cell { width: 38px !important; padding-right: 6px !important; }
-            .report-sheet.print-report .report-seal-img { width: 32px !important; height: 32px !important; }
+            .report-sheet.print-report table.data-table th { font-size: 7px !important; }
+            .report-sheet.print-report .status-pill { padding: 1px 4px !important; font-size: 6.6px !important; white-space: normal !important; line-height: 1.15 !important; }
+            .report-sheet.print-report .report-seal-cell { width: 32px !important; padding-right: 5px !important; }
+            .report-sheet.print-report .report-seal-img { width: 28px !important; height: 28px !important; }
             .report-sheet.print-report .report-seal-copy,
-            .report-sheet.print-report .report-sign-meta { font-size: 7.8px !important; line-height: 1.25 !important; }
+            .report-sheet.print-report .report-sign-meta { font-size: 7.1px !important; line-height: 1.22 !important; }
         }
 
         /* Compact 1-page A4 rules applied ONLY when printing */
