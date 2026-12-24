@@ -6,35 +6,33 @@
     <title>Blossom Clinic · Clinical Report &amp; Invoice</title>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <style>
-        @page { size: A4 portrait; margin: 10mm; }
-        body { background: #fdf6f9; color: #2b1824; font-family: system-ui, -apple-system, Segoe UI, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .print-page { width: min(100%, 960px); margin: 0 auto; padding: 20px; }
-        .print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        body { background: #fdf6f9; color: #2b1824; font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .print-page { width: 100%; max-width: 960px; margin: 0 auto; padding: 18px; }
+        .print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
         .print-toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .print-report { break-inside: avoid; page-break-inside: avoid; margin-bottom: 16px; background: #fff; }
-        .report-table-box { width: 100%; overflow: visible; }
-        .print-report table.data-table { width: 100%; border-collapse: collapse; table-layout: auto; }
-        .print-report table.data-table th,
-        .print-report table.data-table td { border: 1px solid #e4cad7; padding: 6px 9px; font-size: 12px; text-align: left; vertical-align: top; }
-        .print-report table.data-table th { background: #fdf1f6; color: #6d2649; font-weight: 700; }
-        .layout-table { width: 100%; border-collapse: collapse; }
-        .layout-table td { border: 0; padding: 0; vertical-align: top; }
-        .status-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid #e2c5d4; background: #fff6fa; color: #7a214b; }
-        .status-pill.success { background: #ecfdf5; border-color: #86efac; color: #166534; }
-        .status-pill.warning { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
-        .status-pill.danger { background: #fff1f2; border-color: #fda4af; color: #be123c; }
         @media print {
-            body { background: #fff !important; }
-            .print-toolbar { display: none !important; }
-            .print-page { width: 100%; padding: 0; }
-            .print-report { page-break-after: always; }
-            .print-report:last-child { page-break-after: auto; }
+            body { background: #ffffff !important; }
+            .print-toolbar, .no-print { display: none !important; }
+            .print-page { max-width: 100%; padding: 0; }
         }
     </style>
+    @include('reports.partials.report-styles', ['isPdf' => false])
 </head>
 <body>
     <main class="print-page">
         @empty($download)
+            @if (session('status'))
+                <div class="no-print" style="margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid #86efac;background:#ecfdf5;color:#166534;font-size:13px;font-weight:600;">
+                    {{ session('status') }}
+                </div>
+            @endif
+            @if ($errors->any())
+                <div class="no-print" style="margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid #fda4af;background:#fff1f2;color:#be123c;font-size:13px;">
+                    @foreach ($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            @endif
             <div class="print-toolbar no-print">
                 <a class="btn btn-secondary" href="{{ $backRoute ?? route('admin.reports.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
                 <div class="print-toolbar-group">
@@ -42,7 +40,7 @@
                         <a class="btn btn-secondary" href="{{ $editScreeningRoute }}"><i data-lucide="file-pen-line" aria-hidden="true"></i> Edit Screening</a>
                     @endif
                     @if (!empty($downloadRoute))
-                        <a class="btn btn-secondary" href="{{ $downloadRoute }}"><i data-lucide="file-down" aria-hidden="true"></i> Download PDF</a>
+                        <a class="btn btn-secondary" href="{{ $downloadRoute }}" download data-no-loader><i data-lucide="file-down" aria-hidden="true"></i> Download PDF</a>
                     @endif
                     <button class="btn btn-primary" type="button" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print {{ $single ? 'Report' : 'All Reports' }}</button>
                 </div>
@@ -50,10 +48,30 @@
         @endempty
 
         @foreach ($appointments as $appointment)
-            @include('reports.clinical-report', ['appointment' => $appointment, 'viewerRole' => $viewerRole ?? 'admin'])
+            @include('reports.clinical-report', [
+                'appointment' => $appointment,
+                'viewerRole' => $viewerRole ?? 'admin',
+                'isMultiSheet' => $appointments->count() > 1,
+            ])
         @endforeach
+
+        @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+            <section class="no-print" style="margin-top:16px;border:1px solid #ead4df;border-radius:14px;padding:14px 16px;background:#fff;">
+                <details @if($errors->any()) open @endif>
+                    <summary class="btn btn-secondary btn-small" style="display:inline-flex;cursor:pointer;list-style:none;">
+                        <i data-lucide="file-pen-line" aria-hidden="true"></i> Edit Vital Signs &amp; Normal/Abnormal Status
+                    </summary>
+                    <div style="margin-top:12px;">
+                        @include('partials.screening-edit-form', [
+                            'appointment' => $appointments->first(),
+                            'actionUrl' => $screeningUpdateRoute,
+                        ])
+                    </div>
+                </details>
+            </section>
+        @endif
     </main>
-    <script src="{{ asset('vendor/lucide/lucide.min.js') }}"></script>
-    <script>window.lucide && window.lucide.createIcons();</script>
+    <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
+    <script>document.addEventListener('DOMContentLoaded', () => window.lucide && window.lucide.createIcons());</script>
 </body>
 </html>

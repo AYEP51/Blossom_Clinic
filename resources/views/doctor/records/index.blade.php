@@ -87,7 +87,7 @@
                                 <td>{{ $record->follow_up_date?->format('M d, Y') ?? $record->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
                                     <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="eye"></i> View Report</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}"><i data-lucide="file-down"></i> Download PDF</a>
+                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}" download data-no-loader><i data-lucide="file-down"></i> Download PDF</a>
                                 </td>
                             </tr>
                         @empty

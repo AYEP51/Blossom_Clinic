@@ -10,36 +10,37 @@
         ? $record->follow_up_date->format('d M Y')
         : ($record?->follow_up_at ? $record->follow_up_at->format('d M Y · h:i A') : 'None scheduled');
     $logoSrc = ($isPdf ?? false) && !empty($logoDataUri) ? $logoDataUri : asset('images/blossom-logo.svg');
+    $pdfCleanLabel = fn (string $label) => ($isPdf ?? false) ? trim(str_replace('✓', '', $label)) : $label;
 @endphp
 
-<section class="report-sheet print-report" style="border:1px solid #ead4df;border-radius:16px;padding:18px;background:#fff;">
-    <div class="report-header report-header-wrap" style="border-bottom:2px solid #f4d7e5;padding-bottom:10px;margin-bottom:10px;">
-        <table class="layout-table" style="width:100%;border-collapse:collapse;">
+<section class="report-sheet print-report {{ !empty($isMultiSheet) ? 'is-multi-sheet' : '' }}">
+    <div class="report-header report-header-wrap">
+        <table class="layout-table">
             <tr>
-                <td style="width:62%;vertical-align:middle;border:0;padding:0;">
-                    <table class="layout-table" style="border-collapse:collapse;">
+                <td style="width:62%;vertical-align:middle;">
+                    <table class="layout-table">
                         <tr>
-                            <td style="width:54px;vertical-align:middle;border:0;padding:0 10px 0 0;">
-                                <img src="{{ $logoSrc }}" alt="Blossom Clinic" style="width:44px;height:44px;display:block;">
+                            <td class="report-logo-cell" style="width:109px;vertical-align:middle;padding-right:10px !important;">
+                                <img src="{{ $logoSrc }}" alt="Blossom Clinic" width="99" height="33" class="report-logo-img">
                             </td>
-                            <td style="vertical-align:middle;border:0;padding:0;">
-                                <h2 style="margin:0;color:#7a214b;font-size:1.15rem;">Blossom Clinic · Clinical Report &amp; Invoice</h2>
-                                <p class="muted" style="margin:2px 0 0;font-size:.8rem;">Blossom Clinic Healthcare Centre · No. 18, Jalan Harmoni · Official Patient Statement</p>
+                            <td style="vertical-align:middle;">
+                                <h2 class="report-title">Blossom Clinic · Clinical Report &amp; Invoice</h2>
+                                <p class="report-subtitle">Blossom Clinic Healthcare Centre · No. 18, Jalan Harmoni · Official Patient Statement</p>
                             </td>
                         </tr>
                     </table>
                 </td>
-                <td style="width:38%;vertical-align:middle;text-align:right;font-size:.82rem;border:0;padding:0;">
+                <td style="width:38%;vertical-align:middle;" class="report-meta">
                     <div><strong>Invoice / Ref:</strong> INV-BC-{{ str_pad((string) $appointment->id, 5, '0', STR_PAD_LEFT) }}</div>
-                    <div style="margin:2px 0;"><strong>Visit Type:</strong> <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></div>
+                    <div style="margin:1px 0;"><strong>Visit Type:</strong> <span class="status-pill {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}" data-lock-tone="{{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></div>
                     <div class="muted">{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</div>
                 </td>
             </tr>
         </table>
     </div>
 
-    <div class="report-table-box" style="margin-bottom:10px;">
-        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box">
+        <table class="data-table compact-table" data-no-table-search>
             <thead>
                 <tr>
                     <th colspan="4">Patient, Clinician &amp; Visit Information</th>
@@ -74,8 +75,8 @@
         </table>
     </div>
 
-    <div class="report-table-box" style="margin-bottom:10px;">
-        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box">
+        <table class="data-table compact-table" data-no-table-search>
             <thead>
                 <tr>
                     <th>Measurement · Height</th>
@@ -100,8 +101,8 @@
     </div>
 
     @if ($appointment->isMedicalCheckup() || $screening)
-        <div class="report-table-box" style="margin-bottom:10px;">
-            <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
+        <div class="report-table-box">
+            <table class="data-table compact-table" data-no-table-search>
                 <thead>
                     <tr>
                         <th style="width:27%;">Vital Signs Panel</th>
@@ -113,16 +114,33 @@
                     </tr>
                 </thead>
                 <tbody>
+                    @php
+                        $pTemp = $screening ? $screening->patientPanelBadge('temperature') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                        $pVs = $screening ? $screening->patientPanelBadge('vital_signs') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                        $pBlood = $screening ? $screening->patientPanelBadge('blood_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                        $pUrine = $screening ? $screening->patientPanelBadge('urine_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                        $pEyes = $screening ? $screening->patientPanelBadge('eyes_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                        $pColour = $screening ? $screening->patientPanelBadge('colour_blindness') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                    @endphp
                     <tr>
                         <td>Temperature</td>
                         <td>
                             @if ($isStaffClinicalViewer && isset($badges['temperature']))
-                                <span class="status-pill {{ $badges['temperature']['tone'] }}">{{ $badges['temperature']['label'] }}</span>
+                                <span class="status-pill {{ $badges['temperature']['tone'] }}">{{ $pdfCleanLabel($badges['temperature']['label']) }}</span>
+                                @if ($pTemp['status'] !== 'pending')
+                                    <br><span class="status-pill {{ $pTemp['tone'] }}" data-lock-tone="{{ $pTemp['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pTemp['label']) }}</span>
+                                @endif
                             @else
-                                <span class="status-pill {{ $screening?->hasTemperature() ? 'success' : 'warning' }}">{{ $screening?->hasTemperature() ? '✓ Completed' : 'Pending' }}</span>
+                                <span class="status-pill {{ $pTemp['tone'] }}" data-lock-tone="{{ $pTemp['tone'] }}">{{ $pdfCleanLabel($pTemp['label']) }}</span>
                             @endif
                         </td>
-                        <td>{{ $screening?->temperature_c !== null ? number_format((float) $screening->temperature_c, 1).' °C' : 'Awaiting' }}</td>
+                        <td>
+                            @if ($screening?->temperature_c !== null)
+                                {{ number_format((float) $screening->temperature_c, 1) }} °C{{ ! $isStaffClinicalViewer ? ($pTemp['status'] === 'abnormal' ? ' · Abnormal' : ' · Normal') : '' }}
+                            @else
+                                Awaiting
+                            @endif
+                        </td>
                         @if ($isStaffClinicalViewer)
                             <td>{{ $screening?->temperature_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
                         @endif
@@ -132,9 +150,12 @@
                             <td>Vital Signs (BP · SpO2 · Heart Rate · Pulse · Pain Score)</td>
                             <td>
                                 @if ($isStaffClinicalViewer && isset($badges['vital_signs']))
-                                    <span class="status-pill {{ $badges['vital_signs']['tone'] }}">{{ $badges['vital_signs']['label'] }}</span>
+                                    <span class="status-pill {{ $badges['vital_signs']['tone'] }}">{{ $pdfCleanLabel($badges['vital_signs']['label']) }}</span>
+                                    @if ($pVs['status'] !== 'pending')
+                                        <br><span class="status-pill {{ $pVs['tone'] }}" data-lock-tone="{{ $pVs['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pVs['label']) }}</span>
+                                    @endif
                                 @else
-                                    <span class="status-pill {{ $screening?->hasBloodPressure() ? 'success' : 'warning' }}">{{ $screening?->hasBloodPressure() ? '✓ Completed' : 'Pending' }}</span>
+                                    <span class="status-pill {{ $pVs['tone'] }}" data-lock-tone="{{ $pVs['tone'] }}">{{ $pdfCleanLabel($pVs['label']) }}</span>
                                 @endif
                             </td>
                             @if ($isStaffClinicalViewer)
@@ -151,71 +172,83 @@
                                 </td>
                                 <td>{{ $screening?->bp_notes ?? ($screening?->bp_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
-                                <td>{{ $screening?->hasBloodPressure() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                                <td>{{ $pVs['status'] === 'pending' ? 'Pending' : ($pVs['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor (Confidential)' : 'Normal · Confidential clinical details with Doctor') }}</td>
                             @endif
                         </tr>
                         <tr>
                             <td>Blood Test (FBC · Blood Sugar Profile · Lipid Profile)</td>
                             <td>
                                 @if ($isStaffClinicalViewer && isset($badges['blood_test']))
-                                    <span class="status-pill {{ $badges['blood_test']['tone'] }}">{{ $badges['blood_test']['label'] }}</span>
+                                    <span class="status-pill {{ $badges['blood_test']['tone'] }}">{{ $pdfCleanLabel($badges['blood_test']['label']) }}</span>
+                                    @if ($pBlood['status'] !== 'pending')
+                                        <br><span class="status-pill {{ $pBlood['tone'] }}" data-lock-tone="{{ $pBlood['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pBlood['label']) }}</span>
+                                    @endif
                                 @else
-                                    <span class="status-pill {{ $screening?->hasBloodTest() ? 'success' : 'warning' }}">{{ $screening?->hasBloodTest() ? '✓ Completed' : 'Pending' }}</span>
+                                    <span class="status-pill {{ $pBlood['tone'] }}" data-lock-tone="{{ $pBlood['tone'] }}">{{ $pdfCleanLabel($pBlood['label']) }}</span>
                                 @endif
                             </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->hasBloodTest() ? 'FBC: '.($screening->blood_fbc_result ?? '—').' · Blood Sugar: '.($screening->blood_sugar_result ?? '—').' · Lipid: '.($screening->blood_lipid_result ?? '—') : 'Pending' }}</td>
                                 <td>{{ $screening?->blood_test_notes ?? ($screening?->blood_test_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
-                                <td>{{ $screening?->hasBloodTest() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                                <td>{{ $pBlood['status'] === 'pending' ? 'Pending' : ($pBlood['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor (Confidential)' : 'Normal · Confidential clinical details with Doctor') }}</td>
                             @endif
                         </tr>
                         <tr>
                             <td>Urine Test (Kidney Function)</td>
                             <td>
                                 @if ($isStaffClinicalViewer && isset($badges['urine_test']))
-                                    <span class="status-pill {{ $badges['urine_test']['tone'] }}">{{ $badges['urine_test']['label'] }}</span>
+                                    <span class="status-pill {{ $badges['urine_test']['tone'] }}">{{ $pdfCleanLabel($badges['urine_test']['label']) }}</span>
+                                    @if ($pUrine['status'] !== 'pending')
+                                        <br><span class="status-pill {{ $pUrine['tone'] }}" data-lock-tone="{{ $pUrine['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pUrine['label']) }}</span>
+                                    @endif
                                 @else
-                                    <span class="status-pill {{ $screening?->hasUrineTest() ? 'success' : 'warning' }}">{{ $screening?->hasUrineTest() ? '✓ Completed' : 'Pending' }}</span>
+                                    <span class="status-pill {{ $pUrine['tone'] }}" data-lock-tone="{{ $pUrine['tone'] }}">{{ $pdfCleanLabel($pUrine['label']) }}</span>
                                 @endif
                             </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->urine_result ?? 'Pending' }}</td>
                                 <td>{{ $screening?->urine_notes ?? ($screening?->urine_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
-                                <td>{{ $screening?->hasUrineTest() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                                <td>{{ $pUrine['status'] === 'pending' ? 'Pending' : ($pUrine['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor (Confidential)' : 'Normal · Confidential clinical details with Doctor') }}</td>
                             @endif
                         </tr>
                         <tr>
                             <td>Eye Test (Visual Acuity)</td>
                             <td>
                                 @if ($isStaffClinicalViewer && isset($badges['eyes_test']))
-                                    <span class="status-pill {{ $badges['eyes_test']['tone'] }}">{{ $badges['eyes_test']['label'] }}</span>
+                                    <span class="status-pill {{ $badges['eyes_test']['tone'] }}">{{ $pdfCleanLabel($badges['eyes_test']['label']) }}</span>
+                                    @if ($pEyes['status'] !== 'pending')
+                                        <br><span class="status-pill {{ $pEyes['tone'] }}" data-lock-tone="{{ $pEyes['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pEyes['label']) }}</span>
+                                    @endif
                                 @else
-                                    <span class="status-pill {{ $screening?->hasEyesTest() ? 'success' : 'warning' }}">{{ $screening?->hasEyesTest() ? '✓ Completed' : 'Pending' }}</span>
+                                    <span class="status-pill {{ $pEyes['tone'] }}" data-lock-tone="{{ $pEyes['tone'] }}">{{ $pdfCleanLabel($pEyes['label']) }}</span>
                                 @endif
                             </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->hasEyesTest() ? 'Left: '.$screening->eyes_left.' · Right: '.$screening->eyes_right : 'Pending' }}</td>
                                 <td>{{ $screening?->eyes_notes ?? ($screening?->eyes_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
-                                <td>{{ $screening?->hasEyesTest() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                                <td>{{ $pEyes['status'] === 'pending' ? 'Pending' : ($pEyes['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor (Confidential)' : 'Normal · Confidential clinical details with Doctor') }}</td>
                             @endif
                         </tr>
                         <tr>
                             <td>Eye Test (Colour Blindness)</td>
                             <td>
                                 @if ($isStaffClinicalViewer && isset($badges['colour_blindness']))
-                                    <span class="status-pill {{ $badges['colour_blindness']['tone'] }}">{{ $badges['colour_blindness']['label'] }}</span>
+                                    <span class="status-pill {{ $badges['colour_blindness']['tone'] }}">{{ $pdfCleanLabel($badges['colour_blindness']['label']) }}</span>
+                                    @if ($pColour['status'] !== 'pending')
+                                        <br><span class="status-pill {{ $pColour['tone'] }}" data-lock-tone="{{ $pColour['tone'] }}" style="margin-top:2px;">{{ $pdfCleanLabel($pColour['label']) }}</span>
+                                    @endif
                                 @else
-                                    <span class="status-pill {{ $screening?->hasColourBlindnessTest() ? 'success' : 'warning' }}">{{ $screening?->hasColourBlindnessTest() ? '✓ Completed' : 'Pending' }}</span>
+                                    <span class="status-pill {{ $pColour['tone'] }}" data-lock-tone="{{ $pColour['tone'] }}">{{ $pdfCleanLabel($pColour['label']) }}</span>
                                 @endif
                             </td>
                             @if ($isStaffClinicalViewer)
                                 <td>{{ $screening?->colour_blindness_result ?? 'Pending' }}</td>
                                 <td>{{ $screening?->colour_blindness_notes ?? ($screening?->colour_blindness_recorded_at?->format('d M Y h:i A') ?? '—') }}</td>
                             @else
-                                <td>{{ $screening?->hasColourBlindnessTest() ? '✓ Completed (Confidential — Doctor & Admin review)' : 'Pending' }}</td>
+                                <td>{{ $pColour['status'] === 'pending' ? 'Pending' : ($pColour['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor (Confidential)' : 'Normal · Confidential clinical details with Doctor') }}</td>
                             @endif
                         </tr>
                     @endif
@@ -224,8 +257,8 @@
         </div>
     @endif
 
-    <div class="report-table-box" style="margin-bottom:12px;">
-        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box">
+        <table class="data-table compact-table" data-no-table-search>
             <thead>
                 <tr>
                     <th style="width:27%;">Clinical &amp; Medicine Section</th>
@@ -257,8 +290,8 @@
         </table>
     </div>
 
-    <div class="report-table-box" style="margin-bottom:14px;">
-        <table class="data-table compact-table" data-no-table-search style="width:100%;border-collapse:collapse;">
+    <div class="report-table-box">
+        <table class="data-table compact-table" data-no-table-search>
             <thead>
                 <tr>
                     <th>Billing Description</th>
@@ -274,7 +307,7 @@
                 <tr>
                     <td>{{ $appointment->serviceTypeLabel() }} Consultation, Screening &amp; Medicine</td>
                     <td>{{ $payment?->payment_method ?? 'FPX Online Banking' }}@if($payment?->payment_channel) ({{ $payment->payment_channel }})@endif</td>
-                    <td><span class="status-pill {{ $payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ strtoupper($payment?->payment_status ?? 'PENDING') }}</span></td>
+                    <td><span class="status-pill {{ $payment?->payment_status === 'paid' ? 'success' : 'warning' }}" data-lock-tone="{{ $payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ strtoupper($payment?->payment_status ?? 'PENDING') }}</span></td>
                     @if ($role === 'admin')
                         <td>{{ $payment?->gateway_transaction_id ?? $payment?->billplz_bill_id ?? 'SIM-'.$appointment->id }} · {{ $payment?->payment_date?->format('d M Y H:i') ?? 'Unpaid' }}</td>
                     @endif
@@ -288,31 +321,35 @@
         </table>
     </div>
 
-    <div class="report-sign-block report-sign-wrap" style="border-top:1px dashed #dfbfd0;padding-top:10px;">
-        <table class="layout-table" style="width:100%;border-collapse:collapse;">
+    <div class="report-sign-block report-sign-wrap">
+        <table class="layout-table">
             <tr>
-                <td style="width:62%;vertical-align:bottom;font-size:.8rem;color:#6c5361;border:0;padding:0;">
+                <td class="report-sign-meta" style="width:62%;vertical-align:bottom;">
                     <strong>Verified Medical &amp; Billing Statement</strong><br>
                     <span>Generated by Blossom Clinic Portal · Record Date: {{ $record?->record_date?->format('d M Y') ?? today()->format('d M Y') }}</span>
                 </td>
-                <td style="width:38%;vertical-align:bottom;text-align:right;border:0;padding:0;">
-                    <table class="layout-table" style="display:inline-table;border-collapse:collapse;">
+                <td style="width:38%;vertical-align:bottom;text-align:right;">
+                    <table class="layout-table" style="width:auto;display:inline-table;">
                         <tr>
-                            <td style="vertical-align:middle;border:0;padding:0 8px 0 0;">
-                                <svg viewBox="0 0 80 80" width="46" height="46" aria-hidden="true">
-                                    <g transform="translate(40 40)">
-                                        <g fill="#f48fb1" fill-opacity="0.88" stroke="#c2185b" stroke-width="1.2">
-                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
-                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
-                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
-                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
-                                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
+                            <td class="report-seal-cell" style="vertical-align:middle;padding-right:8px !important;width:48px;">
+                                @if (($isPdf ?? false) && !empty($sealDataUri))
+                                    <img src="{{ $sealDataUri }}" alt="Blossom Clinic Flower Seal" width="40" height="40" class="report-seal-img">
+                                @else
+                                    <svg viewBox="0 0 80 80" width="40" height="40" class="report-seal-img" aria-hidden="true">
+                                        <g transform="translate(40 40)">
+                                            <g fill="#f48fb1" fill-opacity="0.88" stroke="#c2185b" stroke-width="1.2">
+                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
+                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
+                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
+                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
+                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
+                                            </g>
+                                            <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
                                         </g>
-                                        <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-                                    </g>
-                                </svg>
+                                    </svg>
+                                @endif
                             </td>
-                            <td style="vertical-align:middle;text-align:left;font-size:.78rem;line-height:1.3;border:0;padding:0;">
+                            <td class="report-seal-copy" style="vertical-align:middle;text-align:left;">
                                 <strong style="color:#7a214b;">Blossom Clinic Flower Seal</strong><br>
                                 <span>{{ $appointment->doctor?->doctor_name ?? 'Attending Physician' }}</span><br>
                                 <span class="muted">Authorized Clinic Signature</span>

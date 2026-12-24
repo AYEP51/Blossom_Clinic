@@ -15,6 +15,13 @@
             <input id="edit_temperature_c" name="temperature_c" type="number" step="0.1" min="30" max="45" value="{{ old('temperature_c', $scr?->temperature_c) }}" required>
         </div>
         <div class="field">
+            <label for="edit_temperature_status">Temperature Status (Patient View)</label>
+            <select id="edit_temperature_status" name="temperature_status">
+                <option value="normal" @selected(old('temperature_status', $scr?->resolvedPanelStatus('temperature') ?? 'normal') === 'normal')>Normal</option>
+                <option value="abnormal" @selected(old('temperature_status', $scr?->resolvedPanelStatus('temperature')) === 'abnormal')>Abnormal</option>
+            </select>
+        </div>
+        <div class="field">
             <label for="edit_spo2">SpO2 (%)</label>
             <input id="edit_spo2" name="spo2_percent" type="number" min="50" max="100" value="{{ old('spo2_percent', $scr?->spo2_percent) }}">
         </div>
@@ -25,6 +32,13 @@
         <div class="field">
             <label for="edit_bp_dia">BP Diastolic (mmHg)</label>
             <input id="edit_bp_dia" name="blood_pressure_diastolic" type="number" min="30" max="180" value="{{ old('blood_pressure_diastolic', $scr?->bp_diastolic) }}" @required($isCheckup)>
+        </div>
+        <div class="field">
+            <label for="edit_vital_signs_status">Vital Signs Status (Patient View)</label>
+            <select id="edit_vital_signs_status" name="vital_signs_status">
+                <option value="normal" @selected(old('vital_signs_status', $scr?->resolvedPanelStatus('vital_signs') ?? 'normal') === 'normal')>Normal</option>
+                <option value="abnormal" @selected(old('vital_signs_status', $scr?->resolvedPanelStatus('vital_signs')) === 'abnormal')>Abnormal</option>
+            </select>
         </div>
         <div class="field">
             <label for="edit_heart_rate">Heart Rate (bpm)</label>
@@ -61,12 +75,26 @@
                 <input id="edit_blood_notes" name="blood_test_notes" type="text" maxlength="255" value="{{ old('blood_test_notes', $scr?->blood_test_notes) }}">
             </div>
             <div class="field">
+                <label for="edit_blood_test_status">Blood Test Status (Patient View)</label>
+                <select id="edit_blood_test_status" name="blood_test_status">
+                    <option value="normal" @selected(old('blood_test_status', $scr?->resolvedPanelStatus('blood_test') ?? 'normal') === 'normal')>Normal</option>
+                    <option value="abnormal" @selected(old('blood_test_status', $scr?->resolvedPanelStatus('blood_test')) === 'abnormal')>Abnormal</option>
+                </select>
+            </div>
+            <div class="field">
                 <label for="edit_urine_result">Urine Test (Kidney Function)</label>
                 <input id="edit_urine_result" name="urine_test_result" type="text" maxlength="120" value="{{ old('urine_test_result', $scr?->urine_result) }}" required>
             </div>
             <div class="field">
                 <label for="edit_urine_notes">Urine Test Notes</label>
                 <input id="edit_urine_notes" name="urine_test_notes" type="text" maxlength="255" value="{{ old('urine_test_notes', $scr?->urine_notes) }}">
+            </div>
+            <div class="field">
+                <label for="edit_urine_test_status">Urine Test Status (Patient View)</label>
+                <select id="edit_urine_test_status" name="urine_test_status">
+                    <option value="normal" @selected(old('urine_test_status', $scr?->resolvedPanelStatus('urine_test') ?? 'normal') === 'normal')>Normal</option>
+                    <option value="abnormal" @selected(old('urine_test_status', $scr?->resolvedPanelStatus('urine_test')) === 'abnormal')>Abnormal</option>
+                </select>
             </div>
             <div class="field">
                 <label for="edit_eyes_left">Eye Test · Left</label>
@@ -81,12 +109,26 @@
                 <input id="edit_eyes_notes" name="eyes_test_notes" type="text" maxlength="255" value="{{ old('eyes_test_notes', $scr?->eyes_notes) }}">
             </div>
             <div class="field">
+                <label for="edit_eyes_test_status">Eye Test Status (Patient View)</label>
+                <select id="edit_eyes_test_status" name="eyes_test_status">
+                    <option value="normal" @selected(old('eyes_test_status', $scr?->resolvedPanelStatus('eyes_test') ?? 'normal') === 'normal')>Normal</option>
+                    <option value="abnormal" @selected(old('eyes_test_status', $scr?->resolvedPanelStatus('eyes_test')) === 'abnormal')>Abnormal</option>
+                </select>
+            </div>
+            <div class="field">
                 <label for="edit_colour_result">Colour Blindness</label>
                 <input id="edit_colour_result" name="colour_blindness_result" type="text" maxlength="120" value="{{ old('colour_blindness_result', $scr?->colour_blindness_result) }}" required>
             </div>
             <div class="field">
                 <label for="edit_colour_notes">Colour Blindness Notes</label>
                 <input id="edit_colour_notes" name="colour_blindness_notes" type="text" maxlength="255" value="{{ old('colour_blindness_notes', $scr?->colour_blindness_notes) }}">
+            </div>
+            <div class="field">
+                <label for="edit_colour_blindness_status">Colour Blindness Status (Patient View)</label>
+                <select id="edit_colour_blindness_status" name="colour_blindness_status">
+                    <option value="normal" @selected(old('colour_blindness_status', $scr?->resolvedPanelStatus('colour_blindness') ?? 'normal') === 'normal')>Normal</option>
+                    <option value="abnormal" @selected(old('colour_blindness_status', $scr?->resolvedPanelStatus('colour_blindness')) === 'abnormal')>Abnormal</option>
+                </select>
             </div>
         @endif
     </div>

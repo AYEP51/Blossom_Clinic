@@ -28,6 +28,9 @@ class AppointmentPaymentService
     }
     public function cancelExpiredPendingPayments(): void
     {
+        if (! app()->runningUnitTests() && ! \Illuminate\Support\Facades\Cache::add('clinic:cancel_expired_payments_lock', 1, 30)) {
+            return;
+        }
         Payment::where('payment_status','pending')->whereNotNull('expires_at')->where('expires_at','<',now())->get()->each(fn ($payment) => $this->cancel($payment));
     }
 }

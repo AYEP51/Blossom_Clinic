@@ -99,32 +99,35 @@
             </div>
         </section>
 
-        <section class="dashboard-grid expense-workspace">
-            <article class="panel expense-form-panel no-print-ledger">
+        <section class="expense-workspace-stacked">
+            <article class="panel doc-slim-panel expense-form-panel no-print-ledger">
                 <div class="panel-title">
                     <div>
                         <span class="eyebrow">{{ $editExpense ? 'Update ledger entry #' . $editExpense->id : 'New ledger entry' }}</span>
                         <h2>{{ $editExpense ? 'Edit expense' : 'Record an expense' }}</h2>
                     </div>
-                    <span class="expense-form-icon"><i data-lucide="file-plus-2"></i></span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success">Auto-subtracts from Net Profit</span>
                 </div>
-                <form class="form-stack" method="POST" action="{{ $editExpense ? route('admin.expenses.update', $editExpense) : route('admin.expenses.store') }}">
+                <form class="expense-form-horizontal" method="POST" action="{{ $editExpense ? route('admin.expenses.update', $editExpense) : route('admin.expenses.store') }}">
                     @csrf
                     @if($editExpense) @method('PUT') @endif
-                    <div class="field"><label for="title">Expense description</label><input id="title" name="title" value="{{ old('title', $editExpense?->title) }}" maxlength="140" placeholder="e.g. Examination room supplies" required></div>
-                    <div class="expense-form-row">
+                    <div class="expense-form-grid-4">
+                        <div class="field"><label for="title">Expense description</label><input id="title" name="title" value="{{ old('title', $editExpense?->title) }}" maxlength="140" placeholder="e.g. Examination room supplies" required></div>
                         <div class="field"><label for="category">Category</label><select id="category" name="category" required>@foreach($categories as $category)<option value="{{ $category }}" @selected(old('category', $editExpense?->category) === $category)>{{ $category }}</option>@endforeach</select></div>
                         <div class="field"><label for="amount">Amount (RM)</label><input id="amount" name="amount" type="number" min="0.01" max="99999999.99" step="0.01" value="{{ old('amount', $editExpense?->amount) }}" placeholder="0.00" required></div>
+                        <div class="field"><label for="expense_date">Date paid</label><input id="expense_date" name="expense_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('expense_date', $editExpense?->expense_date?->toDateString() ?? today()->toDateString()) }}" required></div>
                     </div>
-                    <div class="field"><label for="expense_date">Date paid</label><input id="expense_date" name="expense_date" type="date" max="{{ today()->toDateString() }}" value="{{ old('expense_date', $editExpense?->expense_date?->toDateString() ?? today()->toDateString()) }}" required></div>
-                    <div class="field"><label for="notes">Notes <span class="muted">(optional)</span></label><textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Supplier, invoice reference, or other context">{{ old('notes', $editExpense?->notes) }}</textarea></div>
-                    <button class="btn btn-primary btn-wide" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
-                    @if($editExpense)<a class="btn btn-secondary btn-wide" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel editing</a>@endif
+                    <div class="expense-form-grid-action">
+                        <div class="field"><label for="notes">Notes <span class="muted">(optional)</span></label><input id="notes" name="notes" type="text" maxlength="2000" value="{{ old('notes', $editExpense?->notes) }}" placeholder="Supplier, invoice reference, or other context"></div>
+                        <div class="action-bar" style="align-self:end;">
+                            <button class="btn btn-primary" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
+                            @if($editExpense)<a class="btn btn-secondary" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>@endif
+                        </div>
+                    </div>
                 </form>
-                <p class="expense-form-note"><i data-lucide="info"></i> Monthly and yearly Net Profit cards automatically subtract every expense recorded here from collected revenue.</p>
             </article>
 
-            <article class="panel expense-ledger-panel">
+            <article class="panel doc-slim-panel expense-ledger-panel">
                 <div class="panel-title">
                     <div>
                         <span class="eyebrow">Separated by month · Latest &amp; current highlighted</span>

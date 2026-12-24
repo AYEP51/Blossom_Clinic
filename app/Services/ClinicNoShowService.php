@@ -5,13 +5,19 @@ namespace App\Services;
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
 use App\Models\PatientQrCode;
+use App\Support\ClinicHours;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ClinicNoShowService
 {
-    /** Cancel only visits whose QR was never checked in by the slot/window deadline. */
-    public function expireDue(): int
+    /** Cancel overdue un-scanned visits and enforce 10:00–10:30 PM clinic session cutoffs. */
+    public function expireDue(bool $force = false): int
     {
+        if (! $force && ! app()->runningUnitTests() && ! Cache::add('clinic:expire_due_lock', 1, 30)) {
+            return 0;
+        }
+
         $now = now();
         $ids = Appointment::query()
             ->where('appointment_status', 'awaiting_qr_scan')
@@ -37,7 +43,110 @@ class ClinicNoShowService
             });
         }
 
+        $expired += $this->closeEndedSessions();
+
         return $expired;
+    }
+
+    /**
+     * Enforce end-of-slot and 10:30 PM end-of-day clinic closeout:
+     * - Past dates: cancel any leftover awaiting/waiting/called/in_consultation visits.
+     * - Grace window (22:00–22:29 Mon–Sat): cancel uncalled waiting visits from slots before 20:00-22:00.
+     * - After 22:30 MYT: cancel all remaining today's active/waiting visits and clear the active station patient.
+     * - Never cancels today's scheduled bookings before 08:00 AM.
+     */
+    public function closeEndedSessions(): int
+    {
+        $klNow = ClinicHours::now();
+        $today = $klNow->toDateString();
+        $cancelled = 0;
+
+        // 1. Cancel any leftover active/uncalled appointments from previous dates.
+        $pastIds = Appointment::query()
+            ->whereDate('appointment_date', '<', $today)
+            ->whereIn('appointment_status', ['awaiting_qr_scan', 'waiting', 'called', 'in_consultation'])
+            ->orderBy('id')
+            ->limit(100)
+            ->pluck('id');
+
+        foreach ($pastIds as $id) {
+            $cancelled += (int) $this->cancelMissedSessionById((int) $id);
+        }
+
+        // 2. Grace window (22:00–22:29): cancel uncalled waiting queues from earlier slots (before 20:00-22:00).
+        if (ClinicHours::isGraceWindow()) {
+            $earlierIds = Appointment::query()
+                ->whereDate('appointment_date', $today)
+                ->where('appointment_status', 'waiting')
+                ->whereHas('queue', fn ($q) => $q->where('queue_status', 'waiting'))
+                ->orderBy('id')
+                ->limit(100)
+                ->get(['id', 'slot_window', 'appointment_time'])
+                ->filter(fn (Appointment $a) => $a->resolvedSlotWindow() !== '20:00-22:00')
+                ->pluck('id');
+
+            foreach ($earlierIds as $id) {
+                $cancelled += (int) $this->cancelMissedSessionById((int) $id);
+            }
+        }
+
+        // 3. At/after 22:30 MYT: close all remaining today's active/waiting visits and clear IoT station patient.
+        if ($klNow->hour > 22 || ($klNow->hour === 22 && $klNow->minute >= 30)) {
+            $todayLeftoverIds = Appointment::query()
+                ->whereDate('appointment_date', $today)
+                ->whereIn('appointment_status', ['awaiting_qr_scan', 'waiting', 'called', 'in_consultation'])
+                ->orderBy('id')
+                ->limit(100)
+                ->pluck('id');
+
+            foreach ($todayLeftoverIds as $id) {
+                $cancelled += (int) $this->cancelMissedSessionById((int) $id);
+            }
+
+            if (DB::getSchemaBuilder()->hasTable('iot_stations')) {
+                DB::table('iot_stations')->where('id', 1)
+                    ->where(function ($q) {
+                        $q->whereNotNull('appointment_id')->orWhere('sensor_active', true)->orWhere('status', '!=', 'ready');
+                    })
+                    ->update([
+                        'appointment_id' => null,
+                        'sensor_active' => false,
+                        'qr_visible' => false,
+                        'status' => 'ready',
+                        'scanned_at' => null,
+                        'measured_at' => null,
+                        'updated_at' => now(),
+                    ]);
+            }
+        }
+
+        return $cancelled;
+    }
+
+    private function cancelMissedSessionById(int $appointmentId): bool
+    {
+        return DB::transaction(function () use ($appointmentId) {
+            $qr = PatientQrCode::where('appointment_id', $appointmentId)->lockForUpdate()->first();
+            $appointment = Appointment::whereKey($appointmentId)->lockForUpdate()->first();
+            $queue = ClinicQueue::where('appointment_id', $appointmentId)->lockForUpdate()->first();
+
+            if (! $appointment || in_array($appointment->appointment_status, ['completed', 'cancelled', 'payment_required'], true)) {
+                return false;
+            }
+
+            $closedAt = now();
+            $appointment->update([
+                'appointment_status' => 'cancelled',
+                'active_slot_key' => null,
+                'missed_check_in_at' => $appointment->missed_check_in_at ?? $closedAt,
+            ]);
+
+            if ($qr && $qr->status === 'active') {
+                $qr->update(['status' => 'revoked', 'revoked_at' => $closedAt]);
+            }
+
+            return true;
+        });
     }
 
     /** Caller holds row locks; also used by the scanner at the exact deadline. */

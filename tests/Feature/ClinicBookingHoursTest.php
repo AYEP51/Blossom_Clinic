@@ -15,7 +15,7 @@ class ClinicBookingHoursTest extends TestCase
         $user = User::factory()->create(['role' => 'patient', 'password' => 'Test-hours@123']);
         $user->patient()->create(['patient_name' => 'Hours Patient', 'ic_number' => 'HOURS001', 'email' => $user->email, 'phone_number' => '0123456789', 'gender' => 'Other']);
         $this->actingAs($user);
-        foreach (['2031-02-04 23:00:00', '2031-02-04 23:59:59', '2031-02-05 00:00:00', '2031-02-05 07:59:59', '2031-02-09 12:00:00'] as $time) {
+        foreach (['2031-02-04 22:00:00', '2031-02-04 22:29:59', '2031-02-04 22:30:00', '2031-02-04 23:59:59', '2031-02-05 00:00:00', '2031-02-05 07:59:59', '2031-02-09 12:00:00'] as $time) {
             $this->travelTo(Carbon::parse($time, ClinicHours::TIMEZONE));
             $this->get(route('patient.appointments.create'))->assertOk()->assertSee('Bookings are closed')->assertDontSee('id="appointment_time"', false);
             $this->post(route('patient.appointments.store'), ['appointment_time' => '09:00', 'symptom_details' => ['Fever']])->assertSessionHasErrors('appointment_time');
@@ -28,14 +28,26 @@ class ClinicBookingHoursTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2031-02-04 00:00:00', 'UTC'));
         $this->assertTrue(ClinicHours::isOpen());
+        $this->assertTrue(ClinicHours::isOperationsOpen());
+        $this->assertFalse(ClinicHours::isGraceWindow());
         $this->assertContains('08:30', ClinicHours::availableTimes());
-        $this->assertContains('22:30', ClinicHours::availableTimes());
-        $this->assertNotContains('23:00', ClinicHours::availableTimes());
-        $this->travelTo(Carbon::parse('2031-02-04 22:19:59', ClinicHours::TIMEZONE));
-        $this->assertSame(['22:30'], ClinicHours::availableTimes());
-        $this->travelTo(Carbon::parse('2031-02-04 22:20:00', ClinicHours::TIMEZONE));
+        $this->assertContains('21:30', ClinicHours::availableTimes());
+        $this->assertNotContains('22:00', ClinicHours::availableTimes());
+        $this->travelTo(Carbon::parse('2031-02-04 21:19:59', ClinicHours::TIMEZONE));
+        $this->assertSame(['21:30'], ClinicHours::availableTimes());
+        $this->travelTo(Carbon::parse('2031-02-04 21:20:00', ClinicHours::TIMEZONE));
         $this->assertSame([], ClinicHours::availableTimes());
-        $this->travelTo(Carbon::parse('2031-02-08 23:00:00', ClinicHours::TIMEZONE));
+        // 10:00 PM – 10:29:59 PM: Booking closed, Grace Window & Operations OPEN.
+        $this->travelTo(Carbon::parse('2031-02-04 22:05:00', ClinicHours::TIMEZONE));
+        $this->assertFalse(ClinicHours::isOpen());
+        $this->assertTrue(ClinicHours::isGraceWindow());
+        $this->assertTrue(ClinicHours::isOperationsOpen());
+        // 10:30 PM onward: ALL operations closed until 8:00 AM next open day.
+        $this->travelTo(Carbon::parse('2031-02-04 22:30:00', ClinicHours::TIMEZONE));
+        $this->assertFalse(ClinicHours::isOpen());
+        $this->assertFalse(ClinicHours::isGraceWindow());
+        $this->assertFalse(ClinicHours::isOperationsOpen());
+        $this->travelTo(Carbon::parse('2031-02-08 22:00:00', ClinicHours::TIMEZONE));
         $this->assertSame('2031-02-10 08:00', ClinicHours::nextOpening()->format('Y-m-d H:i'));
         $this->travelBack();
     }

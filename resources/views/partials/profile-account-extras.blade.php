@@ -45,7 +45,7 @@
                 <span class="eyebrow">Security</span>
                 <h2>Security &amp; Access Controls</h2>
             </div>
-            <span class="status-pill success"><i data-lucide="shield-check" aria-hidden="true"></i> Protected</span>
+            <span class="status-pill success" data-lock-tone="success"><i data-lucide="shield-check" aria-hidden="true"></i> Protected</span>
         </div>
         <div class="detail-grid" style="margin-bottom:14px;">
             <div class="detail-item"><span>Signed-In Email</span><strong>{{ auth()->user()->email }}</strong></div>
@@ -71,7 +71,7 @@
                 <span class="eyebrow">Clinic Policy</span>
                 <h2>Privacy Policy, PDPA &amp; Terms</h2>
             </div>
-            <span class="status-pill">PDPA 2010</span>
+            <span class="status-pill success" data-lock-tone="success">PDPA 2010</span>
         </div>
         <div style="display:grid;gap:10px;font-size:.85rem;line-height:1.55;">
             <div style="padding:11px 14px;border:1px solid var(--sakura-border, #efdee5);border-radius:12px;">
@@ -95,7 +95,7 @@
                 <span class="eyebrow">Help Center</span>
                 <h2>Help, FAQ &amp; Clinic Support</h2>
             </div>
-            <span class="status-pill success">Mon – Sat Open</span>
+            <span class="status-pill success" data-lock-tone="success">Mon – Sat Open</span>
         </div>
         <div style="display:grid;gap:8px;margin-bottom:14px;font-size:.85rem;">
             <details style="padding:10px 14px;border:1px solid var(--sakura-border, #efdee5);border-radius:12px;background:var(--sakura-soft, #fff8fb);">

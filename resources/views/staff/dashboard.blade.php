@@ -141,6 +141,22 @@
                                     <input id="input-bp-notes" name="bp_notes" type="text" placeholder="Clinical observation">
                                 </div>
                             </div>
+                            <div class="screening-row-2">
+                                <div>
+                                    <label for="input-temperature-status">Temperature Status (Patient View)</label>
+                                    <select id="input-temperature-status" name="temperature_status">
+                                        <option value="normal">Normal</option>
+                                        <option value="abnormal">Abnormal</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="input-vital-signs-status">Vital Signs Status (Patient View)</label>
+                                    <select id="input-vital-signs-status" name="vital_signs_status">
+                                        <option value="normal">Normal</option>
+                                        <option value="abnormal">Abnormal</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                         <div id="outpatient-handoff-box" hidden style="padding:.65rem .85rem;border-radius:12px;background:#f4fbf6;border:1px solid #bbf7d0;align-self:start;">
                             <strong style="font-size:.86rem;color:#166534;display:block;">Outpatient Vital Signs</strong>
@@ -172,6 +188,13 @@
                                         <label for="input-blood-notes">Lab Remarks (optional)</label>
                                         <input id="input-blood-notes" name="blood_test_notes" type="text" placeholder="Fasting / lab comment">
                                     </div>
+                                    <div>
+                                        <label for="input-blood-test-status">Blood Test Status (Patient View)</label>
+                                        <select id="input-blood-test-status" name="blood_test_status">
+                                            <option value="normal">Normal</option>
+                                            <option value="abnormal">Abnormal</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
 
@@ -197,6 +220,13 @@
                                         <label for="input-urine-notes">Kidney Function Notes (optional)</label>
                                         <input id="input-urine-notes" name="urine_test_notes" type="text" placeholder="eGFR / Dipstick remarks">
                                     </div>
+                                    <div>
+                                        <label for="input-urine-test-status">Urine Test Status (Patient View)</label>
+                                        <select id="input-urine-test-status" name="urine_test_status">
+                                            <option value="normal">Normal</option>
+                                            <option value="abnormal">Abnormal</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
 
@@ -221,6 +251,13 @@
                                         <input id="input-eyes-notes" name="eyes_test_notes" type="text" placeholder="Visual acuity remarks">
                                     </div>
                                     <div>
+                                        <label for="input-eyes-test-status">Eye Test Status (Patient View)</label>
+                                        <select id="input-eyes-test-status" name="eyes_test_status">
+                                            <option value="normal">Normal</option>
+                                            <option value="abnormal">Abnormal</option>
+                                        </select>
+                                    </div>
+                                    <div>
                                         <label for="input-colour-result">Colour Blindness (Ishihara)</label>
                                         <select id="input-colour-result" name="colour_blindness_result" required>
                                             <option value="">Select result…</option>
@@ -233,6 +270,13 @@
                                     <div>
                                         <label for="input-colour-notes">Colour Vision Notes (optional)</label>
                                         <input id="input-colour-notes" name="colour_blindness_notes" type="text" placeholder="Optional notes">
+                                    </div>
+                                    <div>
+                                        <label for="input-colour-blindness-status">Colour Blindness Status (Patient View)</label>
+                                        <select id="input-colour-blindness-status" name="colour_blindness_status">
+                                            <option value="normal">Normal</option>
+                                            <option value="abnormal">Abnormal</option>
+                                        </select>
                                     </div>
                                 </div>
                             </div>

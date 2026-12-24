@@ -929,6 +929,7 @@ class AdminController extends Controller
             'backRoute' => route('admin.reports.index'),
             'downloadRoute' => route('admin.reports.download-one', $appointment),
             'editScreeningRoute' => route('admin.appointments.show', $appointment),
+            'screeningUpdateRoute' => route('admin.appointments.screening.update', $appointment),
         ]);
     }
 

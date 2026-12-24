@@ -317,6 +317,16 @@ document.addEventListener('DOMContentLoaded', () => {
       // reconnecting; the bridge will save the reading when it returns.
       el('activate-sensors').disabled = sensorRequestPending || !patient || (!data.height_calibrated && !data.height_prototype_mode) || ['measuring', 'done'].includes(data.status);
       el('activate-label').textContent = sensorRequestPending ? 'Activating…' : data.status === 'measuring' ? 'Sensors active' : data.status === 'done' ? 'Measurement saved' : 'Activate sensors';
+      if (data.operations_open === false) {
+        if (el('save-vital-signs-btn')) el('save-vital-signs-btn').disabled = true;
+        if (el('screening-guidance')) el('screening-guidance').textContent = 'Clinic operations closed (10:30 PM – 8:00 AM). Queue resets until 8:00 AM.';
+        message('Clinic operations closed (10:30 PM – 8:00 AM). Reopens at 8:00 AM.');
+      } else {
+        if (el('save-vital-signs-btn')) el('save-vital-signs-btn').disabled = false;
+        if (data.grace_window) {
+          message('Grace window active (10:00 – 10:30 PM): finishing 8:00 – 10:00 PM slot patients only.');
+        }
+      }
       if (previewFailed) {
         if (!localWebsite && data.camera_online) {
           message('USB camera is online on the reception computer. Live video runs on the reception laptop.');
@@ -382,21 +392,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
   }
   function appendActionButton(actionCell, visit) {
+    if (!visit.can_resume && !visit.can_select) {
+      actionCell.textContent = '—';
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;';
     if (visit.can_resume) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'resume-patient';
-      button.textContent = 'Resume height';
-      button.addEventListener('click', () => action(root.dataset.resumeUrl, { appointment_id: visit.appointment_id }));
-      actionCell.append(button);
-    } else if (visit.can_select) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'resume-patient';
-      button.textContent = currentAppointment === visit.appointment_id ? 'Active' : 'Screen';
-      button.addEventListener('click', () => action(root.dataset.selectUrl, { appointment_id: visit.appointment_id }));
-      actionCell.append(button);
-    } else actionCell.textContent = '—';
+      const resumeBtn = document.createElement('button');
+      resumeBtn.type = 'button';
+      resumeBtn.className = 'resume-patient';
+      resumeBtn.textContent = 'Resume height';
+      resumeBtn.addEventListener('click', () => action(root.dataset.resumeUrl, { appointment_id: visit.appointment_id }));
+      wrap.append(resumeBtn);
+    }
+    if (visit.can_select) {
+      const screenBtn = document.createElement('button');
+      screenBtn.type = 'button';
+      screenBtn.className = 'resume-patient';
+      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : 'Screen';
+      screenBtn.addEventListener('click', async () => {
+        loadedFormAppointment = null;
+        const ok = await action(root.dataset.selectUrl, { appointment_id: visit.appointment_id });
+        if (ok) {
+          el('screening-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+      wrap.append(screenBtn);
+    }
+    actionCell.append(wrap);
   }
   function renderArrivalsTable() {
     const arrivals = lastAllBookings.filter(visit => (!selectedSlotFilter || visit.slot_window === selectedSlotFilter) && matchesSessionFilter(visit));
@@ -508,17 +532,23 @@ document.addEventListener('DOMContentLoaded', () => {
       el('input-pulse-bpm').value = scr.pulse_bpm ?? '';
       if (el('input-pain-score')) el('input-pain-score').value = scr.pain_score ?? '';
       if (el('input-bp-notes')) el('input-bp-notes').value = scr.bp_notes ?? '';
+      if (el('input-temperature-status')) el('input-temperature-status').value = scr.temperature_status ?? 'normal';
+      if (el('input-vital-signs-status')) el('input-vital-signs-status').value = scr.vital_signs_status ?? 'normal';
       el('input-blood-fbc').value = scr.blood_fbc_result ?? '';
       if (el('input-blood-sugar')) el('input-blood-sugar').value = scr.blood_sugar_result ?? '';
       el('input-blood-lipid').value = scr.blood_lipid_result ?? '';
       el('input-blood-notes').value = scr.blood_test_notes ?? '';
+      if (el('input-blood-test-status')) el('input-blood-test-status').value = scr.blood_test_status ?? 'normal';
       el('input-urine-result').value = scr.urine_result ?? '';
       el('input-urine-notes').value = scr.urine_notes ?? '';
+      if (el('input-urine-test-status')) el('input-urine-test-status').value = scr.urine_test_status ?? 'normal';
       el('input-eyes-left').value = scr.eyes_left ?? '';
       el('input-eyes-right').value = scr.eyes_right ?? '';
       el('input-eyes-notes').value = scr.eyes_notes ?? '';
+      if (el('input-eyes-test-status')) el('input-eyes-test-status').value = scr.eyes_test_status ?? 'normal';
       el('input-colour-result').value = scr.colour_blindness_result ?? '';
       el('input-colour-notes').value = scr.colour_blindness_notes ?? '';
+      if (el('input-colour-blindness-status')) el('input-colour-blindness-status').value = scr.colour_blindness_status ?? 'normal';
     }
   }
   el('form-vital-signs')?.addEventListener('submit', async (event) => {

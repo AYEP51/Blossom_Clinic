@@ -70,11 +70,11 @@
                         <span class="eyebrow">Personal Information</span>
                         <h2>My Profile</h2>
                     </div>
-                    <span class="status-pill pill-compact success">{{ $roleLabel }} Account</span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success">{{ $roleLabel }} Account</span>
                 </div>
 
                 <div class="table-wrap" style="margin-bottom:14px;">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <thead>
                             <tr>
                                 <th>Account Field</th>
@@ -86,22 +86,22 @@
                             <tr>
                                 <td class="settings-table-label">Display Name</td>
                                 <td><strong>{{ $authUser->name }}</strong></td>
-                                <td><span class="status-pill pill-compact success">{{ $roleLabel }}</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $roleLabel }}</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Signed-In Email</td>
                                 <td>{{ $authUser->email }}</td>
-                                <td><span class="status-pill pill-compact {{ $authUser->email_verified_at ? 'success' : 'warning' }}">{{ $authUser->email_verified_at ? 'Verified' : 'Active' }}</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email_verified_at ? 'Verified' : 'Active' }}</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Assigned Workspace</td>
                                 <td>{{ $workspaceLabel }}</td>
-                                <td><span class="status-pill pill-compact">Enabled</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enabled</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Sign-In Method</td>
                                 <td>{{ $authUser->google_id ? 'Google OAuth 2.0' : 'Email & Password + 6-Digit Code' }}</td>
-                                <td><span class="status-pill pill-compact success">Protected</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Protected</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -118,11 +118,11 @@
                         <span class="eyebrow">Account Protection</span>
                         <h2>Security &amp; Access Controls</h2>
                     </div>
-                    <span class="status-pill pill-compact success"><i data-lucide="shield-check" aria-hidden="true"></i> 2-Step Verified</span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success"><i data-lucide="shield-check" aria-hidden="true"></i> 2-Step Verified</span>
                 </div>
 
                 <div class="table-wrap" style="margin-bottom:14px;">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <thead>
                             <tr>
                                 <th>Security Control</th>
@@ -134,29 +134,29 @@
                             <tr>
                                 <td class="settings-table-label">Signed-In Email</td>
                                 <td><strong>{{ $authUser->email }}</strong></td>
-                                <td><span class="status-pill pill-compact success">Active</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Active</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Authentication Mode</td>
                                 <td>{{ $authUser->google_id ? 'Google OAuth Guard' : 'Hashed Password + Email Code' }}</td>
-                                <td><span class="status-pill pill-compact success">Enabled</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enabled</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Email Verification</td>
                                 <td>{{ $authUser->email_verified_at ? 'Verified on ' . $authUser->email_verified_at->format('d M Y') : 'Clinic-managed account' }}</td>
-                                <td><span class="status-pill pill-compact {{ $authUser->email_verified_at ? 'success' : 'warning' }}">{{ $authUser->email_verified_at ? 'Verified' : 'Managed' }}</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email_verified_at ? 'Verified' : 'Managed' }}</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Password Policy</td>
                                 <td>Minimum 8 chars · letters, numbers &amp; symbol</td>
-                                <td><span class="status-pill pill-compact">Enforced</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enforced</span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
                 @if ($authUser->google_id)
-                    <div class="alert-toast info">
+                    <div class="alert-toast success">
                         <i data-lucide="badge-check" aria-hidden="true"></i>
                         <p>This account signs in via Google. Password updates are managed directly inside your Google Account.</p>
                     </div>
@@ -210,7 +210,7 @@
                     <div class="forgot-inline-box" id="inline-forgot-panel" @if(! $inlineForgotOpen) hidden @endif>
                         <div class="panel-title" style="margin-bottom:8px;">
                             <h3 style="margin:0;font-size:.95rem;color:#6d2649;">Reset Password via Email Code</h3>
-                            <span class="status-pill pill-compact">{{ $authUser->email }}</span>
+                            <span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email }}</span>
                         </div>
                         <p class="muted" style="margin:0 0 10px;font-size:.83rem;">Cannot remember your current password? Request a 6-digit verification code to reset it directly.</p>
                         <form method="POST" action="{{ $forgotSendRoute }}" style="margin-bottom:12px;">
@@ -252,10 +252,10 @@
                         <span class="eyebrow">Clinic Policy</span>
                         <h2>Privacy Policy, PDPA &amp; Terms</h2>
                     </div>
-                    <span class="status-pill pill-compact success">PDPA 2010</span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success">PDPA 2010</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <thead>
                             <tr>
                                 <th>Policy Area</th>
@@ -267,22 +267,22 @@
                             <tr>
                                 <td class="settings-table-label">Clinical Confidentiality</td>
                                 <td>Patients see basic measurements, temperature, and completion checkmarks. Blood Test (FBC, Blood Sugar Profile, Lipid Profile), BP/SpO2/HR/Pulse/Pain Score, Urine Test (Kidney Function), and Eye Test findings are restricted to Doctors and Admins.</td>
-                                <td><span class="status-pill pill-compact success">Restricted</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Restricted</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">2-Hour Slot &amp; QR Validity</td>
                                 <td>Each 2-hour clinic window accommodates up to 10 bookings independently. Booking QR codes must be scanned on the booked date strictly within the selected slot window, or they automatically cancel and require rebooking.</td>
-                                <td><span class="status-pill pill-compact warning">Strict Window</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Strict Window</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Malaysia PDPA Protection</td>
                                 <td>Identity documents, clinical records, offline station logs, and FPX receipts are stored securely on Blossom Clinic's encrypted PostgreSQL database strictly for patient care.</td>
-                                <td><span class="status-pill pill-compact success">Encrypted</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Encrypted</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Audit &amp; Access Control</td>
                                 <td>Role-based isolation confines Staff, Doctor, Patient, and Admin actions strictly to authorized workspaces with session rotation and login attempt throttling.</td>
-                                <td><span class="status-pill pill-compact success">Enforced</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enforced</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -295,7 +295,7 @@
                         <span class="eyebrow">Help Center</span>
                         <h2>Help, FAQ &amp; Clinic Support</h2>
                     </div>
-                    <span class="status-pill pill-compact success">Mon – Sat Open</span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success">Mon – Sat Open</span>
                 </div>
 
                 <h3 class="settings-panel-subtitle"><i data-lucide="book-open-check" aria-hidden="true"></i> Quick Clinic FAQ</h3>
@@ -317,7 +317,7 @@
                 <div class="settings-section-divider"></div>
                 <h3 class="settings-panel-subtitle"><i data-lucide="headset" aria-hidden="true"></i> Clinic Support Directory</h3>
                 <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <thead>
                             <tr>
                                 <th>Support Channel</th>
@@ -329,22 +329,22 @@
                             <tr>
                                 <td class="settings-table-label">Reception Hotline</td>
                                 <td><strong>+60 3-5510 8820</strong></td>
-                                <td><span class="status-pill pill-compact success">Mon – Sat</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Mon – Sat</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Support Email</td>
                                 <td><strong>care@blossomclinic.my</strong></td>
-                                <td><span class="status-pill pill-compact">Same-Day Reply</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Same-Day Reply</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Clinic Address</td>
                                 <td>No. 18, Jalan Harmoni, Shah Alam</td>
-                                <td><span class="status-pill pill-compact">Walk-in Desk</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Walk-in Desk</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Operating Hours</td>
                                 <td>8:00 AM – 10:00 PM (7 slots × 10 patients)</td>
-                                <td><span class="status-pill pill-compact warning">Closed Sunday</span></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Closed Sunday</span></td>
                             </tr>
                         </tbody>
                     </table>

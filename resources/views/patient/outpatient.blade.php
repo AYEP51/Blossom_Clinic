@@ -29,13 +29,19 @@
                 </a>
             </div>
             <div class="mini-flow-strip" aria-label="Outpatient flow steps">
-                @foreach ($outpatientIcons as [$icon, $label])
-                    <div class="mini-flow-node">
+                @foreach ($outpatientIcons as $idx => [$icon, $label])
+                    @php
+                        $stepState = ($activeVisit && isset($progress['steps'][$idx]['state']))
+                            ? $progress['steps'][$idx]['state']
+                            : 'pending';
+                        $stateCls = $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : 'is-pending');
+                    @endphp
+                    <div class="mini-flow-node {{ $stateCls }}">
                         <span class="mini-flow-circle"><i data-lucide="{{ $icon }}" aria-hidden="true"></i></span>
                         <span>{{ $label }}</span>
                     </div>
                     @if (! $loop->last)
-                        <span class="mini-flow-connector" aria-hidden="true"></span>
+                        <span class="mini-flow-connector {{ $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : '') }}" aria-hidden="true"></span>
                     @endif
                 @endforeach
             </div>

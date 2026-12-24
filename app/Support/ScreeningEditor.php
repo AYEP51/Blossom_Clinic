@@ -13,8 +13,10 @@ class ScreeningEditor
         $isCheckup = $appointment->isMedicalCheckup();
         $rules = [
             'temperature_c' => ['required', 'numeric', 'between:30,45'],
+            'temperature_status' => ['nullable', 'in:normal,abnormal'],
             'blood_pressure_systolic' => [$isCheckup ? 'required' : 'nullable', 'integer', 'between:50,260'],
             'blood_pressure_diastolic' => [$isCheckup ? 'required' : 'nullable', 'integer', 'between:30,180'],
+            'vital_signs_status' => ['nullable', 'in:normal,abnormal'],
             'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
             'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
             'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
@@ -27,13 +29,17 @@ class ScreeningEditor
                 'blood_fbc_result' => ['required', 'string', 'max:120'],
                 'blood_sugar_result' => ['nullable', 'string', 'max:120'],
                 'blood_lipid_result' => ['required', 'string', 'max:120'],
+                'blood_test_status' => ['nullable', 'in:normal,abnormal'],
                 'blood_test_notes' => ['nullable', 'string', 'max:255'],
                 'urine_test_result' => ['required', 'string', 'max:120'],
+                'urine_test_status' => ['nullable', 'in:normal,abnormal'],
                 'urine_test_notes' => ['nullable', 'string', 'max:255'],
                 'eyes_test_left' => ['required', 'string', 'max:60'],
                 'eyes_test_right' => ['required', 'string', 'max:60'],
+                'eyes_test_status' => ['nullable', 'in:normal,abnormal'],
                 'eyes_test_notes' => ['nullable', 'string', 'max:255'],
                 'colour_blindness_result' => ['required', 'string', 'max:120'],
+                'colour_blindness_status' => ['nullable', 'in:normal,abnormal'],
                 'colour_blindness_notes' => ['nullable', 'string', 'max:255'],
             ];
         }
@@ -51,11 +57,17 @@ class ScreeningEditor
             'bp_notes' => $data['bp_notes'] ?? null,
             'recorded_by' => $request->user()->id,
         ];
+        if (array_key_exists('temperature_status', $data)) {
+            $payload['temperature_status'] = $data['temperature_status'] ?: null;
+        }
 
         if (($data['blood_pressure_systolic'] ?? null) !== null && ($data['blood_pressure_diastolic'] ?? null) !== null) {
             $payload['bp_systolic'] = $data['blood_pressure_systolic'];
             $payload['bp_diastolic'] = $data['blood_pressure_diastolic'];
             $payload['bp_recorded_at'] = $now;
+            if (array_key_exists('vital_signs_status', $data)) {
+                $payload['vital_signs_status'] = $data['vital_signs_status'] ?: null;
+            }
         }
 
         if ($isCheckup) {
@@ -76,6 +88,11 @@ class ScreeningEditor
                 'colour_blindness_notes' => $data['colour_blindness_notes'] ?? null,
                 'colour_blindness_recorded_at' => $now,
             ];
+            foreach (['blood_test_status', 'urine_test_status', 'eyes_test_status', 'colour_blindness_status'] as $statusField) {
+                if (array_key_exists($statusField, $data)) {
+                    $payload[$statusField] = $data[$statusField] ?: null;
+                }
+            }
         }
 
         return AppointmentScreening::updateOrCreate(

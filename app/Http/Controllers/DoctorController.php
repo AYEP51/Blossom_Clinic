@@ -28,23 +28,45 @@ class DoctorController extends Controller
         $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->query('service_type')
             : null;
-        $appointments = $doctor->appointments()
+        $operationsOpen = ClinicHours::isOperationsOpen();
+        $isGraceWindow = ClinicHours::isGraceWindow();
+
+        // Single query for doctor's own visits + unassigned clinic pool (eliminates duplicate Supabase fetch).
+        $analyticsAppointments = Appointment::query()
             ->with(['patient', 'payment', 'queue', 'medicalRecord', 'screening'])
+            ->where(function ($query) use ($doctor) {
+                $query->where('doctor_id', $doctor->id)->orWhereNull('doctor_id');
+            })
             ->orderByDesc('appointment_date')
-            ->orderByDesc('appointment_time')->orderByDesc('id')
+            ->orderByDesc('appointment_time')
+            ->orderByDesc('id')
             ->get();
+
+        $doctorOwn = $analyticsAppointments->where('doctor_id', $doctor->id)->values();
+        $appointments = $doctorOwn;
         $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status !== 'cancelled');
-        $waitingQueues = ClinicQueue::whereHas('appointment', fn ($query) => $query
-                ->whereDate('appointment_date', today())
-                ->where(function ($query) use ($doctor) {
-                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                }))
-            ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
-            ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
-            ->orderBy('check_in_time')
-            ->orderBy('id')
-            ->get();
+
+        $waitingQueues = $operationsOpen
+            ? ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where('appointment_status', '!=', 'cancelled')
+                    ->where(function ($query) use ($doctor) {
+                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                    }))
+                ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+                ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
+                ->orderBy('check_in_time')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        if ($isGraceWindow) {
+            $waitingQueues = $waitingQueues
+                ->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00')
+                ->values();
+        }
+
         $filteredWaitingQueues = $serviceType
             ? $waitingQueues->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
             : $waitingQueues;
@@ -55,23 +77,13 @@ class DoctorController extends Controller
         $outpatientWaitingCount = $waitingQueues->filter(fn ($q) => $q->queue_status === 'waiting' && ($q->appointment->service_type ?? 'outpatient') === 'outpatient')->count();
         $checkupWaitingCount = $waitingQueues->filter(fn ($q) => $q->queue_status === 'waiting' && $q->appointment->service_type === 'medical_checkup')->count();
         $completedToday = $todayAppointments->filter(fn ($appointment) => $appointment->appointment_status === 'completed');
+        $recentCompleted = $doctorOwn->where('appointment_status', 'completed')->take(5)->values();
         $consultationDurations = $completedToday
             ->map(fn ($appointment) => $appointment->queue?->called_at && $appointment->queue?->completed_at
                 ? $appointment->queue->called_at->diffInMinutes($appointment->queue->completed_at)
                 : null)
             ->filter(fn ($minutes) => $minutes !== null && $minutes >= 0);
 
-        // Analytics scope: doctor's own appointments + unassigned clinic pool for pending/cancelled visibility.
-        $analyticsAppointments = Appointment::query()
-            ->with(['patient', 'payment', 'queue', 'medicalRecord'])
-            ->where(function ($query) use ($doctor) {
-                $query->where('doctor_id', $doctor->id)->orWhereNull('doctor_id');
-            })
-            ->orderByDesc('appointment_date')
-            ->orderByDesc('id')
-            ->get();
-
-        $doctorOwn = $analyticsAppointments->where('doctor_id', $doctor->id);
         $now = today();
         $monthStart = $now->copy()->startOfMonth();
         $monthEnd = $now->copy()->endOfMonth();
@@ -185,6 +197,9 @@ class DoctorController extends Controller
             ],
             'upcomingFollowUps' => $upcomingFollowUps,
             'unpaidAppointments' => $unpaidAppointments,
+            'recentCompleted' => $recentCompleted,
+            'operationsOpen' => $operationsOpen,
+            'isGraceWindow' => $isGraceWindow,
         ]);
     }
 
@@ -250,17 +265,29 @@ class DoctorController extends Controller
             ? $request->query('slot_window')
             : null;
 
-        $allWaiting = ClinicQueue::whereHas('appointment', fn ($query) => $query
-                ->whereDate('appointment_date', today())
-                ->where(function ($query) use ($doctor) {
-                    $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
-                }))
-            ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
-            ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
-            ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
-            ->orderBy('check_in_time')
-            ->orderBy('id')
-            ->get();
+        $operationsOpen = ClinicHours::isOperationsOpen();
+        $isGraceWindow = ClinicHours::isGraceWindow();
+
+        $allWaiting = $operationsOpen
+            ? ClinicQueue::whereHas('appointment', fn ($query) => $query
+                    ->whereDate('appointment_date', today())
+                    ->where('appointment_status', '!=', 'cancelled')
+                    ->where(function ($query) use ($doctor) {
+                        $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
+                    }))
+                ->whereIn('queue_status', ['waiting', 'called', 'in_consultation'])
+                ->with('appointment.patient', 'appointment.payment', 'appointment.screening')
+                ->tap(fn ($query) => $this->applyQueueSearch($query, $search))
+                ->orderBy('check_in_time')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        if ($isGraceWindow) {
+            $allWaiting = $allWaiting
+                ->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00')
+                ->values();
+        }
 
         $waitingQueues = $allWaiting
             ->when($serviceType, fn ($items) => $items->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values())
@@ -288,6 +315,8 @@ class DoctorController extends Controller
                 ->whereDate('completed_at', today())
                 ->count(),
             'search' => $search,
+            'operationsOpen' => $operationsOpen,
+            'isGraceWindow' => $isGraceWindow,
         ]);
     }
 
@@ -304,6 +333,8 @@ class DoctorController extends Controller
             'queue' => $clinicQueue,
             'appointment' => $clinicQueue->appointment,
             'record' => $clinicQueue->appointment->medicalRecord,
+            'operationsOpen' => ClinicHours::isOperationsOpen(),
+            'isGraceWindow' => ClinicHours::isGraceWindow(),
         ]);
     }
 
@@ -349,6 +380,7 @@ class DoctorController extends Controller
             'backRoute' => route('doctor.records.index'),
             'downloadRoute' => route('doctor.records.download', $appointment),
             'editScreeningRoute' => $appointment->queue ? route('doctor.queue.show', $appointment->queue) : null,
+            'screeningUpdateRoute' => route('doctor.appointments.screening.update', $appointment),
         ]);
     }
 
@@ -367,6 +399,9 @@ class DoctorController extends Controller
     {
         $doctor = $this->doctor();
         abort_if($appointment->doctor_id && $appointment->doctor_id !== $doctor->id, 403);
+        if (! ClinicHours::isOperationsOpen()) {
+            return back()->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Editing resumes at 8:00 AM.');
+        }
         ScreeningEditor::saveFromRequest($request, $appointment);
 
         return back()->with('status', 'Vital signs & clinical screening updated and recalculated.');
@@ -375,12 +410,18 @@ class DoctorController extends Controller
     public function callNext(Request $request)
     {
         // Call next patient: assigns the next waiting queue (FCFS, optionally filtered by visit type) and opens its area.
+        app(ClinicNoShowService::class)->expireDue();
+        if (! ClinicHours::isOperationsOpen()) {
+            return redirect()->route('doctor.queue.index')
+                ->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Queue calling resumes at 8:00 AM.');
+        }
+        $isGraceWindow = ClinicHours::isGraceWindow();
         $doctor = $this->doctor();
         $serviceType = in_array($request->input('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->input('service_type')
             : null;
 
-        $result = DB::transaction(function () use ($doctor, $serviceType) {
+        $result = DB::transaction(function () use ($doctor, $serviceType, $isGraceWindow) {
             Doctor::whereKey($doctor->id)->lockForUpdate()->first();
 
             $hasActiveConsultation = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
@@ -393,7 +434,7 @@ class DoctorController extends Controller
                 return ['status' => 'active'];
             }
 
-            $queue = ClinicQueue::whereHas('appointment', fn ($query) => $query
+            $candidates = ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->whereDate('appointment_date', today())
                     ->where('appointment_status', '!=', 'cancelled')
                     ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
@@ -405,7 +446,13 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->lockForUpdate()
-                ->first();
+                ->get();
+
+            if ($isGraceWindow) {
+                $candidates = $candidates->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00');
+            }
+
+            $queue = $candidates->first();
 
             if (! $queue) {
                 return ['status' => 'empty'];
@@ -446,6 +493,10 @@ class DoctorController extends Controller
         $doctor = $this->doctor();
 
         abort_if($appointment->doctor_id !== $doctor->id, 403);
+        if (! ClinicHours::isOperationsOpen()) {
+            return redirect()->route('doctor.queue.index')
+                ->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Consultations resume at 8:00 AM.');
+        }
 
         $validated = $request->validate([
             'diagnosis' => ['required', 'string', 'max:255'],

@@ -13,11 +13,13 @@ class AppointmentScreening extends Model
         'appointment_id',
         'temperature_c',
         'temperature_recorded_at',
+        'temperature_status',
         'blood_fbc_result',
         'blood_sugar_result',
         'blood_lipid_result',
         'blood_test_notes',
         'blood_test_recorded_at',
+        'blood_test_status',
         'bp_systolic',
         'bp_diastolic',
         'spo2_percent',
@@ -26,16 +28,20 @@ class AppointmentScreening extends Model
         'pain_score',
         'bp_notes',
         'bp_recorded_at',
+        'vital_signs_status',
         'urine_result',
         'urine_notes',
         'urine_recorded_at',
+        'urine_test_status',
         'eyes_left',
         'eyes_right',
         'eyes_notes',
         'eyes_recorded_at',
+        'eyes_test_status',
         'colour_blindness_result',
         'colour_blindness_notes',
         'colour_blindness_recorded_at',
+        'colour_blindness_status',
         'recorded_by',
     ];
 
@@ -132,9 +138,62 @@ class AppointmentScreening extends Model
             + (int) $this->hasColourBlindnessTest();
     }
 
+    public function resolvedPanelStatus(string $panel): ?string
+    {
+        $isRecorded = match ($panel) {
+            'temperature' => $this->hasTemperature(),
+            'vital_signs' => $this->hasBloodPressure(),
+            'blood_test' => $this->hasBloodTest(),
+            'urine_test' => $this->hasUrineTest(),
+            'eyes_test' => $this->hasEyesTest(),
+            'colour_blindness' => $this->hasColourBlindnessTest(),
+            default => false,
+        };
+
+        if (! $isRecorded) {
+            return null;
+        }
+
+        $column = match ($panel) {
+            'temperature' => 'temperature_status',
+            'vital_signs' => 'vital_signs_status',
+            'blood_test' => 'blood_test_status',
+            'urine_test' => 'urine_test_status',
+            'eyes_test' => 'eyes_test_status',
+            'colour_blindness' => 'colour_blindness_status',
+            default => null,
+        };
+
+        $explicit = $column ? $this->{$column} : null;
+        if (in_array($explicit, ['normal', 'abnormal'], true)) {
+            return $explicit;
+        }
+
+        $auto = match ($panel) {
+            'temperature' => $this->classifyTemperature(),
+            'vital_signs' => $this->classifyVitalSigns(),
+            'blood_test' => $this->classifyBloodTest(),
+            'urine_test' => $this->classifyUrineTest(),
+            'eyes_test' => $this->classifyEyesTest(),
+            'colour_blindness' => $this->classifyColourBlindness(),
+            default => ['tone' => 'warning'],
+        };
+
+        return $auto['tone'] === 'success' ? 'normal' : 'abnormal';
+    }
+
+    public function patientPanelBadge(string $panel): array
+    {
+        return match ($this->resolvedPanelStatus($panel)) {
+            'normal' => ['label' => '✓ Complete · Normal', 'tone' => 'success', 'status' => 'normal'],
+            'abnormal' => ['label' => '! Abnormal · Complete', 'tone' => 'danger', 'status' => 'abnormal'],
+            default => ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'],
+        };
+    }
+
     /**
-     * Patient-facing screening summary: exposes temperature reading and completion
-     * checkmarks only, withholding blood test (FBC/Blood Sugar/Lipid), BP/SpO2/HR/Pulse/Pain Score,
+     * Patient-facing screening summary: exposes temperature reading and Normal/Abnormal
+     * completion status only, withholding blood test (FBC/Blood Sugar/Lipid), BP/SpO2/HR/Pulse/Pain Score,
      * urine kidney function, and eye test details.
      */
     public function patientSafeSummary(): array
@@ -151,6 +210,14 @@ class AppointmentScreening extends Model
             'eye_test_done' => $this->hasEyeTestPanel(),
             'completed_count' => $this->completedCount(),
             'total_count' => 6,
+            'panel_badges' => [
+                'temperature' => $this->patientPanelBadge('temperature'),
+                'vital_signs' => $this->patientPanelBadge('vital_signs'),
+                'blood_test' => $this->patientPanelBadge('blood_test'),
+                'urine_test' => $this->patientPanelBadge('urine_test'),
+                'eyes_test' => $this->patientPanelBadge('eyes_test'),
+                'colour_blindness' => $this->patientPanelBadge('colour_blindness'),
+            ],
         ];
     }
 
@@ -162,13 +229,16 @@ class AppointmentScreening extends Model
         return [
             'temperature_c' => $this->temperature_c !== null ? (float) $this->temperature_c : null,
             'temperature_done' => $this->hasTemperature(),
+            'temperature_status' => $this->resolvedPanelStatus('temperature'),
             'temperature_recorded_at' => $this->temperature_recorded_at?->toIso8601String(),
             'vital_signs_done' => $this->hasVitalSignsPanel(true),
+            'vital_signs_status' => $this->resolvedPanelStatus('vital_signs'),
             'blood_fbc_result' => $this->blood_fbc_result,
             'blood_sugar_result' => $this->blood_sugar_result,
             'blood_lipid_result' => $this->blood_lipid_result,
             'blood_test_notes' => $this->blood_test_notes,
             'blood_test_done' => $this->hasBloodTest(),
+            'blood_test_status' => $this->resolvedPanelStatus('blood_test'),
             'blood_test_recorded_at' => $this->blood_test_recorded_at?->toIso8601String(),
             'bp_systolic' => $this->bp_systolic,
             'bp_diastolic' => $this->bp_diastolic,
@@ -182,15 +252,18 @@ class AppointmentScreening extends Model
             'urine_result' => $this->urine_result,
             'urine_notes' => $this->urine_notes,
             'urine_done' => $this->hasUrineTest(),
+            'urine_test_status' => $this->resolvedPanelStatus('urine_test'),
             'urine_recorded_at' => $this->urine_recorded_at?->toIso8601String(),
             'eyes_left' => $this->eyes_left,
             'eyes_right' => $this->eyes_right,
             'eyes_notes' => $this->eyes_notes,
             'eyes_done' => $this->hasEyesTest(),
+            'eyes_test_status' => $this->resolvedPanelStatus('eyes_test'),
             'eyes_recorded_at' => $this->eyes_recorded_at?->toIso8601String(),
             'colour_blindness_result' => $this->colour_blindness_result,
             'colour_blindness_notes' => $this->colour_blindness_notes,
             'colour_blindness_done' => $this->hasColourBlindnessTest(),
+            'colour_blindness_status' => $this->resolvedPanelStatus('colour_blindness'),
             'eye_test_done' => $this->hasEyeTestPanel(),
             'colour_blindness_recorded_at' => $this->colour_blindness_recorded_at?->toIso8601String(),
             'completed_count' => $this->completedCount(),
@@ -201,18 +274,56 @@ class AppointmentScreening extends Model
 
     /**
      * Detailed clinical classification & counts for Staff, Doctor, and Admin views.
+     * Respects explicit Normal / Abnormal flags chosen by Staff, Doctor, or Admin.
      * Never exposed to Patient-facing summaries.
      */
     public function clinicalStatusBadges(): array
     {
         return [
-            'temperature' => $this->classifyTemperature(),
-            'vital_signs' => $this->classifyVitalSigns(),
-            'blood_test' => $this->classifyBloodTest(),
-            'urine_test' => $this->classifyUrineTest(),
-            'eyes_test' => $this->classifyEyesTest(),
-            'colour_blindness' => $this->classifyColourBlindness(),
+            'temperature' => $this->applyExplicitBadgeOverride('temperature', $this->classifyTemperature()),
+            'vital_signs' => $this->applyExplicitBadgeOverride('vital_signs', $this->classifyVitalSigns()),
+            'blood_test' => $this->applyExplicitBadgeOverride('blood_test', $this->classifyBloodTest()),
+            'urine_test' => $this->applyExplicitBadgeOverride('urine_test', $this->classifyUrineTest()),
+            'eyes_test' => $this->applyExplicitBadgeOverride('eyes_test', $this->classifyEyesTest()),
+            'colour_blindness' => $this->applyExplicitBadgeOverride('colour_blindness', $this->classifyColourBlindness()),
         ];
+    }
+
+    private function applyExplicitBadgeOverride(string $panel, array $auto): array
+    {
+        $status = $this->resolvedPanelStatus($panel);
+        if ($status === null) {
+            return $auto;
+        }
+
+        $column = match ($panel) {
+            'temperature' => 'temperature_status',
+            'vital_signs' => 'vital_signs_status',
+            'blood_test' => 'blood_test_status',
+            'urine_test' => 'urine_test_status',
+            'eyes_test' => 'eyes_test_status',
+            'colour_blindness' => 'colour_blindness_status',
+            default => null,
+        };
+        $explicit = $column ? $this->{$column} : null;
+
+        if ($explicit === 'normal') {
+            return [
+                'label' => str_starts_with($auto['label'], 'Normal') ? $auto['label'] : $auto['label'] . ' · Normal',
+                'tone' => 'success',
+                'status' => 'normal',
+            ];
+        }
+
+        if ($explicit === 'abnormal') {
+            return [
+                'label' => str_contains(strtolower($auto['label']), 'abnormal') ? $auto['label'] : 'Abnormal · ' . $auto['label'],
+                'tone' => 'danger',
+                'status' => 'abnormal',
+            ];
+        }
+
+        return $auto + ['status' => $status];
     }
 
     private function classifyTemperature(): array

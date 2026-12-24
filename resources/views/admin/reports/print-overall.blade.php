@@ -68,6 +68,7 @@
         }
         table { width: 100%; border-collapse: collapse; table-layout: auto; }
         thead { display: table-header-group; }
+        tfoot { display: table-row-group; }
         tr { page-break-inside: avoid; }
         th, td {
             border: 1px solid #e6d1dc; padding: 2.5px 4px;
@@ -76,7 +77,7 @@
         td.nowrap, th.nowrap { white-space: nowrap; }
         td.wrap { white-space: normal; word-break: break-word; max-width: 170px; }
         th { background: #fdf1f6; color: #6d2649; font-weight: 700; font-size: 7.8px; }
-        tfoot td { background: #fff4f9; font-weight: 800; color: #4f1833; }
+        tfoot td, .summary-total-row td { background: #fff4f9; font-weight: 800; color: #4f1833; }
         .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .footer {
             display: flex; justify-content: space-between; align-items: flex-end;
@@ -136,7 +137,7 @@
     <main class="sheet">
         <header class="head">
             <div class="head-left">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" style="width:30px;height:30px;">
+                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" width="96" height="32" style="width:96px;height:32px;display:block;">
                 <div>
                     <h1>Blossom Clinic · Comprehensive Administrative Report (Single-Page Print Edition)</h1>
                     <div class="muted">
@@ -257,13 +258,11 @@
                                 <td class="num">{{ number_format((float) $exp->amount, 2) }}</td>
                             </tr>
                         @endforeach
-                    </tbody>
-                    <tfoot>
-                        <tr>
+                        <tr class="summary-total-row">
                             <td colspan="5" class="num">TOTAL PERIOD EXPENSES</td>
                             <td class="num">RM {{ number_format($expensesTotal, 2) }}</td>
                         </tr>
-                    </tfoot>
+                    </tbody>
                 </table>
             </section>
         @endif
@@ -323,21 +322,19 @@
                     @empty
                         <tr><td colspan="15">No consultation records matched the selected date range and filter.</td></tr>
                     @endforelse
-                </tbody>
-                <tfoot>
-                    <tr>
+                    <tr class="summary-total-row">
                         <td colspan="14" class="num">TOTAL PAID REVENUE (COLLECTED)</td>
                         <td class="num">RM {{ number_format($paidTotal, 2) }}</td>
                     </tr>
-                    <tr>
+                    <tr class="summary-total-row">
                         <td colspan="14" class="num">LESS: TOTAL RECORDED EXPENSES</td>
                         <td class="num">- RM {{ number_format($expensesTotal, 2) }}</td>
                     </tr>
-                    <tr>
+                    <tr class="summary-total-row">
                         <td colspan="14" class="num">NET CLINIC {{ $netProfitTotal < 0 ? 'LOSS' : 'PROFIT' }} ({{ $profitMarginPct !== null ? number_format($profitMarginPct, 1).'% margin' : 'N/A' }})</td>
                         <td class="num">RM {{ number_format($netProfitTotal, 2) }}</td>
                     </tr>
-                </tfoot>
+                </tbody>
             </table>
         </section>
 

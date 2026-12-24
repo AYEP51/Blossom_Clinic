@@ -108,10 +108,6 @@
                     <h1 class="page-title">@yield('page_title', $displayName)</h1>
                 </div>
                 <div class="topbar-actions">
-                    <form class="topbar-search" method="GET" action="{{ route('clinic.search') }}" role="search" aria-label="Quick clinic search">
-                        <i data-lucide="search" aria-hidden="true" style="width:15px;height:15px;color:#9d6b82;"></i>
-                        <input name="q" value="{{ request('q') }}" placeholder="Search...">
-                    </form>
                     <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
                     <details class="profile-menu">
                         <summary class="user-chip">

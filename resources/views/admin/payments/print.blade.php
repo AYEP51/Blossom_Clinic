@@ -42,10 +42,11 @@
         h2 { margin: 0 0 3px; font-size: 9.4px; color: #7a214b; text-transform: uppercase; letter-spacing: .04em; }
         table { width: 100%; border-collapse: collapse; table-layout: auto; }
         thead { display: table-header-group; }
+        tfoot { display: table-row-group; }
         tr { page-break-inside: avoid; }
         th, td { border: 1px solid #e6d1dc; padding: 3px 5px; text-align: left; vertical-align: top; }
         th { background: #fdf1f6; color: #6d2649; font-weight: 700; font-size: 8px; }
-        tfoot td { background: #fff4f9; font-weight: 800; color: #4f1833; }
+        tfoot td, .summary-total-row td { background: #fff4f9; font-weight: 800; color: #4f1833; }
         .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .nowrap { white-space: nowrap; }
         .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0; page-break-inside: avoid; }
@@ -93,7 +94,7 @@
     <main class="sheet">
         <header class="head">
             <div class="head-left">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" style="width:30px;height:30px;">
+                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" width="96" height="32" style="width:96px;height:32px;display:block;">
                 <div>
                     <h1>Blossom Clinic · Payment Register, Expense Ledger &amp; Profit / Loss Statement</h1>
                     <div class="muted">
@@ -163,10 +164,8 @@
                     @empty
                         <tr><td colspan="6">No expenses recorded in this period.</td></tr>
                     @endforelse
+                    <tr class="summary-total-row"><td colspan="5" class="num">TOTAL PERIOD EXPENSES</td><td class="num">RM {{ number_format($periodExpensesTotal, 2) }}</td></tr>
                 </tbody>
-                <tfoot>
-                    <tr><td colspan="5" class="num">TOTAL PERIOD EXPENSES</td><td class="num">RM {{ number_format($periodExpensesTotal, 2) }}</td></tr>
-                </tfoot>
             </table>
         </section>
 
@@ -210,12 +209,10 @@
                     @empty
                         <tr><td colspan="13">No payment records matched the selected period.</td></tr>
                     @endforelse
+                    <tr class="summary-total-row"><td colspan="12" class="num">TOTAL PAID REVENUE (COLLECTED)</td><td class="num">RM {{ number_format($paidTotal, 2) }}</td></tr>
+                    <tr class="summary-total-row"><td colspan="12" class="num">LESS: PERIOD EXPENSES</td><td class="num">- RM {{ number_format($periodExpensesTotal, 2) }}</td></tr>
+                    <tr class="summary-total-row"><td colspan="12" class="num">NET {{ $periodNetProfit < 0 ? 'LOSS' : 'PROFIT' }} ({{ $periodMarginPct !== null ? number_format($periodMarginPct, 1).'% margin' : 'N/A' }})</td><td class="num">RM {{ number_format($periodNetProfit, 2) }}</td></tr>
                 </tbody>
-                <tfoot>
-                    <tr><td colspan="12" class="num">TOTAL PAID REVENUE (COLLECTED)</td><td class="num">RM {{ number_format($paidTotal, 2) }}</td></tr>
-                    <tr><td colspan="12" class="num">LESS: PERIOD EXPENSES</td><td class="num">- RM {{ number_format($periodExpensesTotal, 2) }}</td></tr>
-                    <tr><td colspan="12" class="num">NET {{ $periodNetProfit < 0 ? 'LOSS' : 'PROFIT' }} ({{ $periodMarginPct !== null ? number_format($periodMarginPct, 1).'% margin' : 'N/A' }})</td><td class="num">RM {{ number_format($periodNetProfit, 2) }}</td></tr>
-                </tfoot>
             </table>
         </section>
 

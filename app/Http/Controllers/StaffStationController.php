@@ -35,9 +35,21 @@ class StaffStationController extends Controller
         if (app(ClinicStationMaintenance::class)->resetPreviousDay($station)) {
             $station = DB::table('iot_stations')->find(1);
         }
-        $todayBookings = Appointment::with(['patient', 'queue', 'screening'])
-            ->whereDate('appointment_date', today())->orderByDesc('appointment_time')->orderByDesc('id')->get();
-        $appointment = $station?->appointment_id
+        $operationsOpen = ClinicHours::isOperationsOpen();
+        $isGraceWindow = ClinicHours::isGraceWindow();
+
+        $todayBookings = $operationsOpen
+            ? Appointment::with(['patient', 'queue', 'screening', 'qrCode'])
+                ->whereDate('appointment_date', today())->orderByDesc('appointment_time')->orderByDesc('id')->get()
+            : collect();
+
+        if ($isGraceWindow) {
+            $todayBookings = $todayBookings
+                ->filter(fn ($visit) => $visit->resolvedSlotWindow() === '20:00-22:00')
+                ->values();
+        }
+
+        $appointment = ($operationsOpen && $station?->appointment_id)
             ? $todayBookings->firstWhere('id', (int) $station->appointment_id) : null;
         $nowServing = $todayBookings->filter(fn ($visit) => $visit->queue?->called_at?->isToday()
             && in_array($visit->queue->queue_status, ['called', 'in_consultation'], true))
@@ -47,6 +59,8 @@ class StaffStationController extends Controller
             ->sortByDesc(fn ($visit) => $visit->queue->check_in_time)->first()?->queue?->queue_number;
         return response()->json([
             'status' => $station->status,
+            'operations_open' => $operationsOpen,
+            'grace_window' => $isGraceWindow,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
             'camera_online' => $station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90)),
@@ -82,11 +96,12 @@ class StaffStationController extends Controller
                     'screening' => $visit->screening?->clinicalSummary(),
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
                     'sensor_status' => $visit->vitals_recorded_at ? 'Height saved' : 'Awaiting sensor',
-                    'can_resume' => $visit->queue?->check_in_time?->isToday()
+                    'can_resume' => $operationsOpen
+                        && $visit->queue?->check_in_time?->isToday()
                         && in_array($visit->queue?->queue_status, ['waiting', 'called'], true)
                         && $visit->height_cm === null && ! $station->appointment_id,
-                    'can_select' => $visit->queue?->check_in_time?->isToday()
-                        && in_array($visit->queue?->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)
+                    'can_select' => $operationsOpen
+                        && ($visit->queue?->check_in_time !== null || $visit->qrCode?->status === 'checked_in')
                         && $visit->appointment_status !== 'cancelled',
                 ])->values(),
             'patient' => $appointment ? [
@@ -192,34 +207,45 @@ class StaffStationController extends Controller
     public function selectPatient(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
         $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
 
         return DB::transaction(function () use ($data) {
-            DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
+            $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
             $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($data['appointment_id'])->lockForUpdate()->first();
             abort_unless($appointment && $appointment->appointment_date->isToday()
-                && $appointment->queue?->check_in_time?->isToday()
+                && ($appointment->queue?->check_in_time !== null || $appointment->qrCode?->status === 'checked_in')
                 && $appointment->appointment_status !== 'cancelled', 409,
                 'Only checked-in patients for today can be loaded into screening.');
 
+            if (ClinicHours::isGraceWindow()) {
+                abort_unless($appointment->resolvedSlotWindow() === '20:00-22:00', 409,
+                    'After 10:00 PM, only 8:00 PM – 10:00 PM slot patients may be completed.');
+            }
+
+            // Keep live camera state untouched so preview stays smooth while editing/screening.
             DB::table('iot_stations')->where('id', 1)->update([
                 'appointment_id' => $appointment->id,
                 'sensor_active' => false,
-                'camera_active' => false,
+                'camera_active' => (bool) ($station->camera_active ?? false),
                 'qr_visible' => false,
                 'status' => $appointment->height_cm !== null ? 'done' : 'scanned',
-                'scanned_at' => $appointment->queue->check_in_time,
+                'scanned_at' => $appointment->queue?->check_in_time ?? $appointment->qrCode?->scanned_at ?? now(),
                 'measured_at' => $appointment->vitals_recorded_at,
                 'updated_at' => now(),
             ]);
 
-            return response()->json(['message' => 'Patient loaded for screening station.']);
+            return response()->json([
+                'message' => 'Patient loaded for screening station.',
+                'appointment_id' => $appointment->id,
+            ]);
         });
     }
 
     public function saveScreeningStep(Request $request, Appointment $appointment, string $step)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
 
         $allowedSteps = $appointment->isMedicalCheckup()
             ? ['temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
@@ -231,6 +257,7 @@ class StaffStationController extends Controller
             'temperature' => (function () use ($request) {
                 $data = $request->validate([
                     'temperature_c' => ['required', 'numeric', 'between:30,45'],
+                    'temperature_status' => ['nullable', 'in:normal,abnormal'],
                     'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
                     'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
                     'pain_score' => ['nullable', 'integer', 'between:0,10'],
@@ -240,6 +267,9 @@ class StaffStationController extends Controller
                     'temperature_c' => $data['temperature_c'],
                     'temperature_recorded_at' => now(),
                 ];
+                if (array_key_exists('temperature_status', $data)) {
+                    $result['temperature_status'] = $data['temperature_status'] ?: null;
+                }
                 foreach (['spo2_percent', 'heart_rate_bpm', 'pain_score'] as $vitalKey) {
                     if (array_key_exists($vitalKey, $data) && $data[$vitalKey] !== null) {
                         $result[$vitalKey] = $data[$vitalKey];
@@ -253,6 +283,7 @@ class StaffStationController extends Controller
                     'blood_fbc_result' => ['required', 'string', 'max:120'],
                     'blood_sugar_result' => ['nullable', 'string', 'max:120'],
                     'blood_lipid_result' => ['required', 'string', 'max:120'],
+                    'blood_test_status' => ['nullable', 'in:normal,abnormal'],
                     'blood_test_notes' => ['nullable', 'string', 'max:255'],
                 ]);
 
@@ -260,6 +291,7 @@ class StaffStationController extends Controller
                     'blood_fbc_result' => $data['blood_fbc_result'],
                     'blood_sugar_result' => $data['blood_sugar_result'] ?? null,
                     'blood_lipid_result' => $data['blood_lipid_result'],
+                    'blood_test_status' => $data['blood_test_status'] ?? null,
                     'blood_test_notes' => $data['blood_test_notes'] ?? null,
                     'blood_test_recorded_at' => now(),
                 ];
@@ -275,6 +307,7 @@ class StaffStationController extends Controller
                     'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
                     'pain_score' => ['nullable', 'integer', 'between:0,10'],
                     'bp_notes' => ['nullable', 'string', 'max:255'],
+                    'vital_signs_status' => ['nullable', 'in:normal,abnormal'],
                 ]);
 
                 return [
@@ -285,6 +318,7 @@ class StaffStationController extends Controller
                     'pulse_bpm' => $data['pulse_bpm'] ?? null,
                     'pain_score' => $data['pain_score'] ?? null,
                     'bp_notes' => $data['bp_notes'] ?? null,
+                    'vital_signs_status' => $data['vital_signs_status'] ?? null,
                     'bp_recorded_at' => now(),
                 ];
             })(),
@@ -294,11 +328,13 @@ class StaffStationController extends Controller
                     'urine_result' => ['required_without:urine_test_result', 'string', 'max:120'],
                     'urine_test_notes' => ['nullable', 'string', 'max:255'],
                     'urine_notes' => ['nullable', 'string', 'max:255'],
+                    'urine_test_status' => ['nullable', 'in:normal,abnormal'],
                 ]);
 
                 return [
                     'urine_result' => $data['urine_result'] ?? $data['urine_test_result'],
                     'urine_notes' => $data['urine_notes'] ?? $data['urine_test_notes'] ?? null,
+                    'urine_test_status' => $data['urine_test_status'] ?? null,
                     'urine_recorded_at' => now(),
                 ];
             })(),
@@ -310,18 +346,21 @@ class StaffStationController extends Controller
                     'eyes_right' => ['required_without:eyes_test_right', 'string', 'max:60'],
                     'eyes_test_notes' => ['nullable', 'string', 'max:255'],
                     'eyes_notes' => ['nullable', 'string', 'max:255'],
+                    'eyes_test_status' => ['nullable', 'in:normal,abnormal'],
                 ]);
 
                 return [
                     'eyes_left' => $data['eyes_left'] ?? $data['eyes_test_left'],
                     'eyes_right' => $data['eyes_right'] ?? $data['eyes_test_right'],
                     'eyes_notes' => $data['eyes_notes'] ?? $data['eyes_test_notes'] ?? null,
+                    'eyes_test_status' => $data['eyes_test_status'] ?? null,
                     'eyes_recorded_at' => now(),
                 ];
             })(),
             'colour_blindness' => [
                 'colour_blindness_result' => $request->validate(['colour_blindness_result' => ['required', 'string', 'max:120']])['colour_blindness_result'],
                 'colour_blindness_notes' => $request->validate(['colour_blindness_notes' => ['nullable', 'string', 'max:255']])['colour_blindness_notes'] ?? null,
+                'colour_blindness_status' => $request->validate(['colour_blindness_status' => ['nullable', 'in:normal,abnormal']])['colour_blindness_status'] ?? null,
                 'colour_blindness_recorded_at' => now(),
             ],
         };
@@ -342,11 +381,14 @@ class StaffStationController extends Controller
     public function saveVitalSigns(Request $request, Appointment $appointment)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
 
         $rules = [
             'temperature_c' => ['required', 'numeric', 'between:30,45'],
+            'temperature_status' => ['nullable', 'in:normal,abnormal'],
             'blood_pressure_systolic' => [$appointment->isMedicalCheckup() ? 'required' : 'nullable', 'integer', 'between:50,260'],
             'blood_pressure_diastolic' => [$appointment->isMedicalCheckup() ? 'required' : 'nullable', 'integer', 'between:30,180'],
+            'vital_signs_status' => ['nullable', 'in:normal,abnormal'],
             'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
             'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
             'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
@@ -358,13 +400,17 @@ class StaffStationController extends Controller
                 'blood_fbc_result' => ['required', 'string', 'max:120'],
                 'blood_sugar_result' => ['nullable', 'string', 'max:120'],
                 'blood_lipid_result' => ['required', 'string', 'max:120'],
+                'blood_test_status' => ['nullable', 'in:normal,abnormal'],
                 'blood_test_notes' => ['nullable', 'string', 'max:255'],
                 'urine_test_result' => ['required', 'string', 'max:120'],
+                'urine_test_status' => ['nullable', 'in:normal,abnormal'],
                 'urine_test_notes' => ['nullable', 'string', 'max:255'],
                 'eyes_test_left' => ['required', 'string', 'max:60'],
                 'eyes_test_right' => ['required', 'string', 'max:60'],
+                'eyes_test_status' => ['nullable', 'in:normal,abnormal'],
                 'eyes_test_notes' => ['nullable', 'string', 'max:255'],
                 'colour_blindness_result' => ['required', 'string', 'max:120'],
+                'colour_blindness_status' => ['nullable', 'in:normal,abnormal'],
                 'colour_blindness_notes' => ['nullable', 'string', 'max:255'],
             ];
         }
@@ -380,12 +426,18 @@ class StaffStationController extends Controller
             'pain_score' => $data['pain_score'] ?? null,
             'recorded_by' => $request->user()->id,
         ];
+        if (array_key_exists('temperature_status', $data)) {
+            $payload['temperature_status'] = $data['temperature_status'] ?: null;
+        }
 
         if (($data['blood_pressure_systolic'] ?? null) !== null && ($data['blood_pressure_diastolic'] ?? null) !== null) {
             $payload['bp_systolic'] = $data['blood_pressure_systolic'];
             $payload['bp_diastolic'] = $data['blood_pressure_diastolic'];
             $payload['bp_notes'] = $data['bp_notes'] ?? null;
             $payload['bp_recorded_at'] = $now;
+            if (array_key_exists('vital_signs_status', $data)) {
+                $payload['vital_signs_status'] = $data['vital_signs_status'] ?: null;
+            }
         } elseif (! empty($data['bp_notes'])) {
             $payload['bp_notes'] = $data['bp_notes'];
         }
@@ -408,6 +460,11 @@ class StaffStationController extends Controller
                 'colour_blindness_notes' => $data['colour_blindness_notes'] ?? null,
                 'colour_blindness_recorded_at' => $now,
             ];
+            foreach (['blood_test_status', 'urine_test_status', 'eyes_test_status', 'colour_blindness_status'] as $statusField) {
+                if (array_key_exists($statusField, $data)) {
+                    $payload[$statusField] = $data[$statusField] ?: null;
+                }
+            }
         }
 
         $screening = AppointmentScreening::updateOrCreate(

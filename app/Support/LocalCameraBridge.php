@@ -14,6 +14,16 @@ final class LocalCameraBridge
             return;
         }
 
+        if (\Illuminate\Support\Facades\Cache::get('clinic:local_bridge_ok')) {
+            return;
+        }
+
+        $runtimeDir = base_path('.runtime');
+        $attemptFile = $runtimeDir . DIRECTORY_SEPARATOR . 'clinic-bridge-last-start';
+        if (is_file($attemptFile) && time() - filemtime($attemptFile) < 20) {
+            return;
+        }
+
         $previewPort = self::localPort((string) config('services.iot_camera.preview_url'));
         $apiPort = self::localApiPort();
 
@@ -21,17 +31,12 @@ final class LocalCameraBridge
         $apiUp = $apiPort ? self::portIsOpen('127.0.0.1', $apiPort) : true;
 
         if ($bridgeUp && $apiUp) {
+            \Illuminate\Support\Facades\Cache::put('clinic:local_bridge_ok', 1, 15);
             return;
         }
 
-        $runtimeDir = base_path('.runtime');
         if (! is_dir($runtimeDir)) {
             @mkdir($runtimeDir, 0775, true);
-        }
-
-        $attemptFile = $runtimeDir . DIRECTORY_SEPARATOR . 'clinic-bridge-last-start';
-        if (is_file($attemptFile) && time() - filemtime($attemptFile) < 20) {
-            return;
         }
         @touch($attemptFile);
 
@@ -69,7 +74,7 @@ final class LocalCameraBridge
 
     private static function portIsOpen(string $host, int $port): bool
     {
-        $socket = @fsockopen($host, $port, $errorCode, $errorMessage, 0.12);
+        $socket = @fsockopen($host, $port, $errorCode, $errorMessage, 0.05);
         if ($socket) {
             fclose($socket);
             return true;

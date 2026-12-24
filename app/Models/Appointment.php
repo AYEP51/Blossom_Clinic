@@ -60,6 +60,10 @@ class Appointment extends Model
 
     public function careStatus(): string
     {
+        if ($this->appointment_status === 'cancelled' && $this->queue?->check_in_time !== null) {
+            return 'Cancelled · missed call (clinic closed)';
+        }
+
         if ($this->missed_check_in_at) {
             return 'Cancelled · missed check-in';
         }

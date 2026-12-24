@@ -28,6 +28,18 @@
             ],
         ])
 
+        @if (!($operationsOpen ?? true))
+            <section class="slim-alert-ribbon is-rose">
+                <span class="slim-alert-icon"><i data-lucide="moon" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Clinic Operations Closed (10:30 PM – 8:00 AM)</strong> · <span class="muted">Uncalled queues reset automatically at 10:30 PM. Queue calling &amp; edits resume tomorrow at 8:00 AM.</span></div>
+            </section>
+        @elseif ($isGraceWindow ?? false)
+            <section class="slim-alert-ribbon is-amber">
+                <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Grace Window Active (10:00 – 10:30 PM)</strong> · <span class="muted">Patient bookings are closed. Finishing remaining 8:00 – 10:00 PM slot patients only before 10:30 PM auto-close.</span></div>
+            </section>
+        @endif
+
         <section class="kpi-strip kpi-strip-slim kpi-strip-5" aria-label="Doctor performance metrics">
             <article class="metric-card kpi-glow-rose">
                 <span class="metric-icon"><i data-lucide="calendar-check-2"></i></span>
@@ -241,6 +253,26 @@
                             <span>Outpatient (A001+) and Medical Checkup (B001+) patients appear after QR scan.</span>
                         </div>
                     @endforelse
+                </div>
+
+                <div class="doc-recent-divider">
+                    <div class="doc-recent-head">
+                        <strong><i data-lucide="check-circle-2" aria-hidden="true"></i> Recent Completed Consultations</strong>
+                        <a class="text-link" href="{{ route('doctor.records.index') }}" style="font-size:.72rem;">View all &rarr;</a>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse (($recentCompleted ?? collect()) as $done)
+                            <a class="doc-mini-row" href="{{ route('doctor.records.print', $done) }}">
+                                <div>
+                                    <strong>{{ $done->queue?->queue_number ?? '—' }} · {{ $done->patient?->patient_name ?? 'Patient' }}</strong>
+                                    <small>{{ $done->serviceTypeLabel() }} · {{ $done->appointment_date->format('d M Y') }} · {{ $done->medicalRecord?->diagnosis ?? 'Completed' }}</small>
+                                </div>
+                                <span class="status-pill pill-compact success">RM {{ number_format((float) ($done->payment?->payment_amount ?? ($done->medicalRecord?->consultation_fee ?? 0)), 2) }}</span>
+                            </a>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.74rem;">No completed consultations yet.</p>
+                        @endforelse
+                    </div>
                 </div>
             </article>
 

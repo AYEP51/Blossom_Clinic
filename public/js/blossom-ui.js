@@ -57,11 +57,14 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideLoader, { once: true });
     else hideLoader();
     window.addEventListener('pageshow', hideLoader);
+    window.addEventListener('beforeprint', hideLoader);
+    window.addEventListener('afterprint', hideLoader);
 
     document.addEventListener('click', (event) => {
         const link = event.target.closest('a[href]');
-        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download') || link.hasAttribute('data-no-loader')) return;
         const url = new URL(link.href, location.href);
+        if (/\/download(\/|$)/i.test(url.pathname)) return;
         if (url.origin === location.origin && (url.pathname !== location.pathname || url.search !== location.search)) {
             queueMicrotask(() => { if (!event.defaultPrevented) showLoader(); });
         }
@@ -102,8 +105,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const colour = (scope) => {
         const pills = [...(scope.matches?.('.status-pill') ? [scope] : []), ...(scope.querySelectorAll?.('.status-pill') || [])];
         pills.forEach(pill => {
+            if (pill.hasAttribute('data-lock-tone') || pill.closest('.settings-shell')) {
+                delete pill.dataset.statusTone;
+                return;
+            }
             const text = pill.textContent.trim().toLowerCase().replaceAll('_', ' ');
-            const tone = /^(completed?|paid|success|successful|height saved|saved|ready|checked in|confirmed|queue clear)$/.test(text) ? 'success'
+            const tone = /abnormal/.test(text) ? 'danger'
+                : /complete\s*[·-]\s*normal/.test(text) || /^(completed?|paid|success|successful|height saved|saved|ready|checked in|confirmed|queue clear)$/.test(text) ? 'success'
                 : /^(cancelled|canceled|failed|expired|rejected|missed)/.test(text) ? 'danger'
                 : /^(pending|waiting|unpaid|payment required|awaiting|no active)/.test(text) ? 'warning'
                 : /^(called|in consultation|booked|active|measuring|processing)/.test(text) ? 'info' : '';

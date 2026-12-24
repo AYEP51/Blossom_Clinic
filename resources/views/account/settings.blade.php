@@ -6,82 +6,77 @@
 
 @section('content')
     <div class="grid">
-        <section class="panel panel-slim">
-            <div class="panel-title">
-                <div>
-                    <span class="eyebrow">Signed-In Account</span>
-                    <h2>Account Details</h2>
-                </div>
-                <a class="btn btn-secondary btn-small" href="{{ route(auth()->user()->role . '.profile') }}">
-                    <i data-lucide="user-pen" aria-hidden="true"></i> Edit Profile &amp; Password
-                </a>
-            </div>
-            <div class="table-wrap">
-                <table class="data-table compact-table table-slim-aligned settings-summary-table">
-                    <thead>
-                        <tr>
-                            <th>Field</th>
-                            <th>Value</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="settings-table-label">Name</td>
-                            <td><strong>{{ auth()->user()->name }}</strong></td>
-                            <td><span class="status-pill pill-compact success">{{ ucfirst(auth()->user()->role) }}</span></td>
-                        </tr>
-                        <tr>
-                            <td class="settings-table-label">Email Address</td>
-                            <td>{{ auth()->user()->email }}</td>
-                            <td><span class="status-pill pill-compact success">Active</span></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        @if (auth()->user()->role === 'admin')
+        <div class="settings-desk-grid">
             <section class="panel panel-slim">
                 <div class="panel-title">
                     <div>
-                        <span class="eyebrow">Mail Transport</span>
-                        <h2>Clinic Email Delivery</h2>
+                        <span class="eyebrow">Signed-In Account</span>
+                        <h2>Account Details</h2>
                     </div>
-                    <a class="btn btn-primary btn-small" href="{{ route('account.gmail.connect') }}">
-                        <i data-lucide="link" aria-hidden="true"></i> Connect Clinic Gmail
+                    <a class="btn btn-secondary btn-small" href="{{ route(auth()->user()->role . '.profile') }}">
+                        <i data-lucide="user-pen" aria-hidden="true"></i> Edit Profile
                     </a>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
-                        <thead>
-                            <tr>
-                                <th>Service</th>
-                                <th>Description</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <tbody>
                             <tr>
-                                <td class="settings-table-label">Gmail Sender (OAuth)</td>
-                                <td>Used for verification codes, password resets, and clinic notices.</td>
-                                <td><span class="status-pill pill-compact {{ $mailReady ? 'success' : 'warning' }}">{{ $mailReady ? 'Connected' : 'Connection Required' }}</span></td>
+                                <td class="settings-table-label">Name</td>
+                                <td><strong>{{ auth()->user()->name }}</strong></td>
+                                <td style="width:92px;"><span class="status-pill pill-compact success" data-lock-tone="success">{{ ucfirst(auth()->user()->role) }}</span></td>
+                            </tr>
+                            <tr>
+                                <td class="settings-table-label">Email Address</td>
+                                <td>{{ auth()->user()->email }}</td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Active</span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </section>
 
+            @if (auth()->user()->role === 'admin')
+                <section class="panel panel-slim">
+                    <div class="panel-title">
+                        <div>
+                            <span class="eyebrow">Mail Transport</span>
+                            <h2>Clinic Email Delivery</h2>
+                        </div>
+                        <a class="btn btn-primary btn-small" href="{{ route('account.gmail.connect') }}">
+                            <i data-lucide="link" aria-hidden="true"></i> {{ $mailReady ? 'Reconnect Gmail' : 'Connect Clinic Gmail' }}
+                        </a>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
+                            <tbody>
+                                <tr>
+                                    <td class="settings-table-label">Gmail Sender</td>
+                                    <td>Verification codes, password resets &amp; clinic notices</td>
+                                    <td style="width:140px;"><span class="status-pill pill-compact {{ $mailReady ? 'success' : 'warning' }}" data-lock-tone="{{ $mailReady ? 'success' : 'warning' }}">{{ $mailReady ? 'Connected' : 'Connection Required' }}</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="settings-table-label">OAuth Callback</td>
+                                    <td class="muted">Synced with APP_URL</td>
+                                    <td><span class="status-pill pill-compact success" data-lock-tone="success">Ready</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            @endif
+        </div>
+
+        @if (auth()->user()->role === 'admin')
             <section class="panel panel-slim">
                 <div class="panel-title">
                     <div>
                         <span class="eyebrow">Verification Queue</span>
                         <h2>Identity Review Desk</h2>
                     </div>
-                    <span class="status-pill pill-compact">{{ count($reviews) }} submission{{ count($reviews) === 1 ? '' : 's' }}</span>
+                    <span class="status-pill pill-compact success" data-lock-tone="success">{{ count($reviews) }} submission{{ count($reviews) === 1 ? '' : 's' }}</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table">
+                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -96,7 +91,7 @@
                                 <tr>
                                     <td><strong>#{{ $review->id }}</strong></td>
                                     <td>{{ $review->name }}</td>
-                                    <td><span class="status-pill pill-compact {{ $review->status === 'verified' ? 'success' : ($review->status === 'rejected' ? 'danger' : 'warning') }}">{{ ucfirst($review->status) }}</span></td>
+                                    <td><span class="status-pill pill-compact {{ $review->status === 'rejected' ? 'danger' : 'success' }}" data-lock-tone="{{ $review->status === 'rejected' ? 'danger' : 'success' }}">{{ ucfirst($review->status) }}</span></td>
                                     <td>
                                         <a class="btn btn-secondary btn-small" target="_blank" rel="noopener" href="{{ route('account.identity.document', $review->id) }}">
                                             <i data-lucide="file-text" aria-hidden="true"></i> View Private Doc
@@ -140,5 +135,4 @@
             </section>
         @endif
     </div>
-    @include('partials.profile-account-extras')
 @endsection

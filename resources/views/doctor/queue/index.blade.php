@@ -7,6 +7,18 @@
 @section('content')
     {{-- Doctor queue page: doctor calls next patient and opens consultation form. --}}
     <div class="grid">
+        @if (!($operationsOpen ?? true))
+            <section class="slim-alert-ribbon is-rose">
+                <span class="slim-alert-icon"><i data-lucide="moon" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Clinic Operations Closed (10:30 PM – 8:00 AM)</strong> · <span class="muted">Live queue is cleared and uncalled bookings are marked missed call. Resumes at 8:00 AM.</span></div>
+            </section>
+        @elseif ($isGraceWindow ?? false)
+            <section class="slim-alert-ribbon is-amber">
+                <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Grace Window Active (10:00 – 10:30 PM)</strong> · <span class="muted">Only remaining 8:00 – 10:00 PM slot patients may be called and completed before 10:30 PM.</span></div>
+            </section>
+        @endif
+
         <section class="metric-grid kpi-strip-slim">
             <div class="metric-card is-paid-glow"><span class="metric-icon"><i data-lucide="stethoscope"></i></span><div><div class="metric-value">{{ $outpatientQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Outpatient</span></div></div>
             <div class="metric-card is-pending-glow"><span class="metric-icon"><i data-lucide="heart-pulse"></i></span><div><div class="metric-value">{{ $checkupQueues->where('queue_status', 'waiting')->count() }}</div><span class="muted">Waiting Medical Checkup</span></div></div>
@@ -27,17 +39,17 @@
                 <div class="action-bar">
                     <form method="POST" action="{{ route('doctor.queue.call-next') }}">
                         @csrf
-                        <button class="btn btn-primary" type="submit"><i data-lucide="megaphone"></i> Call Next Patient</button>
+                        <button class="btn btn-primary" type="submit" @disabled(!($operationsOpen ?? true))><i data-lucide="megaphone"></i> Call Next Patient</button>
                     </form>
                     <form method="POST" action="{{ route('doctor.queue.call-next') }}">
                         @csrf
                         <input type="hidden" name="service_type" value="outpatient">
-                        <button class="btn btn-secondary btn-small" type="submit">Next Outpatient</button>
+                        <button class="btn btn-secondary btn-small" type="submit" @disabled(!($operationsOpen ?? true))>Next Outpatient</button>
                     </form>
                     <form method="POST" action="{{ route('doctor.queue.call-next') }}">
                         @csrf
                         <input type="hidden" name="service_type" value="medical_checkup">
-                        <button class="btn btn-secondary btn-small" type="submit">Next Checkup</button>
+                        <button class="btn btn-secondary btn-small" type="submit" @disabled(!($operationsOpen ?? true))>Next Checkup</button>
                     </form>
                 </div>
             </div>

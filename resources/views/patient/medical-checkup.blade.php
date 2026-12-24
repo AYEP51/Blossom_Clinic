@@ -32,13 +32,19 @@
                 </a>
             </div>
             <div class="mini-flow-strip is-eleven" aria-label="Medical checkup 11-stage flow">
-                @foreach ($checkupIcons as [$icon, $label])
-                    <div class="mini-flow-node">
+                @foreach ($checkupIcons as $idx => [$icon, $label])
+                    @php
+                        $stepState = ($activeVisit && isset($progress['steps'][$idx]['state']))
+                            ? $progress['steps'][$idx]['state']
+                            : 'pending';
+                        $stateCls = $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : 'is-pending');
+                    @endphp
+                    <div class="mini-flow-node {{ $stateCls }}">
                         <span class="mini-flow-circle"><i data-lucide="{{ $icon }}" aria-hidden="true"></i></span>
                         <span>{{ $label }}</span>
                     </div>
                     @if (! $loop->last)
-                        <span class="mini-flow-connector" aria-hidden="true"></span>
+                        <span class="mini-flow-connector {{ $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : '') }}" aria-hidden="true"></span>
                     @endif
                 @endforeach
             </div>
@@ -66,35 +72,44 @@
                             </tr>
                         </thead>
                         <tbody>
+                            @php
+                                $chkScr = $activeVisit->screening;
+                                $pTemp = $chkScr ? $chkScr->patientPanelBadge('temperature') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                                $pVs = $chkScr ? $chkScr->patientPanelBadge('vital_signs') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                                $pBlood = $chkScr ? $chkScr->patientPanelBadge('blood_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                                $pUrine = $chkScr ? $chkScr->patientPanelBadge('urine_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                                $pEyes = $chkScr ? $chkScr->patientPanelBadge('eyes_test') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                                $pColour = $chkScr ? $chkScr->patientPanelBadge('colour_blindness') : ['label' => 'Pending', 'tone' => 'warning', 'status' => 'pending'];
+                            @endphp
                             <tr>
                                 <td>1. Temperature (Vital Signs)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasTemperature() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasTemperature() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->temperature_c !== null ? number_format((float) $activeVisit->screening->temperature_c, 1).' °C' : 'Pending reading' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pTemp['tone'] }}" data-lock-tone="{{ $pTemp['tone'] }}">{{ $pTemp['label'] }}</span></td>
+                                <td>{{ $chkScr?->temperature_c !== null ? number_format((float) $chkScr->temperature_c, 1).' °C · '.($pTemp['status'] === 'abnormal' ? 'Abnormal' : 'Normal') : 'Pending reading' }}</td>
                             </tr>
                             <tr>
                                 <td>2. Vital Signs (BP · SpO2 · Heart Rate · Pulse · Pain Score)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasBloodPressure() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasBloodPressure() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->hasBloodPressure() ? '✓ Recorded (Doctor review)' : 'Pending screening' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pVs['tone'] }}" data-lock-tone="{{ $pVs['tone'] }}">{{ $pVs['label'] }}</span></td>
+                                <td>{{ $pVs['status'] === 'pending' ? 'Pending screening' : ($pVs['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor' : 'Normal · Doctor review') }}</td>
                             </tr>
                             <tr>
                                 <td>3. Blood Test (FBC · Blood Sugar Profile · Lipid Profile)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasBloodTest() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasBloodTest() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->hasBloodTest() ? '✓ Recorded (Doctor review)' : 'Pending screening' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pBlood['tone'] }}" data-lock-tone="{{ $pBlood['tone'] }}">{{ $pBlood['label'] }}</span></td>
+                                <td>{{ $pBlood['status'] === 'pending' ? 'Pending screening' : ($pBlood['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor' : 'Normal · Doctor review') }}</td>
                             </tr>
                             <tr>
                                 <td>4. Urine Test (Kidney Function)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasUrineTest() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasUrineTest() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->hasUrineTest() ? '✓ Recorded (Doctor review)' : 'Pending screening' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pUrine['tone'] }}" data-lock-tone="{{ $pUrine['tone'] }}">{{ $pUrine['label'] }}</span></td>
+                                <td>{{ $pUrine['status'] === 'pending' ? 'Pending screening' : ($pUrine['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor' : 'Normal · Doctor review') }}</td>
                             </tr>
                             <tr>
                                 <td>5. Eye Test (Visual Acuity)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasEyesTest() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasEyesTest() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->hasEyesTest() ? '✓ Recorded (Doctor review)' : 'Pending screening' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pEyes['tone'] }}" data-lock-tone="{{ $pEyes['tone'] }}">{{ $pEyes['label'] }}</span></td>
+                                <td>{{ $pEyes['status'] === 'pending' ? 'Pending screening' : ($pEyes['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor' : 'Normal · Doctor review') }}</td>
                             </tr>
                             <tr>
                                 <td>6. Eye Test (Colour Blindness)</td>
-                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $activeVisit->screening?->hasColourBlindnessTest() ? 'success' : 'warning' }}">{{ $activeVisit->screening?->hasColourBlindnessTest() ? '✓ Completed' : 'Pending' }}</span></td>
-                                <td>{{ $activeVisit->screening?->hasColourBlindnessTest() ? '✓ Recorded (Doctor review)' : 'Pending screening' }}</td>
+                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $pColour['tone'] }}" data-lock-tone="{{ $pColour['tone'] }}">{{ $pColour['label'] }}</span></td>
+                                <td>{{ $pColour['status'] === 'pending' ? 'Pending screening' : ($pColour['status'] === 'abnormal' ? 'Abnormal · Please review with Doctor' : 'Normal · Doctor review') }}</td>
                             </tr>
                         </tbody>
                     </table>

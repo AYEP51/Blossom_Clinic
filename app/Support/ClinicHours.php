@@ -30,7 +30,24 @@ final class ClinicHours
     {
         $now = self::now();
         return in_array($now->dayOfWeekIso, config('clinic.booking_days'), true)
-            && $now->hour >= 8 && $now->hour < 23;
+            && $now->hour >= 8 && $now->hour < 22;
+    }
+
+    public static function isBookingOpen(): bool
+    {
+        return self::isOpen();
+    }
+
+    public static function isGraceWindow(): bool
+    {
+        $now = self::now();
+        return in_array($now->dayOfWeekIso, config('clinic.booking_days'), true)
+            && $now->hour === 22 && $now->minute < 30;
+    }
+
+    public static function isOperationsOpen(): bool
+    {
+        return self::isOpen() || self::isGraceWindow();
     }
 
     public static function nextOpening(): CarbonImmutable
@@ -52,7 +69,7 @@ final class ClinicHours
         }
         $now = self::now();
         $earliest = $now->addMinutes(10);
-        $closing = $now->startOfDay()->setHour(23);
+        $closing = $now->startOfDay()->setHour(22);
         $slots = [];
         for ($time = $now->startOfDay()->setHour(8); $time->lessThan($closing); $time = $time->addMinutes(30)) {
             if ($time->greaterThan($earliest)) {

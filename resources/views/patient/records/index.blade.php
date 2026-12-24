@@ -44,7 +44,7 @@
                             <td class="nowrap-cell">{{ $record->follow_up_date?->format('d M Y') ?? $record->follow_up_at?->format('d M Y') ?? '—' }}</td>
                             <td class="action-bar nowrap-cell">
                                 <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="eye"></i> View Report</a>
-                                <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}"><i data-lucide="file-down"></i> PDF</a>
+                                <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}" download data-no-loader><i data-lucide="file-down"></i> PDF</a>
                             </td>
                         </tr>
                     @empty

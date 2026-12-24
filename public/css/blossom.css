@@ -641,7 +641,8 @@
 
 @media print {
     @page {
-        margin: 12mm;
+        size: A4 portrait;
+        margin: 8mm;
     }
     body {
         background: #fff !important;
@@ -678,33 +679,46 @@
     }
     .print-report,
     .report-sheet {
-        border: 1px solid #e6cad8 !important;
+        border: 1px solid #e4cad7 !important;
+        border-radius: 10px !important;
         box-shadow: none !important;
-        padding: 14px !important;
-        font-size: 11px !important;
+        padding: 12px 14px !important;
+        font-size: 9.6px !important;
+        line-height: 1.32 !important;
         width: 100% !important;
+    }
+    .print-report table.data-table,
+    .report-sheet table.data-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 9px !important;
+    }
+    .print-report table.data-table tr,
+    .report-sheet table.data-table tr {
         break-inside: avoid;
         page-break-inside: avoid;
     }
-    .print-report table,
-    .report-sheet table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-        font-size: 10.5px !important;
-    }
-    .print-report th,
-    .print-report td,
-    .report-sheet th,
-    .report-sheet td {
-        border: 1px solid #e3c8d6 !important;
-        padding: 5px 8px !important;
+    .print-report table.data-table th,
+    .print-report table.data-table td,
+    .report-sheet table.data-table th,
+    .report-sheet table.data-table td {
+        border: 1px solid #e4cad7 !important;
+        padding: 3.5px 6px !important;
         text-align: left;
     }
-    .print-report th,
-    .report-sheet th {
+    .print-report table.data-table th,
+    .report-sheet table.data-table th {
         background: #fdf1f6 !important;
         color: #6d2649 !important;
         font-weight: 700 !important;
+    }
+    .print-report table.layout-table,
+    .print-report table.layout-table td,
+    .report-sheet table.layout-table,
+    .report-sheet table.layout-table td {
+        border: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
     }
     .report-sign-block {
         break-inside: avoid;

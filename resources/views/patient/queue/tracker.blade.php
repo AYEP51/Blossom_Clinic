@@ -58,7 +58,14 @@
         </div>
     </div>
 
-    <span class="journey-scroll-hint"><i data-lucide="move-horizontal"></i> Single-row connected visit tracker</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px;">
+        <span class="journey-scroll-hint"><i data-lucide="move-horizontal"></i> Single-row connected visit tracker</span>
+        <div class="flow-status-legend" aria-label="Flow status legend">
+            <span class="flow-legend-item"><i class="dot-red"></i> Not started</span>
+            <span class="flow-legend-item"><i class="dot-yellow"></i> In progress</span>
+            <span class="flow-legend-item"><i class="dot-green"></i> Completed</span>
+        </div>
+    </div>
     <div class="journey-scroll">
         <div class="journey-steps" style="--steps-count: {{ count($checkpoints) }}; --journey-progress: {{ $progress['journeyPercent'] }}%" aria-label="Clinic visit checkpoints">
             @foreach ($checkpoints as $checkpoint)

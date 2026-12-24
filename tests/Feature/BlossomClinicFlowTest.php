@@ -448,8 +448,8 @@ class BlossomClinicFlowTest extends TestCase
             ->assertOk()
             ->assertSee('<select id="appointment_time"', false)
             ->assertSee('value="21:30"', false)
-            ->assertSee('value="22:00"', false)
-            ->assertSee('value="22:30"', false)
+            ->assertDontSee('value="22:00"', false)
+            ->assertDontSee('value="22:30"', false)
             ->assertDontSee('value="23:00"', false)
             ->assertDontSee('value="23:30"', false)
             ->assertDontSee('value="20:30"', false);
@@ -458,7 +458,7 @@ class BlossomClinicFlowTest extends TestCase
             'symptom_details' => ['Headache'],
         ])->assertSessionHasErrors('appointment_time');
 
-        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 23:20:00'));
+        $this->travelTo(\Carbon\Carbon::parse('2031-02-10 22:05:00'));
         $this->get(route('patient.appointments.create'))
             ->assertOk()->assertSee('Bookings are closed');
         $this->post(route('patient.appointments.store'), [

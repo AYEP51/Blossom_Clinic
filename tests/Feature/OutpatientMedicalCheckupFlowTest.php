@@ -258,15 +258,17 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertDontSee('FBC-CONFIDENTIAL')
             ->assertDontSee('Pain 2/10');
 
-        // Report Privacy: Patient sees Temperature + checkmarks on BOTH view and standalone Admin-style print (NEVER restricted findings!).
+        // Report Privacy: Patient sees Temperature + Normal/Abnormal completion status on BOTH view and standalone Admin-style print (NEVER restricted findings!).
         $checkup->load('medicalRecord');
         foreach ([route('patient.records.report', $checkup->medicalRecord), route('patient.records.print', $checkup->medicalRecord)] as $patientReportUrl) {
             $this->actingAs($patientUser)
                 ->get($patientReportUrl)
                 ->assertOk()
                 ->assertSee('36.7 °C')
-                ->assertSee('✓ Completed')
+                ->assertSee('Complete · Normal')
+                ->assertSee('Abnormal · Complete')
                 ->assertSee('185.00')
+                ->assertDontSee('✓ Completed')
                 ->assertDontSee('FBC-CONFIDENTIAL')
                 ->assertDontSee('SUGAR-CONFIDENTIAL')
                 ->assertDontSee('LIPID-CONFIDENTIAL')
@@ -1343,6 +1345,456 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Live queue snapshot')
             ->assertSee('Print Selected Range');
+
+        $this->travelBack();
+    }
+
+    public function test_staff_doctor_and_admin_can_set_and_edit_normal_abnormal_panel_statuses_reflected_in_patient_report(): void
+    {
+        $this->travelTo(Carbon::create(2031, 6, 9, 9, 0, 0, 'Asia/Kuala_Lumpur'));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123', 'email' => 'normcheck.pat@example.test']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Aisyah Checkup',
+            'ic_number' => '960101-10-9911',
+            'phone_number' => '0123334455',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123', 'email' => 'normcheck.doc@example.test']);
+        $doctor = Doctor::create([
+            'user_id' => $doctorUser->id,
+            'doctor_name' => 'Dr. Checkup Reviewer',
+            'specialization' => 'Family Medicine',
+            'phone_number' => '0123334466',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123', 'name' => 'Staff Lim', 'email' => 'normcheck.staff@example.test']);
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123', 'name' => 'Admin Boss', 'email' => 'normcheck.admin@example.test']);
+
+        $checkup = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-06-09',
+            'appointment_time' => '09:00',
+            'slot_window' => '08:00-10:00',
+            'service_type' => 'medical_checkup',
+            'symptom_details' => ['Annual Checkup'],
+            'reason' => 'Executive checkup',
+            'appointment_status' => 'waiting',
+            'height_cm' => 160.0,
+            'weight_kg' => 54.0,
+            'bmi' => 21.09,
+        ]);
+        $checkup->queue()->create(['queue_number' => 'B001', 'queue_status' => 'waiting', 'check_in_time' => now(), 'room' => 'Room 2']);
+
+        // 1. Staff saves explicit Normal & Abnormal flags per panel.
+        $this->actingAs($staff)->postJson(route('staff.vital-signs.save', $checkup), [
+            'temperature_c' => 36.6,
+            'temperature_status' => 'normal',
+            'blood_pressure_systolic' => 118,
+            'blood_pressure_diastolic' => 76,
+            'vital_signs_status' => 'normal',
+            'blood_fbc_result' => 'FBC-SECRET-LOW-HB',
+            'blood_sugar_result' => 'SUGAR-SECRET-5.0',
+            'blood_lipid_result' => 'LIPID-SECRET-2.2',
+            'blood_test_status' => 'abnormal',
+            'urine_test_result' => 'Normal · Clear',
+            'urine_test_status' => 'normal',
+            'eyes_test_left' => '6/6',
+            'eyes_test_right' => '6/6',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'colour_blindness_status' => 'normal',
+        ])->assertOk()
+          ->assertJsonPath('screening.blood_test_status', 'abnormal')
+          ->assertJsonPath('screening.urine_test_status', 'normal');
+
+        $record = $checkup->medicalRecord()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Routine Screening',
+            'treatment' => 'Repeat FBC in 2 weeks',
+            'medicine' => 'Iron Supplement',
+            'consultation_fee' => 180.00,
+            'record_date' => '2031-06-09',
+        ]);
+        $checkup->payment()->create([
+            'payment_amount' => 180.00,
+            'payment_method' => 'FPX Online Banking (Maybank2u)',
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+
+        // 2. Patient Medical Checkup page & Report show Complete · Normal AND Abnormal · Complete (no confidential strings).
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertSee('✓ Complete · Normal')
+            ->assertSee('! Abnormal · Complete')
+            ->assertDontSee('FBC-SECRET-LOW-HB');
+
+        $this->actingAs($patientUser)->get(route('patient.records.report', $record))
+            ->assertOk()
+            ->assertSee('✓ Complete · Normal')
+            ->assertSee('! Abnormal · Complete')
+            ->assertDontSee('FBC-SECRET-LOW-HB')
+            ->assertDontSee('SUGAR-SECRET-5.0');
+
+        // 3. Doctor sees edit panel directly on report view and flips blood_test_status to normal & urine_test_status to abnormal.
+        $this->actingAs($doctorUser)->get(route('doctor.records.print', $checkup))
+            ->assertOk()
+            ->assertSee('Edit Vital Signs &amp; Normal/Abnormal Status', false)
+            ->assertSee('FBC-SECRET-LOW-HB');
+
+        $this->actingAs($doctorUser)->put(route('doctor.appointments.screening.update', $checkup), [
+            'temperature_c' => 36.6,
+            'temperature_status' => 'normal',
+            'blood_pressure_systolic' => 118,
+            'blood_pressure_diastolic' => 76,
+            'vital_signs_status' => 'normal',
+            'blood_fbc_result' => 'FBC-SECRET-LOW-HB',
+            'blood_sugar_result' => 'SUGAR-SECRET-5.0',
+            'blood_lipid_result' => 'LIPID-SECRET-2.2',
+            'blood_test_status' => 'normal',
+            'urine_test_result' => 'URINE-SECRET-TRACE',
+            'urine_test_status' => 'abnormal',
+            'eyes_test_left' => '6/6',
+            'eyes_test_right' => '6/6',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'colour_blindness_status' => 'normal',
+        ])->assertRedirect();
+
+        $this->assertSame('normal', $checkup->fresh()->screening->blood_test_status);
+        $this->assertSame('abnormal', $checkup->fresh()->screening->urine_test_status);
+
+        // 4. Admin can also view edit form on report view & edit urine_test_status back to normal.
+        $this->actingAs($admin)->get(route('admin.reports.print-one', $checkup))
+            ->assertOk()
+            ->assertSee('Edit Vital Signs &amp; Normal/Abnormal Status', false)
+            ->assertSee('URINE-SECRET-TRACE');
+
+        $this->actingAs($admin)->put(route('admin.appointments.screening.update', $checkup), [
+            'temperature_c' => 36.6,
+            'temperature_status' => 'normal',
+            'blood_pressure_systolic' => 118,
+            'blood_pressure_diastolic' => 76,
+            'vital_signs_status' => 'normal',
+            'blood_fbc_result' => 'FBC-SECRET-LOW-HB',
+            'blood_sugar_result' => 'SUGAR-SECRET-5.0',
+            'blood_lipid_result' => 'LIPID-SECRET-2.2',
+            'blood_test_status' => 'normal',
+            'urine_test_result' => 'Normal · Cleared',
+            'urine_test_status' => 'normal',
+            'eyes_test_left' => '6/6',
+            'eyes_test_right' => '6/6',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'colour_blindness_status' => 'normal',
+        ])->assertRedirect();
+
+        // Patient report now reflects all Normal with zero Abnormal badges.
+        $this->actingAs($patientUser)->get(route('patient.records.report', $record))
+            ->assertOk()
+            ->assertSee('✓ Complete · Normal')
+            ->assertDontSee('! Abnormal · Complete')
+            ->assertDontSee('URINE-SECRET-TRACE');
+
+        $this->travelBack();
+    }
+
+    public function test_profile_security_privacy_help_pages_disable_table_search_and_unify_green_highlights(): void
+    {
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123', 'email' => 'profcheck.pat@example.test']);
+        $patientUser->patient()->create([
+            'patient_name' => 'Prof Patient',
+            'ic_number' => '950202-10-1234',
+            'phone_number' => '0129990001',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123', 'email' => 'profcheck.doc@example.test']);
+        Doctor::create([
+            'user_id' => $doctorUser->id,
+            'doctor_name' => 'Dr. Prof',
+            'specialization' => 'General Practice',
+            'phone_number' => '0129990002',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $staffUser = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123', 'name' => 'Prof Staff', 'email' => 'profcheck.staff@example.test']);
+        $adminUser = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123', 'name' => 'Prof Admin', 'email' => 'profcheck.admin@example.test']);
+        $adminUser->adminProfile()->create([
+            'admin_name' => 'Prof Admin',
+            'email' => $adminUser->email,
+            'phone_number' => '0129990003',
+        ]);
+
+        $routes = [
+            [$patientUser, 'patient.profile'],
+            [$doctorUser, 'doctor.profile'],
+            [$staffUser, 'staff.profile'],
+            [$adminUser, 'admin.profile'],
+        ];
+
+        foreach ($routes as [$user, $routeName]) {
+            foreach (['profile', 'security', 'privacy', 'help'] as $section) {
+                $this->actingAs($user)
+                    ->get(route($routeName, ['section' => $section]))
+                    ->assertOk()
+                    ->assertSee('data-no-table-search', false)
+                    ->assertSee('data-lock-tone="success"', false)
+                    ->assertDontSee('alert-toast info', false)
+                    ->assertDontSee('status-pill pill-compact warning', false);
+            }
+        }
+    }
+
+    public function test_reports_match_view_print_and_pdf_and_fit_one_a4_page_with_multipage_overflow(): void
+    {
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123', 'email' => 'pdf1p.pat@example.test']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Aina Report',
+            'ic_number' => '970303-10-4455',
+            'phone_number' => '0124445566',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123', 'email' => 'pdf1p.doc@example.test']);
+        $doctor = Doctor::create([
+            'user_id' => $doctorUser->id,
+            'doctor_name' => 'Dr. Ilyana Farah',
+            'specialization' => 'Family Medicine',
+            'phone_number' => '0124445577',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123', 'name' => 'Nurse Siti', 'email' => 'pdf1p.staff@example.test']);
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123', 'name' => 'Admin Boss', 'email' => 'pdf1p.admin@example.test']);
+        $admin->adminProfile()->create([
+            'admin_name' => 'Admin Boss',
+            'email' => $admin->email,
+            'phone_number' => '0124445588',
+        ]);
+
+        // Full 6-panel Medical Checkup
+        $checkup = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-07-02',
+            'appointment_time' => '10:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'medical_checkup',
+            'symptom_details' => ['Annual Checkup', 'Executive Wellness'],
+            'reason' => 'Comprehensive annual medical checkup screening',
+            'appointment_status' => 'completed',
+            'height_cm' => 161.0,
+            'weight_kg' => 54.0,
+            'bmi' => 20.83,
+        ]);
+        $checkup->queue()->create(['queue_number' => 'B001', 'queue_status' => 'completed', 'check_in_time' => now(), 'room' => 'Room 2']);
+        $checkup->screening()->create([
+            'temperature_c' => 36.6, 'temperature_recorded_at' => now(), 'temperature_status' => 'normal',
+            'bp_systolic' => 122, 'bp_diastolic' => 78, 'spo2_percent' => 98, 'heart_rate_bpm' => 74, 'pulse_bpm' => 72, 'pain_score' => 0,
+            'bp_notes' => 'Stable vital signs within adult range', 'bp_recorded_at' => now(), 'vital_signs_status' => 'normal',
+            'blood_fbc_result' => 'Normal · Hb 13.8 g/dL, WBC 6.4, Plt 245',
+            'blood_sugar_result' => 'Normal · Fasting 4.8 mmol/L, HbA1c 5.2%',
+            'blood_lipid_result' => 'Borderline · LDL 3.3 mmol/L, HDL 1.4, TG 1.3',
+            'blood_test_notes' => 'Automated FBC & Lipid Profile reviewed', 'blood_test_recorded_at' => now(), 'blood_test_status' => 'abnormal',
+            'urine_result' => 'Normal · Kidney Function Clear', 'urine_notes' => 'No abnormalities detected', 'urine_recorded_at' => now(), 'urine_test_status' => 'normal',
+            'eyes_left' => '6/6', 'eyes_right' => '6/6', 'eyes_notes' => '20/20 bilateral distance clarity', 'eyes_recorded_at' => now(), 'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Trichromatic', 'colour_blindness_notes' => 'All Ishihara plates passed', 'colour_blindness_recorded_at' => now(), 'colour_blindness_status' => 'normal',
+            'recorded_by' => $staff->id,
+        ]);
+        $record = $checkup->medicalRecord()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Routine Executive Medical Checkup — Borderline LDL',
+            'treatment' => 'Balanced low-fat diet and 150 min weekly aerobic exercise.',
+            'medicine' => 'Omega-3 Fish Oil 1000mg 1x1',
+            'prescription_record' => 'Take 1 capsule daily after dinner.',
+            'notes' => 'Repeat lipid profile in 4 weeks.',
+            'consultation_fee' => 220.00,
+            'follow_up_date' => '2031-07-30',
+            'record_date' => '2031-07-02',
+        ]);
+        $checkup->payment()->create([
+            'payment_amount' => 220.00,
+            'payment_method' => 'FPX Online Banking (Maybank2u)',
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+
+        // Outpatient visit
+        $outpatient = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-07-03',
+            'appointment_time' => '14:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'symptom_details' => ['Fever'],
+            'reason' => 'Mild fever',
+            'appointment_status' => 'completed',
+            'height_cm' => 161.0,
+            'weight_kg' => 54.0,
+            'bmi' => 20.83,
+        ]);
+        $outpatient->queue()->create(['queue_number' => 'A001', 'queue_status' => 'completed', 'check_in_time' => now(), 'room' => 'Room 2']);
+        $outpatient->screening()->create([
+            'temperature_c' => 37.8, 'temperature_recorded_at' => now(), 'temperature_status' => 'abnormal', 'recorded_by' => $staff->id,
+        ]);
+        $outpatient->medicalRecord()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Viral Fever',
+            'treatment' => 'Rest and fluids',
+            'medicine' => 'Paracetamol 500mg',
+            'consultation_fee' => 65.00,
+            'record_date' => '2031-07-03',
+        ]);
+        $outpatient->payment()->create([
+            'payment_amount' => 65.00,
+            'payment_method' => 'FPX Online Banking (CIMB Clicks)',
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+
+        $checkup->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
+        $outpatient->load(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue']);
+
+        $pdfService = app(\App\Services\ClinicalReportPdfService::class);
+
+        // 1. Exact 1 A4 page for Medical Checkup across Patient, Doctor, and Admin.
+        foreach (['patient', 'doctor', 'admin'] as $role) {
+            $dompdf = $pdfService->renderDompdf(collect([$checkup]), $role);
+            $this->assertSame(1, $dompdf->getCanvas()->get_page_count(), "Expected 1 A4 page for Medical Checkup ({$role}) PDF.");
+        }
+
+        // 2. Exact 1 A4 page for Outpatient.
+        $outpdf = $pdfService->renderDompdf(collect([$outpatient]), 'admin');
+        $this->assertSame(1, $outpdf->getCanvas()->get_page_count(), 'Expected 1 A4 page for Outpatient PDF.');
+
+        // 3. View & Print routes keep comfortable 960px / 12.8px screen reading size AND compact A4 @media print rules.
+        $views = [
+            [$patientUser, route('patient.records.report', $record)],
+            [$patientUser, route('patient.records.print', $record)],
+            [$doctorUser, route('doctor.records.print', $checkup)],
+            [$admin, route('admin.reports.print-one', $checkup)],
+        ];
+        foreach ($views as [$user, $url]) {
+            $this->actingAs($user)
+                ->get($url)
+                ->assertOk()
+                ->assertSee('@page { size: A4 portrait; margin: 8mm; }', false)
+                ->assertSee('max-width: 960px;', false)
+                ->assertSee('font-size: 12.8px !important;', false)
+                ->assertSee('download data-no-loader', false)
+                ->assertSee('width="99" height="33" class="report-logo-img"', false)
+                ->assertSee('width="40" height="40" class="report-seal-img"', false);
+        }
+
+        // 4. Extra-long clinical notes gracefully overflow to 2+ pages (no blank Page 1 or clipping).
+        $checkup->medicalRecord->notes = str_repeat('Detailed longitudinal clinical follow-up note with medication titration review. ', 120);
+        $longPdf = $pdfService->renderDompdf(collect([$checkup]), 'admin');
+        $this->assertGreaterThanOrEqual(2, $longPdf->getCanvas()->get_page_count(), 'Expected extra-long report to overflow gracefully onto 2+ pages.');
+
+        // 5. PDF generation with core Helvetica stays fast (< 2.0s per report).
+        $t0 = microtime(true);
+        $fastPdf = $pdfService->renderDompdf(collect([$outpatient]), 'patient');
+        $elapsedMs = (microtime(true) - $t0) * 1000;
+        $this->assertSame(1, $fastPdf->getCanvas()->get_page_count());
+        $this->assertLessThan(2000, $elapsedMs, "Expected fast PDF render (<2000ms), got {$elapsedMs}ms.");
+    }
+
+    public function test_grace_window_ten_thirty_cutoff_staff_screen_camera_preserve_and_admin_polish(): void
+    {
+        $this->travelTo(Carbon::create(2031, 8, 5, 22, 5, 0, 'Asia/Kuala_Lumpur')); // Tuesday 10:05 PM (Grace Window)
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123', 'name' => 'Staff Aini', 'email' => 'cut.staff@example.test']);
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123', 'name' => 'Admin Boss', 'email' => 'cut.admin@example.test']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin Boss', 'email' => $admin->email, 'phone_number' => '0120001122']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123', 'email' => 'cut.doc@example.test']);
+        $doctor = Doctor::create(['user_id' => $doctorUser->id, 'doctor_name' => 'Dr. Cutoff', 'specialization' => 'General Practice', 'phone_number' => '0120001133', 'email' => $doctorUser->email, 'room' => 'Room 1']);
+
+        $p1User = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123', 'email' => 'cut.p1@example.test']);
+        $p1 = $p1User->patient()->create(['patient_name' => 'Early Slot Patient', 'ic_number' => '950101-10-1001', 'phone_number' => '0121001001', 'email' => $p1User->email, 'gender' => 'Male']);
+        $p2User = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123', 'email' => 'cut.p2@example.test']);
+        $p2 = $p2User->patient()->create(['patient_name' => 'Last Slot Patient', 'ic_number' => '950101-10-1002', 'phone_number' => '0121001002', 'email' => $p2User->email, 'gender' => 'Female']);
+
+        \Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->update(['camera_active' => true, 'status' => 'ready', 'appointment_id' => null]);
+
+        $earlyVisit = Appointment::create([
+            'patient_id' => $p1->id, 'appointment_date' => '2031-08-05', 'appointment_time' => '18:30',
+            'slot_window' => '18:00-20:00', 'service_type' => 'outpatient', 'symptom_details' => ['Cough'],
+            'appointment_status' => 'waiting', 'height_cm' => 170.0, 'vitals_recorded_at' => now()->subHours(3),
+        ]);
+        $earlyVisit->queue()->create(['queue_number' => 'A001', 'queue_status' => 'waiting', 'check_in_time' => now()->subHours(3), 'room' => 'Room 1']);
+
+        $lastSlotVisit = Appointment::create([
+            'patient_id' => $p2->id, 'appointment_date' => '2031-08-05', 'appointment_time' => '20:30',
+            'slot_window' => '20:00-22:00', 'service_type' => 'medical_checkup', 'symptom_details' => ['Annual Checkup'],
+            'appointment_status' => 'waiting', 'height_cm' => 160.0, 'vitals_recorded_at' => now()->subHour(),
+        ]);
+        $lastSlotVisit->queue()->create(['queue_number' => 'B001', 'queue_status' => 'waiting', 'check_in_time' => now()->subHour(), 'room' => 'Room 1']);
+
+        // 1. Staff Screen button works on checked-in visit with height already recorded AND preserves camera_active = true.
+        $this->actingAs($staff)->postJson(route('staff.station.select'), ['appointment_id' => $lastSlotVisit->id])
+            ->assertOk()
+            ->assertJsonPath('appointment_id', $lastSlotVisit->id);
+        $this->assertTrue((bool) \Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('camera_active'));
+
+        // 2. Grace Window (22:05): early uncalled slot (18:00-20:00) auto-cancels; 20:00-22:00 remains active.
+        $this->actingAs($staff)->getJson(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonPath('operations_open', true)
+            ->assertJsonPath('grace_window', true)
+            ->assertJsonCount(1, 'today_bookings')
+            ->assertJsonPath('today_bookings.0.appointment_id', $lastSlotVisit->id);
+        $this->assertSame('cancelled', $earlyVisit->fresh()->appointment_status);
+        $this->assertSame('Cancelled · missed call (clinic closed)', $earlyVisit->fresh()->careStatus());
+        $this->assertSame('waiting', $lastSlotVisit->fresh()->appointment_status);
+
+        // 3. Admin Email Desk, Aligned Ledger, Doctor Dashboard Balance & Print Overall Totals (only in tbody, not repeating tfoot).
+        $this->actingAs($admin)->get(route('account.settings'))
+            ->assertOk()
+            ->assertSee('settings-desk-grid', false)
+            ->assertDontSee('Preferences &amp; Display', false);
+        $this->actingAs($admin)->get(route('admin.expenses.index'))
+            ->assertOk()
+            ->assertSee('expense-workspace-stacked', false)
+            ->assertSee('expense-form-horizontal', false);
+        $this->actingAs($admin)->get(route('admin.reports.print-overall'))
+            ->assertOk()
+            ->assertSee('summary-total-row', false)
+            ->assertDontSee('<tfoot>', false)
+            ->assertSee('width="96" height="32"', false);
+        $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
+            ->assertOk()
+            ->assertSee('Grace Window Active', false)
+            ->assertSee('Recent Completed Consultations', false);
+
+        // 4. At 10:30 PM (22:30): remaining waiting visit auto-cancels, Staff & Doctor lists clear empty, edits & calls blocked.
+        $this->travelTo(Carbon::create(2031, 8, 5, 22, 30, 0, 'Asia/Kuala_Lumpur'));
+        $this->actingAs($staff)->getJson(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonPath('operations_open', false)
+            ->assertJsonPath('grace_window', false)
+            ->assertJsonCount(0, 'today_bookings');
+
+        $this->assertSame('cancelled', $lastSlotVisit->fresh()->appointment_status);
+        $this->assertSame('Cancelled · missed call (clinic closed)', $lastSlotVisit->fresh()->careStatus());
+        $this->assertNull(\Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('appointment_id'));
+
+        $this->actingAs($staff)->postJson(route('staff.station.select'), ['appointment_id' => $lastSlotVisit->id])->assertStatus(409);
+        $this->actingAs($staff)->postJson(route('staff.vital-signs.save', $lastSlotVisit), ['temperature_c' => 36.6])->assertStatus(409);
+        $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
+            ->assertOk()
+            ->assertSee('Clinic Operations Closed (10:30 PM', false);
+        $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))
+            ->assertRedirect(route('doctor.queue.index'))
+            ->assertSessionHas('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Queue calling resumes at 8:00 AM.');
 
         $this->travelBack();
     }

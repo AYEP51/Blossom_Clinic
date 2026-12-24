@@ -21,7 +21,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('clinic:expire-missed-check-ins', function (ClinicNoShowService $service) {
-    $this->info('Missed check-ins cancelled: ' . $service->expireDue());
+    $this->info('Missed check-ins cancelled: ' . $service->expireDue(true));
 })->purpose('Cancel bookings whose QR was not scanned before the appointment time');
 
 Schedule::command('clinic:expire-missed-check-ins')->everyMinute()->withoutOverlapping();

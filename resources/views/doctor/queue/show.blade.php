@@ -7,6 +7,18 @@
 @section('content')
     {{-- Doctor consultation form: records diagnosis, treatment, medicine, and notes. --}}
     <div class="grid">
+        @if (!($operationsOpen ?? true))
+            <section class="slim-alert-ribbon is-rose">
+                <span class="slim-alert-icon"><i data-lucide="moon" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Clinic Operations Closed (10:30 PM – 8:00 AM)</strong> · <span class="muted">Editing and completing consultations are disabled until 8:00 AM.</span></div>
+            </section>
+        @elseif ($isGraceWindow ?? false)
+            <section class="slim-alert-ribbon is-amber">
+                <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+                <div class="slim-alert-copy"><strong>Grace Window Active (10:00 – 10:30 PM)</strong> · <span class="muted">Complete remaining 8:00 – 10:00 PM consultations before 10:30 PM.</span></div>
+            </section>
+        @endif
+
         <section class="panel">
             <div class="panel-title">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -52,14 +64,26 @@
                         <tbody>
                             <tr>
                                 <td><strong>Temperature</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['temperature']['tone'] ?? 'warning' }}">{{ $badges['temperature']['label'] ?? 'Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeTemp = $scr?->patientPanelBadge('temperature'))
+                                    <span class="status-pill pill-compact {{ $badges['temperature']['tone'] ?? 'warning' }}">{{ $badges['temperature']['label'] ?? 'Pending' }}</span>
+                                    @if ($pBadgeTemp && $pBadgeTemp['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeTemp['tone'] }}" data-lock-tone="{{ $pBadgeTemp['tone'] }}" style="margin-top:3px;">{{ $pBadgeTemp['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</td>
                                 <td>—</td>
                                 <td>{{ $scr?->temperature_recorded_at?->format('h:i A') ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Vital Signs · BP, SpO2, HR, Pulse &amp; Pain</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['vital_signs']['tone'] ?? 'warning' }}">{{ $badges['vital_signs']['label'] ?? 'Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeVs = $scr?->patientPanelBadge('vital_signs'))
+                                    <span class="status-pill pill-compact {{ $badges['vital_signs']['tone'] ?? 'warning' }}">{{ $badges['vital_signs']['label'] ?? 'Pending' }}</span>
+                                    @if ($pBadgeVs && $pBadgeVs['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeVs['tone'] }}" data-lock-tone="{{ $pBadgeVs['tone'] }}" style="margin-top:3px;">{{ $pBadgeVs['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>
                                     BP: {{ $scr?->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic.' mmHg' : 'Pending' }}{{ $scr?->spo2_percent !== null ? ' · SpO2: '.$scr->spo2_percent.'%' : '' }}
                                 </td>
@@ -75,28 +99,52 @@
                             </tr>
                             <tr>
                                 <td><strong>Blood Test (FBC · Blood Sugar Profile · Lipid Profile)</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['blood_test']['tone'] ?? 'warning' }}">{{ $badges['blood_test']['label'] ?? '0/3 Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeBlood = $scr?->patientPanelBadge('blood_test'))
+                                    <span class="status-pill pill-compact {{ $badges['blood_test']['tone'] ?? 'warning' }}">{{ $badges['blood_test']['label'] ?? '0/3 Pending' }}</span>
+                                    @if ($pBadgeBlood && $pBadgeBlood['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeBlood['tone'] }}" data-lock-tone="{{ $pBadgeBlood['tone'] }}" style="margin-top:3px;">{{ $pBadgeBlood['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $scr?->hasBloodTest() ? 'FBC: '.($scr->blood_fbc_result ?? '—').' · Sugar: '.($scr->blood_sugar_result ?? '—').' · Lipid: '.($scr->blood_lipid_result ?? '—') : 'Pending' }}</td>
                                 <td>{{ $scr?->blood_test_notes ?? '—' }}</td>
                                 <td>{{ $scr?->blood_test_recorded_at?->format('h:i A') ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Urine Test (Kidney Function)</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['urine_test']['tone'] ?? 'warning' }}">{{ $badges['urine_test']['label'] ?? 'Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeUrine = $scr?->patientPanelBadge('urine_test'))
+                                    <span class="status-pill pill-compact {{ $badges['urine_test']['tone'] ?? 'warning' }}">{{ $badges['urine_test']['label'] ?? 'Pending' }}</span>
+                                    @if ($pBadgeUrine && $pBadgeUrine['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeUrine['tone'] }}" data-lock-tone="{{ $pBadgeUrine['tone'] }}" style="margin-top:3px;">{{ $pBadgeUrine['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $scr?->urine_result ?? 'Pending' }}</td>
                                 <td>{{ $scr?->urine_notes ?? '—' }}</td>
                                 <td>{{ $scr?->urine_recorded_at?->format('h:i A') ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Eye Test (Visual Acuity)</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['eyes_test']['tone'] ?? 'warning' }}">{{ $badges['eyes_test']['label'] ?? 'Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeEyes = $scr?->patientPanelBadge('eyes_test'))
+                                    <span class="status-pill pill-compact {{ $badges['eyes_test']['tone'] ?? 'warning' }}">{{ $badges['eyes_test']['label'] ?? 'Pending' }}</span>
+                                    @if ($pBadgeEyes && $pBadgeEyes['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeEyes['tone'] }}" data-lock-tone="{{ $pBadgeEyes['tone'] }}" style="margin-top:3px;">{{ $pBadgeEyes['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $scr?->hasEyesTest() ? 'Left: '.$scr->eyes_left.' · Right: '.$scr->eyes_right : 'Pending' }}</td>
                                 <td>{{ $scr?->eyes_notes ?? '—' }}</td>
                                 <td>{{ $scr?->eyes_recorded_at?->format('h:i A') ?? '—' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Eye Test (Colour Blindness)</strong></td>
-                                <td><span class="status-pill pill-compact {{ $badges['colour_blindness']['tone'] ?? 'warning' }}">{{ $badges['colour_blindness']['label'] ?? 'Pending' }}</span></td>
+                                <td>
+                                    @php($pBadgeColour = $scr?->patientPanelBadge('colour_blindness'))
+                                    <span class="status-pill pill-compact {{ $badges['colour_blindness']['tone'] ?? 'warning' }}">{{ $badges['colour_blindness']['label'] ?? 'Pending' }}</span>
+                                    @if ($pBadgeColour && $pBadgeColour['status'] !== 'pending')
+                                        <br><span class="status-pill pill-compact {{ $pBadgeColour['tone'] }}" data-lock-tone="{{ $pBadgeColour['tone'] }}" style="margin-top:3px;">{{ $pBadgeColour['label'] }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $scr?->colour_blindness_result ?? 'Pending' }}</td>
                                 <td>{{ $scr?->colour_blindness_notes ?? '—' }}</td>
                                 <td>{{ $scr?->colour_blindness_recorded_at?->format('h:i A') ?? '—' }}</td>
