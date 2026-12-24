@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#fbf3f1">
     <meta name="description" content="Blossom Clinic: book your visit, check in with your QR, follow your queue and keep your consultation records together.">
     <title>{{ $clinicInfo['name'] }} · Care that feels personal</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
-    <link rel="stylesheet" href="{{ asset('css/blossom-home.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-home.css') }}?v={{ filemtime(public_path('css/blossom-home.css')) }}">
     @vite('resources/js/blossom-home.js')
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">

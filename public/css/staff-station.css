@@ -234,3 +234,12 @@ html,body.clinic-station{max-width:100%;overflow-x:clip}
 @media(prefers-reduced-motion:reduce){
     .clinic-station .screening-pill.done,.clinic-station .screening-pill.active{animation:none!important}
 }
+
+/* Multi-device overflow protection (camera/sensor behavior untouched) */
+html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%}
+.clinic-station .card,.clinic-station .station-grid,.clinic-station .station-side,.clinic-station .staff-queue-section,.clinic-station .screening-step-box{min-width:0;max-width:100%}
+@media(max-width:768px){
+    .clinic-station :is(input,select,textarea){font-size:16px!important}
+    .clinic-station .arrivals-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .clinic-station .measure-grid strong{font-size:1.05rem!important}
+}

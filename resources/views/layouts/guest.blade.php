@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>@yield('title', 'Blossom Clinic')</title>
     <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
@@ -12,7 +12,7 @@
     <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
 </head>
 <body class="auth-page clinic-portal">

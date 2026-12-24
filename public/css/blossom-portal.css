@@ -1189,3 +1189,94 @@ html[data-theme="dark"] .clinic-portal .journey-step.done > strong{color:#86efac
 html[data-theme="dark"] .clinic-portal .mini-flow-node.is-pending{background:#3c141d!important;border-color:#f87171!important;color:#fecaca!important}
 html[data-theme="dark"] .clinic-portal .mini-flow-node.is-active{background:#3f2c07!important;border-color:#fbbf24!important;color:#fde68a!important}
 html[data-theme="dark"] .clinic-portal .mini-flow-node.is-done{background:#0b2f1c!important;border-color:#4ade80!important;color:#86efac!important}
+
+/* =====================================================================
+   Authoritative Multi-Device Responsive Drawer & Portal Overflow Fix
+   Covers small Android (360px), iPhone (390-430px), iPad (768-1024px)
+   and MacBook/Desktop (1280px+) with zero horizontal wobble
+   ===================================================================== */
+html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%}
+.clinic-portal .grid,.clinic-portal .panel,.clinic-portal .metric-card,.clinic-portal .booking-pass,.clinic-portal .journey-card,.clinic-portal .settings-card,.clinic-portal .bento-2>*,.clinic-portal .bento-3>*,.clinic-portal .doc-bento-main>*,.clinic-portal .doc-bento-lower>*{min-width:0;max-width:100%}
+.mobile-menu-trigger,.mobile-nav-close,.mobile-nav-backdrop{display:none!important}
+.clinic-portal .topbar-lead{display:flex;align-items:center;gap:10px;min-width:0}
+
+@media(max-width:1024px){
+    .clinic-portal .app-shell:not(.settings-only),
+    .clinic-portal .app-shell.sidebar-collapsed:not(.settings-only){grid-template-columns:minmax(0,1fr)!important}
+    .clinic-portal .sidebar{
+        position:fixed!important;inset:0 auto 0 0;width:min(292px,84vw)!important;height:100dvh!important;
+        z-index:95;transform:translateX(-104%);transition:transform .24s cubic-bezier(.22,1,.36,1);
+        overflow-y:auto;padding:18px 14px!important;box-shadow:16px 0 42px rgba(47,28,40,.22)!important;
+    }
+    .clinic-portal .app-shell.sidebar-collapsed .sidebar{align-items:stretch!important;padding:18px 14px!important}
+    .clinic-portal .app-shell.sidebar-collapsed .nav-link{justify-content:flex-start!important;padding:9px 13px!important}
+    .clinic-portal .app-shell.sidebar-collapsed .nav-link>span:last-child{
+        position:static!important;width:auto!important;height:auto!important;overflow:visible!important;
+        clip:auto!important;clip-path:none!important;white-space:normal!important;
+    }
+    .clinic-portal .app-shell.sidebar-collapsed .nav-link::after{display:none!important}
+    .clinic-portal .app-shell.sidebar-collapsed .sidebar-logo{width:auto!important;height:auto!important}
+    .clinic-portal .app-shell.sidebar-collapsed .sidebar-logo img{width:138px!important;max-width:100%!important;height:auto!important}
+    .clinic-portal .app-shell.mobile-nav-open .sidebar{transform:translateX(0)}
+    .clinic-portal .sidebar .nav-list{grid-template-columns:1fr!important}
+    .clinic-portal .sidebar-toggle{display:none!important}
+    .mobile-nav-close{display:inline-grid!important;place-items:center;width:36px;height:36px;padding:0!important;flex:0 0 36px}
+    .mobile-menu-trigger{
+        display:inline-grid!important;place-items:center;width:40px;height:40px;padding:0!important;
+        flex:0 0 40px;border-radius:12px!important;background:#fff0f6!important;
+        border:1px solid #ecc6d7!important;color:#9d174d!important;
+    }
+    .mobile-nav-backdrop{
+        display:block!important;position:fixed;inset:0;background:rgba(31,15,24,.46);
+        backdrop-filter:blur(3px);z-index:90;
+    }
+    .mobile-nav-backdrop[hidden]{display:none!important}
+    body.mobile-nav-locked{overflow:hidden}
+    .clinic-portal .topbar{
+        display:flex!important;flex-direction:row!important;align-items:center!important;
+        justify-content:space-between!important;flex-wrap:nowrap!important;gap:10px!important;
+        padding:10px 14px!important;position:sticky;top:0;z-index:40;
+    }
+    .clinic-portal .topbar-lead{flex:1;min-width:0}
+    .clinic-portal .topbar-lead>div{min-width:0}
+    .clinic-portal .topbar-lead .page-title{
+        font-size:clamp(1.05rem,3.6vw,1.38rem)!important;white-space:nowrap;
+        overflow:hidden;text-overflow:ellipsis;margin:0;
+    }
+    .clinic-portal .topbar-lead small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .clinic-portal .topbar-actions{width:auto!important;flex:0 0 auto;justify-content:flex-end!important}
+}
+
+@media(max-width:768px){
+    .clinic-portal :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px!important}
+    .clinic-portal .booking-pass{flex-direction:column!important;align-items:stretch!important}
+    .clinic-portal .booking-pass-code{width:100%!important;min-width:0!important;max-width:240px;margin:0 auto}
+    .clinic-portal .booking-pass .arrival-number{font-size:clamp(2.1rem,10vw,3rem)!important}
+    .settings-table-label{width:auto!important;white-space:normal!important}
+    .report-table-box{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+    .clinic-portal.auth-page{padding:18px 14px!important;min-height:100dvh}
+    .clinic-portal .auth-card{width:100%!important;max-width:440px!important;padding:22px 18px!important;border-radius:20px!important}
+    .clinic-portal .auth-card .brand-lockup{flex-direction:column;align-items:center;text-align:center;gap:10px}
+    .clinic-portal .auth-card .form-row{flex-wrap:wrap;gap:10px}
+    .clinic-portal .kpi-strip.kpi-strip-5{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .clinic-portal .slim-alert-copy{min-width:0!important}
+    .clinic-portal .doc-bento-main,.clinic-portal .doc-bento-lower,.clinic-portal .bento-2,.clinic-portal .bento-3,.clinic-portal .admin-breakdown-grid,.clinic-portal .settings-shell,.clinic-portal .settings-desk-grid,.clinic-portal .form-grid{grid-template-columns:minmax(0,1fr)!important}
+    .clinic-portal .bank-browser-bar{flex-wrap:wrap;gap:6px}
+    .fpx-bank-portal-amount{text-align:left}
+    .fpx-bank-grid{grid-template-columns:minmax(0,1fr)!important}
+    .clinic-portal .sakura-hero .action-bar,.clinic-portal .sakura-hero-actions{width:100%}
+    .clinic-portal .sakura-hero .btn{flex:1 1 auto;justify-content:center}
+}
+
+@media(max-width:520px){
+    .clinic-portal .user-chip>span:not(.avatar){display:none}
+    .clinic-portal .user-chip{padding:4px!important}
+}
+
+@media(max-width:420px){
+    .clinic-portal .kpi-strip.kpi-strip-5{grid-template-columns:minmax(0,1fr)!important}
+}
+
+@media print{
+    .report-table-box{overflow:visible!important}
+}

@@ -53,24 +53,25 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>@yield('title', 'Blossom Clinic')</title>
     <script>document.documentElement.dataset.theme = 'light';</script>
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
-    <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
+    <script src="{{ asset('js/blossom-ui.js') }}?v={{ filemtime(public_path('js/blossom-ui.js')) }}" defer></script>
     <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
     <script src="{{ asset('js/live-search.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     <script src="{{ asset('js/clinic-vitals.js') }}" defer></script>
-    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
 </head>
 <body class="clinic-portal">
     <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell>
         @unless ($isProfileRoute)
+            <div class="mobile-nav-backdrop" data-mobile-nav-backdrop hidden></div>
             <aside class="sidebar">
                 <div class="sidebar-heading">
                     <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
@@ -78,6 +79,7 @@
                         <span class="sidebar-tagline">Bloom with love,<br><strong>Heal with heart</strong></span>
                     </a>
                     <button class="utility-button sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><i data-lucide="panel-left-close"></i><span>Collapse</span></button>
+                    <button class="utility-button mobile-nav-close" type="button" data-mobile-nav-close aria-label="Close navigation"><i data-lucide="x"></i></button>
                 </div>
 
                 <nav class="nav-list" aria-label="Primary">
@@ -103,9 +105,14 @@
 
         <div class="content-shell">
             <header class="topbar">
-                <div>
-                    <small>@yield('eyebrow', 'Good morning,')</small>
-                    <h1 class="page-title">@yield('page_title', $displayName)</h1>
+                <div class="topbar-lead">
+                    @unless ($isProfileRoute)
+                        <button class="utility-button mobile-menu-trigger" type="button" data-mobile-nav-toggle aria-expanded="false" aria-label="Open navigation menu"><i data-lucide="menu"></i></button>
+                    @endunless
+                    <div>
+                        <small>@yield('eyebrow', 'Good morning,')</small>
+                        <h1 class="page-title">@yield('page_title', $displayName)</h1>
+                    </div>
                 </div>
                 <div class="topbar-actions">
                     <button class="utility-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>

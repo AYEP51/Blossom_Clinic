@@ -351,3 +351,82 @@
 /* Live 7-slot independent grid inside Capability Explorer */
 .cap-slots-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin-top:4px}
 .cap-mini-box.is-ended{background:#f8f2f5;border-color:#e5d3dc}.cap-mini-box.is-ended strong{color:#6d5160}
+
+/* =====================================================================
+   Authoritative Multi-Device Responsive System (Phone / Tablet / Desktop)
+   Prevents horizontal overflow & unintended mobile zoom on all viewports
+   ===================================================================== */
+html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%}
+main,section,header,footer,.section-shell{max-width:100%;min-width:0}
+.hero-copy,.hero-visual,.cap-explorer>*,.reviews-layout>*,.unified-location-card>*,.scroll-motion-stage>*,.flow-board,.compare-card,.advantage-card,.award-card,.impact-stat{min-width:0}
+
+@media(max-width:1020px){
+    .hero{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:20px}
+    .hero-visual{min-height:auto}
+    .unified-location-card,.cap-explorer,.scroll-motion-stage{grid-template-columns:minmax(0,1fr)!important}
+    .unified-location-info{border-right:0;border-bottom:1px solid #f2dce7}
+    .cap-demo-grid,.advantages-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .motion-floating-card{position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;min-width:0!important;width:100%!important;margin-top:10px}
+    .scroll-motion-visual{min-height:auto;width:100%}
+}
+
+@media(max-width:768px){
+    .section-shell{width:calc(100% - 24px)}
+    .section-space{padding-top:52px}
+    .site-header{width:calc(100% - 20px);margin:10px auto;padding:10px 14px;gap:8px;border-radius:22px}
+    .site-header .brand{font-size:16px;min-width:0;gap:8px}
+    .site-header .brand img{width:32px;height:32px}
+    .site-header .brand small{display:none}
+    .site-header .header-action{padding:9px 13px;font-size:12px;gap:6px;flex-shrink:0}
+    .welcome-banner{margin:10px 0 4px;padding:10px 0}
+    .welcome-banner-track>span{font-size:13px;padding:0 18px}
+    .hero-copy{padding:12px 0 4px}
+    .hero h1{font-size:clamp(2.15rem,9.2vw,3.1rem)!important;line-height:1.07;letter-spacing:-.04em}
+    h2{font-size:clamp(1.65rem,7vw,2.35rem)!important;line-height:1.12}
+    .hero-live-badge{font-size:.72rem;padding:5px 11px;max-width:100%;white-space:normal;line-height:1.35}
+    .hero-copy>p{font-size:14.5px;margin:16px 0 20px;max-width:100%}
+    .hero-copy .button-row{gap:12px}
+    .hero-copy .button-row .button{width:100%;justify-content:center;padding:14px 18px}
+    .hero-trust-chips{gap:6px}
+    .hero-trust-chips span{font-size:.72rem;padding:5px 10px}
+    .hero-footnote{margin-top:20px}
+    .hero-pulse-stage{padding:16px 14px;border-radius:22px;gap:10px}
+    .hero-stage-live,.hero-stage-sub{font-size:.7rem}
+    .hero-doctors-cutout img{height:clamp(185px,50vw,250px)}
+    .hero-stage-note{padding:10px 12px;gap:10px}
+    .hero-stage-note strong{font-size:.78rem}
+    .hero-stage-pills{gap:6px}
+    .hero-stage-pills span{font-size:.7rem;padding:5px 9px}
+    .quick-strip{grid-template-columns:1fr;padding:6px 14px;margin-top:18px;border-radius:18px}
+    .quick-strip>div,.quick-strip>a{border-right:0;border-bottom:1px solid var(--line);padding:12px 4px;gap:12px}
+    .quick-strip>:last-child{border-bottom:0}
+    .quick-strip strong{font-size:13px}
+    .quick-strip small{font-size:11.5px}
+    .cap-explorer{padding:14px;border-radius:20px;gap:14px}
+    .cap-tab{padding:11px 12px;gap:10px;border-radius:14px}
+    .cap-stage{padding:16px;border-radius:16px}
+    .cap-panel-head h3{font-size:1.15rem}
+    .cap-demo-grid,.advantages-grid,.reviews-layout,.review-form-row,.compare-strip,.faq-columns,.impact-metrics-grid,.awards-grid{grid-template-columns:minmax(0,1fr)!important}
+    .flow-board{padding:14px 12px;border-radius:18px;overflow:hidden}
+    .flow-inline-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .flow-live-caption{font-size:.78rem;padding:8px 10px}
+    .compare-card,.advantage-card,.award-card,.impact-stat{padding:16px;border-radius:18px}
+    .rating-pill-summary{padding:10px 14px;gap:10px;flex-wrap:wrap}
+    .reviews-list-panel,.review-submit-panel{padding:16px;border-radius:18px}
+    .review-form-fields input,.review-form-fields select,.review-form-fields textarea{font-size:16px}
+    .unified-location-card{border-radius:20px}
+    .unified-location-info{padding:18px 16px}
+    .unified-location-info h3{font-size:1.3rem}
+    .unified-location-info .button-row .button{width:100%;justify-content:center}
+    .unified-location-map,.unified-location-map iframe{min-height:270px}
+    .faq-card{padding:20px 16px;border-radius:20px}
+    .scroll-motion-stage{margin-top:48px;margin-bottom:40px;padding:24px 16px;border-radius:22px;gap:18px}
+    .scroll-motion-copy h2{font-size:clamp(1.65rem,7vw,2.2rem)!important}
+    .scroll-motion-stage .button-row{gap:10px}
+    .scroll-motion-stage .button-row .button,.motion-ghost-btn{width:100%;justify-content:center;padding:13px 16px}
+    .motion-parallax-frame img{height:210px}
+    .site-footer{padding:34px 16px 22px}
+    .footer-top{grid-template-columns:1fr;gap:22px}
+    .footer-top>.brand{grid-column:auto}
+    .footer-bottom{flex-direction:column;gap:10px;margin-top:28px}
+}

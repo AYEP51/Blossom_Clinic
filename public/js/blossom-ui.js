@@ -78,6 +78,31 @@
 
     const shell = document.querySelector('[data-app-shell]:not(.settings-only)');
     const sidebarButton = document.querySelector('[data-sidebar-toggle]');
+    const mobileToggle = document.querySelector('[data-mobile-nav-toggle]');
+    const mobileClose = document.querySelector('[data-mobile-nav-close]');
+    const backdrop = document.querySelector('[data-mobile-nav-backdrop]');
+
+    if (shell && mobileToggle) {
+        const setMobileNav = (open) => {
+            shell.classList.toggle('mobile-nav-open', open);
+            mobileToggle.setAttribute('aria-expanded', String(open));
+            if (backdrop) backdrop.hidden = !open;
+            document.body?.classList?.toggle('mobile-nav-locked', open);
+        };
+        mobileToggle.addEventListener('click', () => setMobileNav(!shell.classList.contains('mobile-nav-open')));
+        mobileClose?.addEventListener('click', () => setMobileNav(false));
+        backdrop?.addEventListener('click', () => setMobileNav(false));
+        shell.querySelectorAll?.('.sidebar .nav-link')?.forEach?.((link) => {
+            link.addEventListener('click', () => setMobileNav(false));
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && shell.classList.contains('mobile-nav-open')) setMobileNav(false);
+        });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth > 1024 && shell.classList.contains('mobile-nav-open')) setMobileNav(false);
+        });
+    }
+
     if (!shell || !sidebarButton) return;
 
     let collapsed = false;
