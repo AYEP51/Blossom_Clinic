@@ -70,7 +70,7 @@
                             <td>{{ $member->last_screening_at ? \Carbon\Carbon::parse($member->last_screening_at)->format('d M Y, h:i A') : '—' }}</td>
                             <td>{{ $member->created_at?->format('d M Y') ?? '—' }}</td>
                             <td class="action-bar">
-                                <a class="btn btn-primary btn-small" href="{{ route('admin.staff.edit', $member) }}"><i data-lucide="pencil" aria-hidden="true"></i> Update</a>
+                                <a class="btn btn-primary btn-small" href="{{ route('admin.staff.edit', $member) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
                                 <form class="delete-form" method="POST" action="{{ route('admin.staff.destroy', $member) }}" onsubmit="return confirm('Delete this staff login permanently?')">
                                     @csrf
                                     @method('DELETE')

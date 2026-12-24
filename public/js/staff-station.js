@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.body, token = document.querySelector('meta[name="csrf-token"]').content;
   const localWebsite = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
+  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   const el = id => document.getElementById(id);
   const message = text => { el('station-message').textContent = text; };
   const value = (id, data) => { el(id).textContent = data ?? '—'; };
@@ -216,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
         previewFailed = false;
         previewReady = true;
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 1100);
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 650);
     };
     loader.onerror = () => {
       if (!previewVisible || previewMode !== 'cloud') return;
@@ -227,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (small) small.textContent = 'Waiting for Reception PC camera to publish a live snapshot…';
         el('camera-status').textContent = 'Waiting for PC camera';
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 1800);
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 1000);
     };
     loader.src = `${frameBase}?t=${Date.now()}`;
   }
@@ -247,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const url = new URL(source);
       url.pathname = '/sync-status';
-      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(900) });
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(450) });
       localBridgeReachable = res.ok;
       return res.ok;
     } catch (_) {
@@ -277,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
       openDirectPreview();
       return;
     }
-    if (localBridgeReachable === false) {
+    if (isMobileDevice || cloudFrameAvailable || localBridgeReachable === false) {
       startCloudRelay();
       return;
     }
@@ -797,6 +798,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(poll, 5000);
   }
   async function pollLocalStation() {
+    if (!localWebsite && isMobileDevice) return;
     const source = el('camera-toggle').dataset.previewUrl;
     if (!source) return;
     if (!document.hidden) {

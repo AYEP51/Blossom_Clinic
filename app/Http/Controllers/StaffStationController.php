@@ -83,7 +83,7 @@ class StaffStationController extends Controller
 
         $cloudFrameAvailable = ! empty($station->preview_frame_base64)
             && ! empty($station->preview_frame_at)
-            && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(15));
+            && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25));
 
         return response()->json([
             'status' => $station->status,
@@ -690,7 +690,7 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
         if (! $station || empty($station->preview_frame_base64) || empty($station->preview_frame_at)
-            || \Carbon\Carbon::parse($station->preview_frame_at)->lte(now()->subSeconds(15))) {
+            || \Carbon\Carbon::parse($station->preview_frame_at)->lte(now()->subSeconds(25))) {
             return response('', 204)->header('Cache-Control', 'no-store, no-cache');
         }
 

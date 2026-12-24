@@ -49,8 +49,9 @@
                 <label>Confirm Password</label>
                 <input name="password_confirmation" type="password" required>
             </div>
-            <div class="field full">
+            <div class="field full action-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Create Doctor Account</button>
+                <a class="btn btn-secondary" href="{{ route('admin.doctors.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

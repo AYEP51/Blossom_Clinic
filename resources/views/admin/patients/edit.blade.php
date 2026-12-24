@@ -7,6 +7,12 @@
 @section('content')
     {{-- Edit patient page: admin updates existing patient account information. --}}
     <section class="panel">
+        <div class="panel-title">
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <h2 style="margin:0;">Edit Patient Detail</h2>
+            </div>
+        </div>
         <form class="form-stack" method="POST" action="{{ route('admin.patients.update', $patient) }}" onsubmit="return confirm('Do you want to update this patient information?')">
             @csrf
             @method('PUT')

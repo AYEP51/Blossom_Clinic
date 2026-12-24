@@ -133,9 +133,12 @@
         @endif
     </div>
 
-    <div>
-        <button class="btn btn-primary btn-small" type="submit">
-            <i data-lucide="save" aria-hidden="true"></i> Save Updated Vital Signs &amp; Screening
+    <div class="action-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-compact" type="submit">
+            <i data-lucide="save" aria-hidden="true"></i> Save
+        </button>
+        <button class="btn btn-secondary btn-compact" type="button" data-cancel-screening-edit onclick="if(!document.getElementById('screening-edit-drawer')){window.history.back();}">
+            <i data-lucide="x" aria-hidden="true"></i> Cancel
         </button>
     </div>
 </form>

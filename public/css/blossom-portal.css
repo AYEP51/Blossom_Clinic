@@ -2194,3 +2194,63 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 .clinic-portal .doc-readout-chip.is-dimmed{
     opacity:.35;
 }
+
+/* 5. Smart contextual Back button & compact icon-only Print / Download buttons */
+.clinic-portal .dashboard-back-pill{
+    height:30px!important;
+    min-height:30px!important;
+    padding:0 10px!important;
+    font-size:.74rem!important;
+    gap:5px!important;
+    flex:0 0 auto;
+    white-space:nowrap;
+    border-radius:999px!important;
+}
+.clinic-portal .dashboard-back-pill svg{width:14px!important;height:14px!important}
+.clinic-portal .btn-icon-only,
+.btn-icon-only{
+    width:32px!important;
+    height:32px!important;
+    min-width:32px!important;
+    min-height:32px!important;
+    padding:0!important;
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    border-radius:999px!important;
+    gap:0!important;
+}
+.clinic-portal .btn-icon-only svg,
+.btn-icon-only svg{
+    width:15px!important;
+    height:15px!important;
+    margin:0!important;
+}
+.clinic-portal .btn-compact{
+    height:32px!important;
+    min-height:32px!important;
+    padding:0 12px!important;
+    font-size:.76rem!important;
+    gap:5px!important;
+    border-radius:999px!important;
+    white-space:nowrap!important;
+}
+.clinic-portal .report-action-toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+}
+.clinic-portal .report-action-group{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+}
+.clinic-portal .panel-title-lead{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    min-width:0;
+}

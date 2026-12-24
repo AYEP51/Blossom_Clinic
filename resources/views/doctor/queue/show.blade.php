@@ -348,7 +348,10 @@
                             <textarea name="notes">{{ old('notes', $record->notes ?? 'Patient reviewed for selected symptoms and treatment plan explained.') }}</textarea>
                         </div>
                     </div>
-                    <button class="btn btn-primary" type="submit"><i data-lucide="file-check-2"></i> Save Record & Complete Patient</button>
+                    <div class="action-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-primary" type="submit"><i data-lucide="file-check-2"></i> Save Record & Complete Patient</button>
+                        <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+                    </div>
                 </form>
             @else
                 <p class="muted">

@@ -55,7 +55,7 @@
         <section class="station-grid">
             <article class="card camera-card">
                 <div class="card-heading"><div><span class="eyebrow">01 · CAMERA</span><h2>Live QR scanner</h2></div><span class="badge" id="camera-status">Connecting…</span></div>
-                <div class="camera-actions"><button id="camera-toggle" type="button" data-preview-url="{{ $cameraUrl }}" @disabled(! $cameraUrl)><i data-lucide="video"></i> <span id="camera-label">Show live camera</span></button><button id="sound-toggle" class="sound-toggle-btn" type="button" aria-pressed="true"><i data-lucide="volume-2"></i> <span id="sound-label">Beep On</span></button><span id="scan-status">Connecting to camera…</span></div>
+                <div class="camera-actions"><button id="camera-toggle" type="button" data-preview-url="{{ $cameraUrl }}" @disabled(! $cameraUrl && ! route('staff.station.camera.frame'))><i data-lucide="video"></i> <span id="camera-label">Show live camera</span></button><button id="sound-toggle" class="sound-toggle-btn" type="button" aria-pressed="true"><i data-lucide="volume-2"></i> <span id="sound-label">Beep On</span></button><span id="scan-status">Connecting to camera…</span></div>
                 <div class="camera-frame" id="camera-frame">
                     <img id="camera-stream" alt="Live ESP32-CAM clinic view" decoding="async" hidden>
                     <div id="camera-fps-pill" class="camera-fps-pill" hidden>LIVE</div>

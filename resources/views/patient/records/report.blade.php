@@ -14,17 +14,18 @@
     @else
         @include('reports.partials.report-styles', ['isPdf' => false])
         <div class="report-view-frame no-table-search">
+            <div class="report-action-toolbar no-print">
+                <a class="btn btn-secondary btn-compact" href="{{ route('patient.records.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <div class="report-action-group">
+                    <a class="btn btn-secondary btn-icon-only" href="{{ route('patient.records.download', $record) }}" download data-no-loader title="Download PDF" aria-label="Download PDF"><i data-lucide="download" aria-hidden="true"></i></a>
+                    <button class="btn btn-primary btn-icon-only" type="button" onclick="window.print()" title="Print Report" aria-label="Print Report"><i data-lucide="printer" aria-hidden="true"></i></button>
+                </div>
+            </div>
             @include('reports.clinical-report', [
                 'appointment' => $record->appointment,
                 'viewerRole' => 'patient',
                 'isMultiSheet' => false,
             ])
-        </div>
-
-        <div class="action-bar no-print" style="margin-top:12px;justify-content:center;">
-            <a class="btn btn-secondary btn-small" href="{{ route('patient.records.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back to Medical Records</a>
-            <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}" download data-no-loader><i data-lucide="file-down" aria-hidden="true"></i> Download PDF</a>
-            <button class="btn btn-secondary btn-small" type="button" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print Report</button>
         </div>
     @endif
 @endsection

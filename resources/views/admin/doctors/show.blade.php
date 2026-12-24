@@ -9,10 +9,10 @@
     <div class="grid">
         <section class="panel">
             <div class="panel-title">
-                <h2>Doctor Detail</h2>
-                <div class="action-bar">
-                    <a class="btn btn-primary" href="{{ route('admin.doctors.edit', $doctor) }}"><i data-lucide="save" aria-hidden="true"></i> Update Detail</a>
-                    <a class="btn btn-secondary" href="{{ route('admin.doctors.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <div class="panel-title-lead">
+                    <a class="btn btn-secondary btn-compact" href="{{ route('admin.doctors.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                    <a class="btn btn-primary btn-compact" href="{{ route('admin.doctors.edit', $doctor) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
+                    <h2 style="margin:0;">Doctor Detail</h2>
                 </div>
             </div>
             <div class="detail-grid">

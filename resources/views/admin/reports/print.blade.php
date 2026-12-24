@@ -8,14 +8,17 @@
     <style>
         body { background: #fdf6f9; color: #2b1824; font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .print-page { width: 100%; max-width: 960px; margin: 0 auto; padding: 18px; }
-        .print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-        .print-toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: nowrap; }
+        .print-toolbar-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+        .print-toolbar .btn-compact { height: 32px; min-height: 32px; padding: 0 12px; font-size: 12.5px; gap: 5px; border-radius: 999px; display: inline-flex; align-items: center; white-space: nowrap; }
+        .print-toolbar .btn-icon-only { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 0; }
+        .print-toolbar .btn-icon-only svg { width: 15px; height: 15px; }
         @media (max-width: 767px) {
             .print-page { padding: 10px; }
             .print-toolbar { gap: 6px; margin-bottom: 8px; }
-            .print-toolbar-group { gap: 6px; }
-            .print-toolbar .btn,
-            summary.btn { padding: 6px 11px; font-size: 12px; gap: 5px; border-radius: 999px; min-height: 32px; }
+            .print-toolbar-group { gap: 5px; }
+            .print-toolbar .btn-compact { padding: 0 10px; font-size: 12px; height: 30px; min-height: 30px; }
+            .print-toolbar .btn-icon-only { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
             .print-toolbar .btn svg,
             summary.btn svg { width: 14px; height: 14px; }
         }
@@ -43,17 +46,34 @@
                 </div>
             @endif
             <div class="print-toolbar no-print">
-                <a class="btn btn-secondary" href="{{ $backRoute ?? route('admin.reports.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
                 <div class="print-toolbar-group">
-                    @if (!empty($editScreeningRoute))
-                        <a class="btn btn-secondary" href="{{ $editScreeningRoute }}"><i data-lucide="file-pen-line" aria-hidden="true"></i> Edit Screening</a>
+                    <a class="btn btn-secondary btn-compact" href="{{ $backRoute ?? route('admin.reports.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                    @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+                        <button class="btn btn-secondary btn-compact" type="button" data-toggle-screening-edit aria-expanded="{{ $errors->any() ? 'true' : 'false' }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</button>
+                    @elseif (!empty($editScreeningRoute))
+                        <a class="btn btn-secondary btn-compact" href="{{ $editScreeningRoute }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
                     @endif
+                </div>
+                <div class="print-toolbar-group">
                     @if (!empty($downloadRoute))
-                        <a class="btn btn-secondary" href="{{ $downloadRoute }}" download data-no-loader><i data-lucide="file-down" aria-hidden="true"></i> Download PDF</a>
+                        <a class="btn btn-secondary btn-icon-only" href="{{ $downloadRoute }}" download data-no-loader title="Download PDF" aria-label="Download PDF"><i data-lucide="download" aria-hidden="true"></i></a>
                     @endif
-                    <button class="btn btn-primary" type="button" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print {{ $single ? 'Report' : 'All Reports' }}</button>
+                    <button class="btn btn-primary btn-icon-only" type="button" onclick="window.print()" title="Print Report" aria-label="Print Report"><i data-lucide="printer" aria-hidden="true"></i></button>
                 </div>
             </div>
+
+            @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+                <section id="screening-edit-drawer" class="no-print" style="margin-bottom:12px;border:1px solid #ead4df;border-radius:14px;padding:12px 14px;background:#fff;" @if(!$errors->any()) hidden @endif>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                        <strong style="font-size:13px;color:#6d2649;">Edit Vital Signs &amp; Normal/Abnormal Status</strong>
+                        <button class="btn btn-secondary btn-compact" type="button" data-cancel-screening-edit><i data-lucide="x" aria-hidden="true"></i> Cancel</button>
+                    </div>
+                    @include('partials.screening-edit-form', [
+                        'appointment' => $appointments->first(),
+                        'actionUrl' => $screeningUpdateRoute,
+                    ])
+                </section>
+            @endif
         @endempty
 
         @foreach ($appointments as $appointment)
@@ -63,24 +83,27 @@
                 'isMultiSheet' => $appointments->count() > 1,
             ])
         @endforeach
-
-        @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
-            <section class="no-print" style="margin-top:16px;border:1px solid #ead4df;border-radius:14px;padding:14px 16px;background:#fff;">
-                <details @if($errors->any()) open @endif>
-                    <summary class="btn btn-secondary btn-small" style="display:inline-flex;cursor:pointer;list-style:none;">
-                        <i data-lucide="file-pen-line" aria-hidden="true"></i> Edit Vital Signs &amp; Normal/Abnormal Status
-                    </summary>
-                    <div style="margin-top:12px;">
-                        @include('partials.screening-edit-form', [
-                            'appointment' => $appointments->first(),
-                            'actionUrl' => $screeningUpdateRoute,
-                        ])
-                    </div>
-                </details>
-            </section>
-        @endif
     </main>
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
-    <script>document.addEventListener('DOMContentLoaded', () => window.lucide && window.lucide.createIcons());</script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            window.lucide && window.lucide.createIcons();
+            const drawer = document.getElementById('screening-edit-drawer');
+            const toggle = document.querySelector('[data-toggle-screening-edit]');
+            if (drawer && toggle) {
+                toggle.addEventListener('click', () => {
+                    const willOpen = drawer.hidden;
+                    drawer.hidden = !willOpen;
+                    toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                });
+                drawer.querySelectorAll('[data-cancel-screening-edit]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        drawer.hidden = true;
+                        toggle.setAttribute('aria-expanded', 'false');
+                    });
+                });
+            }
+        });
+    </script>
 </body>
 </html>

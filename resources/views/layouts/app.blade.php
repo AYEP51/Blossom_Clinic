@@ -44,6 +44,8 @@
             ['label' => 'Report', 'route' => route('admin.reports.index'), 'match' => 'admin.reports.*', 'icon' => 'chart-no-axes-combined'],
         ],
     ];
+    $dashboardRoute = $navs[$user->role][0]['route'];
+    $isDashboardPage = request()->routeIs($user->role . '.dashboard');
 @endphp
 
 <!doctype html>
@@ -66,7 +68,7 @@
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
 </head>
 <body class="clinic-portal">
-    <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell>
+    <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell data-dashboard-url="{{ $dashboardRoute }}" data-is-dashboard="{{ $isDashboardPage ? '1' : '0' }}">
         @unless ($isProfileRoute)
             <div class="mobile-nav-backdrop" data-mobile-nav-backdrop hidden></div>
             <aside class="sidebar">
@@ -113,6 +115,11 @@
                     @unless ($isProfileRoute)
                         <button class="utility-button mobile-menu-trigger" type="button" data-mobile-nav-toggle aria-expanded="false" aria-label="Open navigation menu"><i data-lucide="menu"></i></button>
                     @endunless
+                    @if (! $isDashboardPage && ! $isProfileRoute)
+                        <a id="dashboard-back-btn" class="btn btn-secondary btn-small dashboard-back-pill" href="{{ $dashboardRoute }}" hidden title="Back to Dashboard" aria-label="Back to Dashboard">
+                            <i data-lucide="arrow-left" aria-hidden="true"></i><span>Back</span>
+                        </a>
+                    @endif
                     <div>
                         <small>@yield('eyebrow', 'Good morning,')</small>
                         <h1 class="page-title">@yield('page_title', $displayName)</h1>

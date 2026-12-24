@@ -7,7 +7,10 @@
 @section('content')
     <section class="panel">
         <div class="panel-title">
-            <h2>{{ $queue->appointment->patient->patient_name }}</h2>
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.queue.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <h2 style="margin:0;">{{ $queue->appointment->patient->patient_name }}</h2>
+            </div>
             <span class="status-pill">{{ $queue->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</span>
         </div>
         <form class="form-stack" method="POST" action="{{ route('admin.queue.update', $queue) }}" onsubmit="return confirm('Do you want to update this queue information?')">

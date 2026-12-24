@@ -372,14 +372,24 @@ class ApiError(RuntimeError):
 
 
 def api(method, path, **kwargs):
-    # Use bounded timeouts so offline disconnects queue locally promptly
-    # without stalling status checks or check-in/vitals sync loops.
+    # Use bounded timeouts and retry once with Connection: close on transient SSL/EOF blips.
     req_timeout = (4, 25) if path in ('/station/status', '/station/heartbeat') else (4, 20)
-    try:
-        response = requests.request(method, API + path, headers=HEADERS, timeout=req_timeout, **kwargs)
-    except requests.ConnectionError:
-        ensure_local_api()
-        raise
+    last_error = None
+    for attempt in range(2):
+        req_headers = HEADERS if attempt == 0 else {**HEADERS, 'Connection': 'close'}
+        try:
+            response = requests.request(method, API + path, headers=req_headers, timeout=req_timeout, **kwargs)
+            last_error = None
+            break
+        except (requests.exceptions.SSLError, requests.ConnectionError) as error:
+            last_error = error
+            if attempt == 0:
+                time.sleep(0.25)
+                continue
+            ensure_local_api()
+            raise
+    if last_error is not None:
+        raise last_error
     if not response.ok:
         try:
             message = response.json().get('message', 'Clinic API error')
@@ -609,17 +619,15 @@ def serial_worker():
                 worker = threading.Thread(target=serial_port_worker, args=(port,), daemon=True)
                 active_ports[port] = worker
                 worker.start()
-        time.sleep(3)
+        time.sleep(1.5)
 
 def cloud_preview_relay_worker():
-    """Upload lightweight snapshots to HTTPS cloud so phone/tablet staff can see live video with zero local FPS loss."""
-    if not API.startswith('https://'):
-        return
+    """Upload lightweight snapshots to shared backend so phone/tablet staff can see live video quickly."""
     last_sent_seq = -1
     session = requests.Session()
     session.headers.update(HEADERS)
     while True:
-        time.sleep(1.2)
+        time.sleep(0.7)
         with preview_condition:
             seq = preview_sequence
             jpeg = preview_frame
@@ -635,7 +643,7 @@ def cloud_preview_relay_worker():
             if w > 320:
                 new_h = max(1, int(h * (320.0 / w)))
                 frame = cv2.resize(frame, (320, new_h), interpolation=cv2.INTER_AREA)
-            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 55])
+            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 52])
             if not ok:
                 continue
             raw_bytes = encoded.tobytes()
@@ -679,9 +687,22 @@ def wifi_camera_worker():
 def run():
     global preview_frame, preview_sequence, preview_at, sync_message, measurement_step, measurement_diagnostics, outbox_instance
     bridge_mutex = None
+    bridge_lock_fh = None
     if os.name == 'nt':
         import ctypes
+        import msvcrt
         from ctypes import wintypes
+        lock_path = ROOT / '.runtime' / 'iot-bridge.lock'
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            bridge_lock_fh = lock_path.open('a+b')
+            bridge_lock_fh.seek(0)
+            msvcrt.locking(bridge_lock_fh.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            if bridge_lock_fh is not None:
+                bridge_lock_fh.close()
+            print('Another Clinic IoT bridge instance holds iot-bridge.lock. Exiting duplicate.', flush=True)
+            return
         kernel = ctypes.WinDLL('kernel32', use_last_error=True)
         kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
         kernel.CreateMutexW.restype = wintypes.HANDLE
@@ -689,6 +710,7 @@ def run():
         bridge_mutex = kernel.CreateMutexW(None, False, 'Local\\BlossomClinicIoTBridgeProcess')
         if bridge_mutex and ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             kernel.CloseHandle(bridge_mutex)
+            bridge_lock_fh.close()
             print('Another Clinic IoT bridge instance is already running. Exiting duplicate.', flush=True)
             return
     try:

@@ -18,9 +18,21 @@ LOG = HERE / 'logs' / 'bridge-service.log'
 def run():
     # A login task and a manual launcher can race. Keep one service per session.
     mutex = None
+    service_lock_fh = None
     if os.name == 'nt':
         import ctypes
+        import msvcrt
         from ctypes import wintypes
+        lock_path = ROOT / '.runtime' / 'iot-service.lock'
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            service_lock_fh = lock_path.open('a+b')
+            service_lock_fh.seek(0)
+            msvcrt.locking(service_lock_fh.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            if service_lock_fh is not None:
+                service_lock_fh.close()
+            return
         kernel = ctypes.WinDLL('kernel32', use_last_error=True)
         kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
         kernel.CreateMutexW.restype = wintypes.HANDLE
@@ -30,6 +42,7 @@ def run():
             raise ctypes.WinError(ctypes.get_last_error())
         if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             kernel.CloseHandle(mutex)
+            service_lock_fh.close()
             return
     # Local development also needs its API. A hosted reception station skips PHP.
     api = urlparse(validate_api_url(setting('CLINIC_API_BASE', 'http://127.0.0.1:8001')))

@@ -6,6 +6,12 @@
 
 @section('content')
     <section class="panel">
+        <div class="panel-title">
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <h2 style="margin:0;">Edit Appointment Detail</h2>
+            </div>
+        </div>
         <form class="form-stack" method="POST" action="{{ route('admin.appointments.update', $appointment) }}" onsubmit="return confirm('Do you want to update this appointment information?')">
             @csrf
             @method('PUT')

@@ -158,4 +158,35 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('input', () => syncDateEmpty(input));
         input.addEventListener('change', () => syncDateEmpty(input));
     });
+
+    const dashShell = document.querySelector('[data-app-shell]');
+    const dashUrl = dashShell?.dataset.dashboardUrl || '';
+    const isDash = dashShell?.dataset.isDashboard === '1';
+    const backBtn = document.getElementById('dashboard-back-btn');
+    const DASH_ORIGIN_KEY = 'blossom_from_dashboard';
+    try {
+        if (isDash) {
+            sessionStorage.removeItem(DASH_ORIGIN_KEY);
+            document.querySelector('.main-content')?.addEventListener('click', (e) => {
+                const link = e.target.closest?.('a[href]');
+                if (!link || link.hasAttribute('download')) return;
+                const href = link.getAttribute('href') || '';
+                if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+                    sessionStorage.setItem(DASH_ORIGIN_KEY, dashUrl);
+                }
+            });
+        }
+        document.querySelector('.sidebar')?.addEventListener('click', (e) => {
+            if (e.target.closest?.('a')) sessionStorage.removeItem(DASH_ORIGIN_KEY);
+        });
+        if (!isDash && backBtn && dashUrl) {
+            const fromQuery = new URLSearchParams(window.location.search).get('from') === 'dashboard';
+            if (sessionStorage.getItem(DASH_ORIGIN_KEY) === dashUrl || fromQuery) {
+                backBtn.hidden = false;
+            }
+            backBtn.addEventListener('click', () => {
+                sessionStorage.removeItem(DASH_ORIGIN_KEY);
+            });
+        }
+    } catch (_) {}
 });

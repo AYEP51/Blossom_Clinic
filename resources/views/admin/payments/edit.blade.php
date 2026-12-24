@@ -6,6 +6,12 @@
 
 @section('content')
     <section class="panel">
+        <div class="panel-title">
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.payments.show', $payment) }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <h2 style="margin:0;">Edit Payment Detail</h2>
+            </div>
+        </div>
         <form class="form-stack" method="POST" action="{{ route('admin.payments.update', $payment) }}" onsubmit="return confirm('Do you want to update this payment information?')">
             @csrf
             @method('PUT')
