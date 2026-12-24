@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEncryptedRouteKey;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MedicalRecord extends Model
 {
-    use HasFactory;
+    use HasFactory, HasEncryptedRouteKey;
 
     // Medical record table: stores diagnosis, treatment, medicine, and follow-up details.
     protected $fillable = [

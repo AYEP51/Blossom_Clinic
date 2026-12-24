@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
-    <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
+    <script src="{{ asset('js/clinic-inputs.js') }}?v={{ filemtime(public_path('js/clinic-inputs.js')) }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">

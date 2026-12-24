@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEncryptedRouteKey;
 use App\Support\ClinicCodes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ClinicQueue extends Model
 {
-    use HasFactory;
+    use HasFactory, HasEncryptedRouteKey;
 
     // Clinic queue table: stores queue number, room, and waiting/called/completed status.
     protected $fillable = [

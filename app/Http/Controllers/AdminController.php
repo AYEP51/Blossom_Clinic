@@ -1112,12 +1112,16 @@ class AdminController extends Controller
         }
         $validated = $request->validate([
             'admin_name' => ['required', ...ClinicInputRules::fullName()],
+            'display_name' => ClinicInputRules::displayName(),
             'email' => ['required', 'email', 'max:255', Rule::unique('admin_profiles', 'email')->ignore($admin->id), Rule::unique('users', 'email')->ignore($admin->user_id)],
             'phone_number' => ['nullable', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $admin->phone_number)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ], ClinicInputRules::messages());
+
+        $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $request->user()->display_name;
+        unset($validated['display_name']);
 
         $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
@@ -1133,6 +1137,7 @@ class AdminController extends Controller
         $admin->update($validated);
         $userData = [
             'name' => $validated['admin_name'],
+            'display_name' => $displayName,
             'email' => $validated['email'],
         ];
 

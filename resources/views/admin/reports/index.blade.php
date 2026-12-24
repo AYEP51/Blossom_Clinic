@@ -24,7 +24,7 @@
                     <a class="btn btn-secondary" href="{{ route('admin.reports.print') }}"><i data-lucide="files"></i> Print Individual Sheets</a>
                 </div>
             </div>
-            <form class="search-form" method="GET" action="{{ route('admin.reports.index') }}">
+            <form class="search-form filter-grid-slim" method="GET" action="{{ route('admin.reports.index') }}">
                 <select name="role" aria-label="Filter role">
                     <option value="all" @selected(($roleFilter ?? 'all') === 'all')>All Roles (Doctor, Staff, Admin)</option>
                     <option value="doctor" @selected(($roleFilter ?? '') === 'doctor')>Doctors</option>

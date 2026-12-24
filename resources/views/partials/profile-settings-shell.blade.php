@@ -84,9 +84,14 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td class="settings-table-label">Display Name</td>
+                                <td class="settings-table-label">Full Name (Official)</td>
                                 <td><strong>{{ $authUser->name }}</strong></td>
                                 <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $roleLabel }}</span></td>
+                            </tr>
+                            <tr>
+                                <td class="settings-table-label">Display Name (Website)</td>
+                                <td><strong>{{ $authUser->preferredDisplayName() }}</strong></td>
+                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ filled($authUser->display_name) ? 'Custom' : 'Auto' }}</span></td>
                             </tr>
                             <tr>
                                 <td class="settings-table-label">Signed-In Email</td>

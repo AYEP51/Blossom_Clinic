@@ -25,9 +25,10 @@
             </div>
         </div>
         <div class="form-grid">
-            <div class="field"><label>Full Name</label><input name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></div>
-            <div class="field"><label>IC Number</label><input name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></div>
-            <div class="field"><label>Phone Number</label><input name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" required></div>
+            <div class="field"><label>Full Name (as per IC)</label><input name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></div>
+            <div class="field"><label>Display Name (Website · Letters Only)</label><input name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Sarah" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols"><small class="muted">Shown in top bar &amp; greeting (letters only). Reports use Full Name.</small></div>
+            <div class="field"><label>IC Number</label><input name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" placeholder="e.g. 990514-10-5432" required></div>
+            <div class="field"><label>Phone Number</label><input name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" placeholder="e.g. 012-3456789" required></div>
             <div class="field"><label>Email Address</label><input name="email" type="email" value="{{ old('email', $patient->email) }}" required></div>
             <div class="field">
                 <label>Gender</label>

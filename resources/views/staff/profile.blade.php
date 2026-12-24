@@ -10,7 +10,8 @@
     <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
-    <script src="{{ asset('js/blossom-ui.js') }}" defer></script>
+    <script src="{{ asset('js/blossom-ui.js') }}?v={{ filemtime(public_path('js/blossom-ui.js')) }}" defer></script>
+    <script src="{{ asset('js/clinic-inputs.js') }}?v={{ filemtime(public_path('js/clinic-inputs.js')) }}" defer></script>
     <script>document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());</script>
 </head>
 <body class="clinic-portal clinic-station staff-profile-page">
@@ -68,8 +69,13 @@
             </div>
             <div class="form-grid">
                 <div class="field">
-                    <label for="staff_name">Full Name</label>
+                    <label for="staff_name">Full Name (as per IC)</label>
                     <input id="staff_name" name="name" value="{{ old('name', auth()->user()->name) }}" required>
+                </div>
+                <div class="field">
+                    <label for="staff_display_name">Display Name (Website · Letters Only)</label>
+                    <input id="staff_display_name" name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Mei" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols">
+                    <small class="muted">Shown in header bar (letters only).</small>
                 </div>
                 <div class="field">
                     <label for="staff_email">Email Address (Managed by Admin)</label>

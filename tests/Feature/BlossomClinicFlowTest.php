@@ -185,7 +185,7 @@ class BlossomClinicFlowTest extends TestCase
         $user = User::where('email', $email)->firstOrFail();
         $this->assertNotNull($user->email_verified_at);
         $this->assertTrue(Hash::check('ClinicSecret@123', $user->password));
-        $this->assertDatabaseHas('patients', ['user_id' => $user->id, 'ic_number' => $ic]);
+        $this->assertDatabaseHas('patients', ['user_id' => $user->id, 'ic_number' => \App\Support\ClinicInputRules::formatMyKad($ic)]);
     }
 
     public function test_profile_verification_sends_a_code_to_the_signed_in_email(): void
@@ -489,8 +489,8 @@ class BlossomClinicFlowTest extends TestCase
     {
         $this->post(route('register.store'), [
             'name' => 'Aisha 123',
-            'ic_number' => '010203-10-1234',
-            'phone_number' => '012-3456789',
+            'ic_number' => '012-3456789',
+            'phone_number' => '990514-10-5432',
             'email' => 'format-check-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)) . '@gmail.com',
             'gender' => 'Female',
             'password' => 'simpleword',

@@ -1,0 +1,314 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Appointment;
+use App\Models\AppointmentScreening;
+use App\Models\ClinicQueue;
+use App\Models\Doctor;
+use App\Models\MedicalRecord;
+use App\Models\Patient;
+use App\Models\PatientQrCode;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\ClinicNoShowService;
+use App\Support\ClinicHours;
+use App\Support\QrCodeImage;
+use App\Support\RouteIdCipher;
+use Carbon\Carbon;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class PathEncryptionAndNewFeaturesTest extends TestCase
+{
+    public function test_route_id_cipher_encrypts_and_rejects_raw_or_tampered_tokens(): void
+    {
+        $token = RouteIdCipher::encode('appointments', 239);
+        $this->assertNotSame('239', $token);
+        $this->assertFalse(ctype_digit($token));
+        $this->assertSame(239, RouteIdCipher::decode('appointments', $token));
+
+        // Raw numeric IDs and cross-scope/tampered tokens must fail closed.
+        $this->assertNull(RouteIdCipher::decode('appointments', '239'));
+        $this->assertNull(RouteIdCipher::decode('patients', $token));
+        $this->assertNull(RouteIdCipher::decode('appointments', substr($token, 0, -2) . 'AA'));
+    }
+
+    public function test_encrypted_routes_work_and_raw_numeric_ids_return_404(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 10:15:00', ClinicHours::TIMEZONE));
+
+        $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin', 'name' => 'Clinic Admin', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Test Enc Patient',
+            'ic_number' => '990514-10-5432',
+            'phone_number' => '012-3456789',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+
+        // Generated URL must NOT contain raw sequential numeric ID segment.
+        $encryptedPatientUrl = route('admin.patients.show', $patient);
+        $this->assertStringNotContainsString('/admin/patients/' . $patient->id, $encryptedPatientUrl);
+        $this->actingAs($admin)->get($encryptedPatientUrl)->assertOk();
+
+        // Raw numeric ID & tampered token must return 404.
+        $this->actingAs($admin)->get('/admin/patients/' . $patient->id)->assertNotFound();
+        $this->actingAs($admin)->get('/admin/appointments/' . $appointment->id)->assertNotFound();
+        $this->actingAs($patientUser)->get('/patient/appointments/' . $appointment->id . '/payment')->assertNotFound();
+        $this->actingAs($admin)->get('/admin/patients/invalid_tampered_token_1234')->assertNotFound();
+
+        $this->travelBack();
+    }
+
+    public function test_staff_select_preserves_saved_screening_and_returns_date_time_and_route_key(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 10:15:00', ClinicHours::TIMEZONE));
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Aina Checkup',
+            'ic_number' => '980412-10-2233',
+            'phone_number' => '013-9876543',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'medical_checkup',
+            'appointment_status' => 'waiting',
+        ]);
+        ClinicQueue::create([
+            'appointment_id' => $appointment->id,
+            'queue_number' => 'B001',
+            'queue_status' => 'waiting',
+            'check_in_time' => now(),
+        ]);
+        PatientQrCode::create([
+            'appointment_id' => $appointment->id,
+            'patient_id' => $patient->id,
+            'qr_code' => 'BC-TESTCHECKUP001',
+            'status' => 'checked_in',
+            'scanned_at' => now(),
+        ]);
+        AppointmentScreening::create([
+            'appointment_id' => $appointment->id,
+            'temperature_c' => 36.7,
+            'temperature_recorded_at' => now(),
+            'temperature_status' => 'normal',
+            'bp_systolic' => 118,
+            'bp_diastolic' => 76,
+            'bp_recorded_at' => now(),
+            'vital_signs_status' => 'normal',
+            'blood_fbc_result' => 'Normal Hb 13.8',
+            'blood_sugar_result' => 'Normal 4.9',
+            'blood_lipid_result' => 'Optimal LDL 2.1',
+            'blood_test_recorded_at' => now(),
+            'blood_test_status' => 'normal',
+            'urine_result' => 'Normal · Kidney Function Clear',
+            'urine_recorded_at' => now(),
+            'urine_test_status' => 'normal',
+            'eyes_left' => '6/6',
+            'eyes_right' => '6/9',
+            'eyes_recorded_at' => now(),
+            'eyes_test_status' => 'abnormal',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'colour_blindness_recorded_at' => now(),
+            'colour_blindness_status' => 'normal',
+            'recorded_by' => $staff->id,
+        ]);
+
+        // Status list includes date, time, and encrypted appointment_route_key.
+        $statusRes = $this->actingAs($staff)->getJson(route('staff.station.status'))->assertOk();
+        $row = collect($statusRes->json('today_bookings'))->firstWhere('appointment_id', $appointment->id);
+        $this->assertNotNull($row);
+        $this->assertSame('05 Feb 2031', $row['appointment_date']);
+        $this->assertSame('10:00 AM', $row['appointment_time']);
+        $this->assertSame($appointment->getRouteKey(), $row['appointment_route_key']);
+
+        // Selecting patient returns all saved screening fields intact.
+        $selectRes = $this->actingAs($staff)->postJson(route('staff.station.select'), [
+            'appointment_route_key' => $appointment->getRouteKey(),
+        ])->assertOk();
+        $this->assertSame(36.7, $selectRes->json('patient.screening.temperature_c'));
+        $this->assertSame(118, $selectRes->json('patient.screening.bp_systolic'));
+        $this->assertSame('Normal Hb 13.8', $selectRes->json('patient.screening.blood_fbc_result'));
+        $this->assertSame('6/9', $selectRes->json('patient.screening.eyes_right'));
+        $this->assertSame('abnormal', $selectRes->json('patient.screening.eyes_test_status'));
+
+        // startCamera must NOT clear selected appointment_id when station status is 'done'.
+        DB::table('iot_stations')->where('id', 1)->update(['appointment_id' => $appointment->id, 'status' => 'done']);
+        $this->actingAs($staff)->postJson(route('staff.station.camera.start'))->assertOk();
+        $this->assertSame($appointment->id, (int) DB::table('iot_stations')->where('id', 1)->value('appointment_id'));
+
+        $this->travelBack();
+    }
+
+    public function test_past_slot_and_1030pm_closeout_expire_waiting_visits(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:40:00', ClinicHours::TIMEZONE));
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Morning Slot Patient',
+            'ic_number' => '970311-10-4455',
+            'phone_number' => '014-2223344',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+        $morning = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+        ]);
+        ClinicQueue::create([
+            'appointment_id' => $morning->id,
+            'queue_number' => 'A001',
+            'queue_status' => 'waiting',
+            'check_in_time' => Carbon::parse('2031-02-05 10:05:00', ClinicHours::TIMEZONE),
+        ]);
+
+        // At 14:40 MYT, 10:00-12:00 slot ended >30m ago -> auto-cancelled & absent from active Staff list.
+        app(ClinicNoShowService::class)->expireDue(true);
+        $this->assertSame('cancelled', $morning->fresh()->appointment_status);
+
+        $statusRes = $this->actingAs($staff)->getJson(route('staff.station.status'))->assertOk();
+        $this->assertCount(0, $statusRes->json('today_bookings'));
+
+        // After 22:30 MYT, operations close completely.
+        $this->travelTo(Carbon::parse('2031-02-05 22:35:00', ClinicHours::TIMEZONE));
+        $closedRes = $this->actingAs($staff)->getJson(route('staff.station.status'))->assertOk();
+        $this->assertFalse($closedRes->json('operations_open'));
+        $this->assertCount(0, $closedRes->json('today_bookings'));
+
+        $this->travelBack();
+    }
+
+    public function test_cloud_preview_frame_relay_enforces_auth_and_serves_jpeg(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        config(['services.clinic_scanner.token' => 'relay-secret-key']);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patient = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+
+        $fakeJpeg = "\xFF\xD8\xFF\xE0" . str_repeat("\x11", 500) . "\xFF\xD9";
+        $b64 = base64_encode($fakeJpeg);
+
+        $this->postJson('/api/clinic/station/preview-frame', ['frame' => $b64])
+            ->assertUnauthorized();
+
+        $this->postJson('/api/clinic/station/preview-frame', ['frame' => $b64], [
+            'X-Clinic-Scanner-Key' => 'relay-secret-key',
+        ])->assertOk();
+
+        $this->actingAs($patient)->get(route('staff.station.camera.frame'))->assertForbidden();
+
+        $res = $this->actingAs($staff)->get(route('staff.station.camera.frame'))->assertOk();
+        $this->assertSame('image/jpeg', $res->headers->get('Content-Type'));
+    }
+
+    public function test_display_name_validation_and_sidebar_logout_and_qr_and_medication_heading(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Sarah Nur Aisyah',
+            'ic_number' => '990514-10-5432',
+            'phone_number' => '012-3456789',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // Reject numbers/symbols in display_name.
+        $this->actingAs($patientUser)->put(route('patient.profile.update'), [
+            'patient_name' => 'Sarah Nur Aisyah',
+            'display_name' => 'Sarah123!',
+            'ic_number' => '990514-10-5432',
+            'phone_number' => '012-3456789',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ])->assertSessionHasErrors('display_name');
+
+        // Accept letters-only display_name and show it on dashboard + bottom sidebar logout icon.
+        $this->actingAs($patientUser)->put(route('patient.profile.update'), [
+            'patient_name' => 'Sarah Nur Aisyah',
+            'display_name' => 'Sarah',
+            'ic_number' => '990514-10-5432',
+            'phone_number' => '012-3456789',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ])->assertRedirect();
+        $this->assertSame('Sarah', $patientUser->fresh()->display_name);
+
+        $dash = $this->actingAs($patientUser->fresh())->get(route('patient.dashboard'))->assertOk();
+        $dash->assertSee('Sarah');
+        $dash->assertSee('sidebar-logout-btn', false);
+
+        // QR image renders cleanly.
+        $svgImg = QrCodeImage::render('BC-TESTQR1234', 240);
+        $this->assertStringContainsString('data:image/svg+xml;base64,', $svgImg);
+
+        // Clinical report displays "Medication" instead of "Medicine".
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Ilyana Farah',
+            'specialization' => 'General Practice',
+            'phone_number' => '012-8887766',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $appt = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'completed',
+        ]);
+        $record = MedicalRecord::create([
+            'appointment_id' => $appt->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Mild cold',
+            'treatment' => 'Rest',
+            'medicine' => 'Paracetamol 500mg',
+            'consultation_fee' => 80,
+            'record_date' => today(),
+        ]);
+        Payment::create([
+            'appointment_id' => $appt->id,
+            'payment_amount' => 80,
+            'payment_method' => 'FPX Online Banking',
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+
+        $this->actingAs($patientUser)
+            ->get(route('patient.records.report', $record))
+            ->assertOk()
+            ->assertSee('Medication &amp; Dosage', false)
+            ->assertSee('Clinical &amp; Medication Section', false);
+    }
+}

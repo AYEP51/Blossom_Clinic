@@ -17,7 +17,7 @@
         if (($journeyProgress['endState'] ?? null) === 'done') {
             $currentStage = 'Complete';
         }
-        $firstName = \Illuminate\Support\Str::before($patient->patient_name, ' ');
+        $firstName = \Illuminate\Support\Str::before(auth()->user()->preferredDisplayName(), ' ');
         $hour = now()->hour;
         $timeGreeting = $hour < 12 ? 'Good Morning' : ($hour < 18 ? 'Good Afternoon' : 'Good Evening');
         $payPending = $activeAppointment && $activeAppointment->medicalRecord && $activeAppointment->payment?->payment_status === 'pending';

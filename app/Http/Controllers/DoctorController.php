@@ -44,12 +44,14 @@ class DoctorController extends Controller
 
         $doctorOwn = $analyticsAppointments->where('doctor_id', $doctor->id)->values();
         $appointments = $doctorOwn;
-        $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->isToday()
+        $klNow = ClinicHours::now();
+        $todayDate = $klNow->toDateString();
+        $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->toDateString() === $todayDate
             && $appointment->appointment_status !== 'cancelled');
 
         $waitingQueues = $operationsOpen
             ? ClinicQueue::whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
+                    ->whereDate('appointment_date', $todayDate)
                     ->where('appointment_status', '!=', 'cancelled')
                     ->where(function ($query) use ($doctor) {
                         $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
@@ -59,13 +61,17 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->get()
+                ->filter(function ($q) use ($klNow, $isGraceWindow) {
+                    if (in_array($q->queue_status, ['called', 'in_consultation'], true)) {
+                        return true;
+                    }
+                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
+                        return false;
+                    }
+                    return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
+                })
+                ->values()
             : collect();
-
-        if ($isGraceWindow) {
-            $waitingQueues = $waitingQueues
-                ->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00')
-                ->values();
-        }
 
         $filteredWaitingQueues = $serviceType
             ? $waitingQueues->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
@@ -265,12 +271,14 @@ class DoctorController extends Controller
             ? $request->query('slot_window')
             : null;
 
+        $klNow = ClinicHours::now();
+        $todayDate = $klNow->toDateString();
         $operationsOpen = ClinicHours::isOperationsOpen();
         $isGraceWindow = ClinicHours::isGraceWindow();
 
         $allWaiting = $operationsOpen
             ? ClinicQueue::whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
+                    ->whereDate('appointment_date', $todayDate)
                     ->where('appointment_status', '!=', 'cancelled')
                     ->where(function ($query) use ($doctor) {
                         $query->whereNull('doctor_id')->orWhere('doctor_id', $doctor->id);
@@ -281,13 +289,17 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->get()
+                ->filter(function ($q) use ($klNow, $isGraceWindow) {
+                    if (in_array($q->queue_status, ['called', 'in_consultation'], true)) {
+                        return true;
+                    }
+                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
+                        return false;
+                    }
+                    return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
+                })
+                ->values()
             : collect();
-
-        if ($isGraceWindow) {
-            $allWaiting = $allWaiting
-                ->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00')
-                ->values();
-        }
 
         $waitingQueues = $allWaiting
             ->when($serviceType, fn ($items) => $items->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values())
@@ -424,9 +436,11 @@ class DoctorController extends Controller
         $result = DB::transaction(function () use ($doctor, $serviceType, $isGraceWindow) {
             Doctor::whereKey($doctor->id)->lockForUpdate()->first();
 
+            $klNow = ClinicHours::now();
+            $todayDate = $klNow->toDateString();
             $hasActiveConsultation = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
                 ->whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
+                    ->whereDate('appointment_date', $todayDate)
                     ->where('doctor_id', $doctor->id))
                 ->exists();
 
@@ -435,7 +449,7 @@ class DoctorController extends Controller
             }
 
             $candidates = ClinicQueue::whereHas('appointment', fn ($query) => $query
-                    ->whereDate('appointment_date', today())
+                    ->whereDate('appointment_date', $todayDate)
                     ->where('appointment_status', '!=', 'cancelled')
                     ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
                     ->where(function ($query) use ($doctor) {
@@ -446,11 +460,13 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->lockForUpdate()
-                ->get();
-
-            if ($isGraceWindow) {
-                $candidates = $candidates->filter(fn ($q) => $q->appointment->resolvedSlotWindow() === '20:00-22:00');
-            }
+                ->get()
+                ->filter(function ($q) use ($klNow, $isGraceWindow) {
+                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
+                        return false;
+                    }
+                    return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
+                });
 
             $queue = $candidates->first();
 
@@ -579,6 +595,7 @@ class DoctorController extends Controller
         }
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
+            'display_name' => ClinicInputRules::displayName(),
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
@@ -587,6 +604,9 @@ class DoctorController extends Controller
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ], ClinicInputRules::messages());
+
+        $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $doctor->user?->display_name;
+        unset($validated['display_name']);
 
         $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
@@ -602,6 +622,7 @@ class DoctorController extends Controller
         $doctor->update($validated);
         $userData = [
             'name' => $validated['doctor_name'],
+            'display_name' => $displayName,
             'email' => $validated['email'],
         ];
 

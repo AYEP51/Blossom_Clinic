@@ -15,7 +15,7 @@ class QrCodeImage
         static $encodedImages = [];
 
         if (! isset($encodedImages[$text])) {
-            $renderer = new ImageRenderer(new RendererStyle(320, 40), new SvgImageBackEnd());
+            $renderer = new ImageRenderer(new RendererStyle(320, 2), new SvgImageBackEnd());
             $svg = (new Writer($renderer))->writeString($text, 'ISO-8859-1', ErrorCorrectionLevel::Q());
             $encodedImages[$text] = base64_encode($svg);
         }

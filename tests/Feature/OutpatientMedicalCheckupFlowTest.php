@@ -131,14 +131,14 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
 
         // Outpatient rejects blood_pressure (422) and accepts temperature.
         $this->actingAs($staff)
-            ->postJson(route('staff.screening.save', ['appointment' => $outpatient->id, 'step' => 'blood_pressure']), [
+            ->postJson(route('staff.screening.save', ['appointment' => $outpatient, 'step' => 'blood_pressure']), [
                 'blood_pressure_systolic' => 120,
                 'blood_pressure_diastolic' => 80,
             ])
             ->assertStatus(422);
 
         $this->actingAs($staff)
-            ->postJson(route('staff.screening.save', ['appointment' => $outpatient->id, 'step' => 'temperature']), [
+            ->postJson(route('staff.screening.save', ['appointment' => $outpatient, 'step' => 'temperature']), [
                 'temperature_c' => 37.2,
             ])
             ->assertOk();
@@ -416,7 +416,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.reports.print-overall'))
             ->assertOk()
-            ->assertSee('size: A4 landscape')
+            ->assertSee('size: A4 portrait')
             ->assertSee('Single-Page Print Edition')
             ->assertSee('Dr Arif')
             ->assertSee('Nurse Mei');
@@ -910,6 +910,15 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         ])->assertRedirect()->assertSessionHas('status', 'Password reset successfully via verification code.');
         $this->assertTrue(\Illuminate\Support\Facades\Hash::check('StaffReset@789', $staff->fresh()->password));
 
+        // Decluttered Patient Dashboard renders single-row tracker and excludes profile/quick-services cards while the morning slot is active.
+        $this->actingAs($outUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertSee('Current visit stage')
+            ->assertSee('Single-row connected visit tracker')
+            ->assertDontSee('Your Profile')
+            ->assertDontSee('Quick Services')
+            ->assertDontSee('Quick Actions');
+
         // Strict 16:00-18:00 QR window rejects early scan at 15:50 and auto-cancels at 18:05 across queue views.
         $strictVisitUser = $chkUser;
         $this->actingAs($strictVisitUser)->post(route('patient.appointments.store'), [
@@ -928,15 +937,6 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         $this->postJson('/api/clinic/check-in', ['qr_code' => $strictVisit->qrCode->qr_code, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])->assertStatus(409);
         $this->assertSame('cancelled', $strictVisit->fresh()->appointment_status);
         $this->actingAs($strictVisitUser)->get(route('patient.queue.index'))->assertOk()->assertSee('Cancelled · missed check-in');
-
-        // Decluttered Patient Dashboard renders single-row tracker and excludes profile/quick-services cards.
-        $this->actingAs($outUser)->get(route('patient.dashboard'))
-            ->assertOk()
-            ->assertSee('Current visit stage')
-            ->assertSee('Single-row connected visit tracker')
-            ->assertDontSee('Your Profile')
-            ->assertDontSee('Quick Services')
-            ->assertDontSee('Quick Actions');
 
         // Global print CSS must not hide all elements on report pages.
         $blossomCss = file_get_contents(public_path('css/blossom.css'));

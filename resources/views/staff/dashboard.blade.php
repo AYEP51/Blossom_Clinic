@@ -11,10 +11,10 @@
     <script src="{{ asset('js/staff-station.js') }}?v={{ filemtime(public_path('js/staff-station.js')) }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}"><link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}"><script src="{{ asset('js/blossom-ui.js') }}?v={{ filemtime(public_path('js/blossom-ui.js')) }}" defer></script>
 </head>
-<body class="clinic-station" data-status-url="{{ route('staff.station.status') }}" data-activate-url="{{ route('staff.station.activate') }}" data-resume-url="{{ route('staff.station.resume') }}" data-select-url="{{ route('staff.station.select') }}" data-screening-base-url="{{ url('/staff/appointments') }}" data-reset-url="{{ route('staff.station.reset') }}" data-camera-start-url="{{ route('staff.station.camera.start') }}" data-camera-stop-url="{{ route('staff.station.camera.stop') }}">
+<body class="clinic-station" data-status-url="{{ route('staff.station.status') }}" data-camera-frame-url="{{ route('staff.station.camera.frame') }}" data-activate-url="{{ route('staff.station.activate') }}" data-resume-url="{{ route('staff.station.resume') }}" data-select-url="{{ route('staff.station.select') }}" data-screening-base-url="{{ url('/staff/appointments') }}" data-reset-url="{{ route('staff.station.reset') }}" data-camera-start-url="{{ route('staff.station.camera.start') }}" data-camera-stop-url="{{ route('staff.station.camera.stop') }}">
     <header class="station-header">
         <div class="brand"><span class="flower">✿</span><div><strong>Blossom Clinic</strong><small>Staff · IoT station</small></div></div>
-        <div class="header-actions"><span class="sync-pill" id="sync-queue-badge" role="status">Supabase Synced</span><button type="button" class="sync-now-btn" id="sync-now-btn" hidden>Sync Now</button><span class="live-dot">Live station</span><details class="profile-menu"><summary class="staff-profile-link" style="cursor:pointer;list-style:none;">@if(auth()->user()->avatar)<img src="{{ asset(auth()->user()->avatar) }}" alt="">@endif {{ auth()->user()->name }}</summary><div class="dropdown-panel"><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'profile']) }}"><i data-lucide="user-round"></i> My Profile</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'security']) }}"><i data-lucide="shield-check"></i> Security</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'privacy']) }}"><i data-lucide="file-lock-2"></i> Privacy &amp; Policy</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'help']) }}"><i data-lucide="life-buoy"></i> Help &amp; Support</a></div></details><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><i data-lucide="log-out"></i> Log out</button></form></div>
+        <div class="header-actions"><span class="sync-pill" id="sync-queue-badge" role="status">Supabase Synced</span><button type="button" class="sync-now-btn" id="sync-now-btn" hidden>Sync Now</button><span class="live-dot">Live station</span><details class="profile-menu"><summary class="staff-profile-link" style="cursor:pointer;list-style:none;">@if(auth()->user()->avatar)<img src="{{ asset(auth()->user()->avatar) }}" alt="">@endif {{ auth()->user()->preferredDisplayName() }}</summary><div class="dropdown-panel"><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'profile']) }}"><i data-lucide="user-round"></i> My Profile</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'security']) }}"><i data-lucide="shield-check"></i> Security</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'privacy']) }}"><i data-lucide="file-lock-2"></i> Privacy &amp; Policy</a><a class="dropdown-link" href="{{ route('staff.profile', ['section' => 'help']) }}"><i data-lucide="life-buoy"></i> Help &amp; Support</a></div></details><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><i data-lucide="log-out"></i> Log out</button></form></div>
     </header>
     <main>
         <section class="intro"><span class="eyebrow">RECEPTION &amp; SCREENING WORKSPACE</span><h1>Scan. Screen. Hand Off.</h1><p>Scan booking QR (<strong>A001+</strong> Outpatient · <strong>B001+</strong> Medical Checkup), capture IoT height &amp; weight, and complete each clinical screening session.</p></section>
@@ -316,7 +316,7 @@
                     </div>
                     <div class="arrivals-table-wrap">
                         <table class="arrivals-table">
-                            <thead><tr><th>Slot</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Height / Weight / BMI</th><th>Temperature</th><th>Action</th></tr></thead>
+                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Height / Weight / BMI</th><th>Temperature</th><th>Action</th></tr></thead>
                             <tbody id="outpatient-arrivals"><tr><td colspan="8">No outpatient bookings today.</td></tr></tbody>
                         </table>
                     </div>
@@ -329,7 +329,7 @@
                     </div>
                     <div class="arrivals-table-wrap">
                         <table class="arrivals-table">
-                            <thead><tr><th>Slot</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Measurement (H / W / BMI)</th><th>Checkup Screening (VS · Blood · Urine · Eye)</th><th>Action</th></tr></thead>
+                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Measurement (H / W / BMI)</th><th>Checkup Screening (VS · Blood · Urine · Eye)</th><th>Action</th></tr></thead>
                             <tbody id="checkup-arrivals"><tr><td colspan="8">No medical checkup bookings today.</td></tr></tbody>
                         </table>
                     </div>

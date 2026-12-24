@@ -1,5 +1,6 @@
 """ESP32-CAM QR + USB ESP32 vitals bridge. Run on the reception computer."""
 import json
+import base64
 import hmac
 import os
 import re
@@ -308,7 +309,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def allow_origin(self):
         origin = self.headers.get('Origin', '')
-        if origin and origin in PREVIEW_ORIGINS:
+        parsed = urlparse(origin) if origin else None
+        allowed = bool(origin and (
+            origin in PREVIEW_ORIGINS
+            or (parsed and parsed.scheme == 'https' and (parsed.hostname or '').endswith('.laravel.cloud'))
+        ))
+        if allowed:
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Access-Control-Allow-Private-Network', 'true')
             self.send_header('Vary', 'Origin')
@@ -605,6 +611,44 @@ def serial_worker():
                 worker.start()
         time.sleep(3)
 
+def cloud_preview_relay_worker():
+    """Upload lightweight snapshots to HTTPS cloud so phone/tablet staff can see live video with zero local FPS loss."""
+    if not API.startswith('https://'):
+        return
+    last_sent_seq = -1
+    session = requests.Session()
+    session.headers.update(HEADERS)
+    while True:
+        time.sleep(1.2)
+        with preview_condition:
+            seq = preview_sequence
+            jpeg = preview_frame
+            fresh = bool(jpeg) and (time.monotonic() - preview_at <= 5.0)
+        if not fresh or seq == last_sent_seq:
+            continue
+        try:
+            arr = np.frombuffer(jpeg, dtype=np.uint8)
+            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if frame is None:
+                continue
+            h, w = frame.shape[:2]
+            if w > 320:
+                new_h = max(1, int(h * (320.0 / w)))
+                frame = cv2.resize(frame, (320, new_h), interpolation=cv2.INTER_AREA)
+            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 55])
+            if not ok:
+                continue
+            raw_bytes = encoded.tobytes()
+            if len(raw_bytes) > 85000:
+                continue
+            b64 = base64.b64encode(raw_bytes).decode('ascii')
+            res = session.post(API + '/station/preview-frame', json={'frame': b64}, timeout=(3, 6))
+            if res.ok:
+                last_sent_seq = seq
+        except (requests.RequestException, cv2.error, ValueError, OSError):
+            pass
+
+
 def wifi_camera_worker():
     global wifi_frame
     while True:
@@ -668,6 +712,7 @@ def run():
     outbox = Outbox(ROOT / '.runtime' / 'clinic-station-outbox.sqlite3')
     outbox_instance = outbox
     threading.Thread(target=wifi_camera_worker, daemon=True).start()
+    threading.Thread(target=cloud_preview_relay_worker, daemon=True).start()
     last_wifi_at = 0.0
     last_usb_request = 0.0
     last_serial_sequence = 0
@@ -920,7 +965,8 @@ def run():
                 pass
             heartbeat_future = None
             last_heartbeat = now
-        if heartbeat_future is None and now - last_heartbeat > 25:
+        heartbeat_interval = 3 if (sensor_recent or station.get('sensor_active')) else 8
+        if heartbeat_future is None and now - last_heartbeat > heartbeat_interval:
             heartbeat = {'camera': now - last_frame_at < 10, 'sensor': sensor_recent, 'qr_visible': blossom_qr_visible}
             if sensor_recent and reading:
                 heartbeat.update({

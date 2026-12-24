@@ -9,7 +9,7 @@
     @if (! $bookingOpen || (empty($timeSlots) && empty($availableWindows) && ($selectedDate ?? $today) === $today))
         <section class="panel" role="status"><h2>{{ $bookingOpen ? 'No booking slots left today' : 'Bookings are closed' }}</h2><p class="muted">Please book on {{ $nextOpening->format('l, d M Y') }} from 8:00 AM. Bookings open Monday to Saturday, 8:00 AM–10:00 PM (Malaysia time). Each 2-hour slot accepts up to 10 patients independently.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View my appointments</a></section>
     @else
-    <form id="patient-booking-form" class="grid" method="POST" action="{{ route('patient.appointments.store') }}">
+    <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
         <section class="panel">

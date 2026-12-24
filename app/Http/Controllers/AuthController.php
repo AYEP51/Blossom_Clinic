@@ -393,17 +393,26 @@ class AuthController extends Controller
 
         $rules = [
             'name' => ['required', ...ClinicInputRules::fullName()],
-            'ic_number' => ['required', ...ClinicInputRules::myKad(), 'unique:patients,ic_number'],
+            'ic_number' => ['required', ...ClinicInputRules::myKad()],
             'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->emailFormatRule(), 'not_regex:/[\x00-\x1F\x7F]/', 'unique:users,email', 'unique:patients,email'],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
-            'address' => ['nullable', 'string', 'max:255'],
+            'address' => ClinicInputRules::address(),
         ];
         $rules['password'] = $isGoogleSignup
             ? ['nullable', 'string']
             : ['required', 'confirmed', $this->strongPasswordRule()];
-        $validated = $request->validate($rules, $this->validationMessages());
+        $validated = $request->validate($rules, array_merge(ClinicInputRules::messages(), $this->validationMessages()));
+
+        $icDigits = ClinicInputRules::normalizeDigits($validated['ic_number']);
+        $icFormatted = ClinicInputRules::formatMyKad($icDigits);
+        $icExists = Patient::whereIn('ic_number', [$icDigits, $icFormatted])->exists();
+        if ($icExists) {
+            return back()->withErrors(['ic_number' => 'This IC number is already registered with Blossom Clinic.'])->withInput();
+        }
+        $validated['ic_number'] = $icFormatted;
+        $validated['phone_number'] = ClinicInputRules::formatPhone($validated['phone_number']);
 
         if ($isGoogleSignup && ! hash_equals($googleSignup['email'], Str::lower(trim($validated['email'])))) {
             return back()->withErrors(['email' => 'Use the Gmail address verified by Google to finish this registration.']);

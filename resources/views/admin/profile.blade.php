@@ -25,7 +25,8 @@
             </div>
         </div>
         <div class="form-grid">
-            <div class="field"><label>Admin Name</label><input name="admin_name" value="{{ old('admin_name', $admin->admin_name) }}" required></div>
+            <div class="field"><label>Admin Name (Full Name)</label><input name="admin_name" value="{{ old('admin_name', $admin->admin_name) }}" required></div>
+            <div class="field"><label>Display Name (Website · Letters Only)</label><input name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Haziq" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols"><small class="muted">Shown in top bar &amp; greeting (letters only).</small></div>
             <div class="field"><label>Email Address</label><input name="email" type="email" value="{{ old('email', $admin->email) }}" required></div>
             <div class="field"><label>Phone Number</label><input name="phone_number" value="{{ old('phone_number', $admin->phone_number) }}"></div>
         </div>

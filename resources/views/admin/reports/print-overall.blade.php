@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Blossom Clinic · Comprehensive Overall Report</title>
     <style>
-        @page { size: A4 landscape; margin: 7mm; }
+        @page { size: A4 portrait; margin: 6mm; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
@@ -84,10 +84,27 @@
             margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0;
             page-break-inside: avoid;
         }
+        @media screen and (max-width: 767px) {
+            body { font-size: 7.6px; }
+            .toolbar { padding: 6px 8px; gap: 5px; font-size: 10px; }
+            .toolbar input, .toolbar select, .toolbar a, .toolbar button { font-size: 9.5px; padding: 3px 6px; }
+            .sheet { padding: 4px 5px 8px; }
+            .head h1 { font-size: 11px; }
+            .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+            .kpi-box { padding: 3px 4px; }
+            .kpi-box span { font-size: 6.2px; }
+            .kpi-box strong { font-size: 8.6px; }
+            .split-grid { grid-template-columns: 1fr; gap: 5px; }
+            table { table-layout: fixed; }
+            th, td { font-size: 6.8px; padding: 2px 2.5px; word-break: break-word; overflow-wrap: anywhere; }
+            td.nowrap, th.nowrap { white-space: normal; }
+        }
         @media print {
             .toolbar { display: none !important; }
             .sheet { padding: 0; }
-            body { zoom: 0.94; }
+            body { zoom: 0.90; }
+            .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .split-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>

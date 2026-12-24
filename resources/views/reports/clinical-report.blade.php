@@ -261,7 +261,7 @@
         <table class="data-table compact-table" data-no-table-search>
             <thead>
                 <tr>
-                    <th style="width:27%;">Clinical &amp; Medicine Section</th>
+                    <th style="width:27%;">Clinical &amp; Medication Section</th>
                     <th>Details</th>
                 </tr>
             </thead>
@@ -275,7 +275,7 @@
                     <td>{{ $record?->treatment ?? '—' }}</td>
                 </tr>
                 <tr>
-                    <td><strong>Medicine &amp; Dosage</strong></td>
+                    <td><strong>Medication &amp; Dosage</strong></td>
                     <td>{{ $record?->medicine ?? 'No medication prescribed' }}</td>
                 </tr>
                 <tr>
@@ -305,7 +305,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>{{ $appointment->serviceTypeLabel() }} Consultation, Screening &amp; Medicine</td>
+                    <td>{{ $appointment->serviceTypeLabel() }} Consultation, Screening &amp; Medication</td>
                     <td>{{ $payment?->payment_method ?? 'FPX Online Banking' }}@if($payment?->payment_channel) ({{ $payment->payment_channel }})@endif</td>
                     <td><span class="status-pill {{ $payment?->payment_status === 'paid' ? 'success' : 'warning' }}" data-lock-tone="{{ $payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ strtoupper($payment?->payment_status ?? 'PENDING') }}</span></td>
                     @if ($role === 'admin')

@@ -1441,3 +1441,365 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-portal .search-input-wrap>input{height:34px!important;min-height:34px!important;font-size:.78rem!important}
     .clinic-portal .app-brand-footer{padding:10px 20px!important;font-size:.64rem!important}
 }
+
+/* ========================================================================
+   ULTRA-COMPACT "SEE EVERYTHING AT ONCE" MULTI-DEVICE DENSITY POLISH
+   (Patient, Doctor & Admin — proportional mini-cards on Phone & Laptop)
+   ======================================================================== */
+@media(min-width:1025px){
+    .clinic-portal .main-content{padding:10px 16px 18px!important}
+    .clinic-portal .grid{gap:8px!important}
+    .clinic-portal .sakura-hero,.clinic-portal .sakura-hero-slim{padding:8px 13px!important;border-radius:13px!important;gap:10px!important}
+    .clinic-portal .sakura-slim-flower{font-size:1.15rem!important}
+    .clinic-portal .sakura-slim-text strong{font-size:.94rem!important;line-height:1.18!important}
+    .clinic-portal .sakura-slim-text span{font-size:.72rem!important}
+    .clinic-portal .kpi-strip-slim,.clinic-portal .kpi-strip-slim.kpi-strip-5{gap:7px!important}
+    .clinic-portal .kpi-strip-slim .metric-card{padding:7px 10px!important;gap:8px!important;border-radius:12px!important}
+    .clinic-portal .kpi-strip-slim .metric-icon{width:30px!important;height:30px!important;flex:0 0 30px!important;border-radius:9px!important}
+    .clinic-portal .kpi-strip-slim .metric-icon svg{width:15px!important;height:15px!important}
+    .clinic-portal .kpi-strip-slim .metric-value{font-size:clamp(.98rem,1.15vw,1.12rem)!important;line-height:1.15!important}
+    .clinic-portal .kpi-strip-slim .muted{font-size:.69rem!important}
+    .clinic-portal .kpi-strip-slim small{font-size:.63rem!important;line-height:1.25!important}
+    .clinic-portal .panel,.clinic-portal .panel.panel-slim,.clinic-portal .doc-slim-panel{padding:10px 12px!important;border-radius:13px!important}
+    .clinic-portal .panel-title{margin-bottom:6px!important;gap:8px!important}
+    .clinic-portal .panel-title h2{font-size:.88rem!important;line-height:1.2!important}
+    .clinic-portal .doc-chart-wrap{height:185px!important;min-height:175px!important}
+    .clinic-portal .admin-chart-stage{height:205px!important;min-height:190px!important}
+    .clinic-portal .health-snapshot-strip{gap:6px!important}
+    .clinic-portal .snapshot-chip{padding:6px 8px!important;border-radius:10px!important;gap:7px!important}
+    .clinic-portal .snapshot-icon{width:26px!important;height:26px!important;flex:0 0 26px!important}
+    .clinic-portal .snapshot-chip strong{font-size:.79rem!important}
+    .clinic-portal .data-table th{padding:5px 8px!important;font-size:.6rem!important}
+    .clinic-portal .data-table td{padding:5px 8px!important;font-size:.74rem!important;line-height:1.3!important}
+    .clinic-portal .slim-alert-ribbon{padding:6px 10px!important;gap:8px!important;font-size:.74rem!important}
+}
+
+@media(max-width:767px){
+    .clinic-portal .topbar{padding:7px 10px!important;min-height:46px!important;gap:6px!important}
+    .clinic-portal .page-title{font-size:.98rem!important;line-height:1.15!important}
+    .clinic-portal .topbar small{font-size:.55rem!important}
+    .clinic-portal .user-chip{padding:2px 8px 2px 3px!important;gap:5px!important;font-size:.71rem!important}
+    .clinic-portal .user-chip .avatar{width:25px!important;height:25px!important;font-size:.66rem!important}
+    .clinic-portal .main-content{padding:7px 8px 18px!important}
+    .clinic-portal .grid{gap:7px!important}
+
+    /* Ultra-slim greeting ribbon */
+    .clinic-portal .sakura-hero,.clinic-portal .sakura-hero-slim{padding:7px 10px!important;border-radius:12px!important;gap:6px!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important}
+    .clinic-portal .sakura-hero-copy{gap:6px!important;flex:1 1 180px!important;min-width:0!important}
+    .clinic-portal .sakura-slim-flower{font-size:1rem!important}
+    .clinic-portal .sakura-slim-text strong{font-size:.86rem!important;line-height:1.15!important;display:block}
+    .clinic-portal .sakura-slim-text span{font-size:.65rem!important;line-height:1.2!important;display:block}
+    .clinic-portal .sakura-hero-actions{gap:4px!important;flex-wrap:wrap!important;width:auto!important}
+    .clinic-portal .sakura-hero-actions .btn{padding:4px 8px!important;font-size:.67rem!important;min-height:26px!important;border-radius:8px!important}
+    .clinic-portal .sakura-hero-actions .status-pill{padding:2px 7px!important;font-size:.62rem!important}
+
+    /* Proportional mini-card KPI grid (inspired by 3-doctor mini-cards!) */
+    .clinic-portal .kpi-strip-slim,.clinic-portal .kpi-strip-slim.kpi-strip-5{
+        display:grid!important;
+        grid-template-columns:repeat(3,minmax(0,1fr))!important;
+        gap:5px!important;
+    }
+    .clinic-portal .kpi-strip-slim .metric-card{
+        padding:6px 6px!important;
+        gap:4px!important;
+        border-radius:10px!important;
+        min-height:0!important;
+        flex-direction:column!important;
+        align-items:flex-start!important;
+        justify-content:flex-start!important;
+    }
+    .clinic-portal .kpi-strip-slim .metric-icon{
+        width:22px!important;height:22px!important;flex:0 0 22px!important;border-radius:6px!important;
+    }
+    .clinic-portal .kpi-strip-slim .metric-icon svg{width:12px!important;height:12px!important}
+    .clinic-portal .kpi-strip-slim .kpi-body,.clinic-portal .kpi-strip-slim .metric-card>div{min-width:0!important;width:100%!important}
+    .clinic-portal .kpi-strip-slim .metric-value,.clinic-portal .admin-profit-priority .metric-value{
+        font-size:.82rem!important;line-height:1.12!important;letter-spacing:-.02em!important;word-break:break-word;
+    }
+    .clinic-portal .kpi-strip-slim .muted{font-size:.6rem!important;line-height:1.15!important;display:block}
+    .clinic-portal .kpi-strip-slim small,.clinic-portal .kpi-mini-link{font-size:.57rem!important;line-height:1.15!important;display:block}
+
+    /* Panels, Health Snapshot & Flows stay compact & multi-column on phone */
+    .clinic-portal .panel,.clinic-portal .panel.panel-slim,.clinic-portal .doc-slim-panel{
+        padding:8px 9px!important;border-radius:12px!important;
+    }
+    .clinic-portal .panel-title{margin-bottom:6px!important;gap:6px!important}
+    .clinic-portal .panel-title h2{font-size:.82rem!important}
+    .clinic-portal .eyebrow{font-size:.56rem!important}
+
+    .clinic-portal .health-snapshot-strip,
+    .clinic-portal .health-snapshot-strip.has-six,
+    .clinic-portal .health-snapshot-strip.has-four{
+        display:grid!important;
+        grid-template-columns:repeat(3,minmax(0,1fr))!important;
+        gap:4px!important;
+    }
+    .clinic-portal .snapshot-chip{
+        padding:5px 5px!important;gap:5px!important;border-radius:9px!important;min-width:0!important;
+        flex-direction:column!important;align-items:flex-start!important;
+    }
+    .clinic-portal .snapshot-icon{width:20px!important;height:20px!important;flex:0 0 20px!important;border-radius:6px!important}
+    .clinic-portal .snapshot-icon svg{width:11px!important;height:11px!important}
+    .clinic-portal .snapshot-chip span{font-size:.57rem!important;line-height:1.1!important}
+    .clinic-portal .snapshot-chip strong{font-size:.68rem!important;line-height:1.15!important;word-break:break-word}
+
+    .clinic-portal .admin-queue-flow{
+        display:grid!important;
+        grid-template-columns:repeat(4,minmax(0,1fr))!important;
+        gap:4px!important;
+    }
+    .clinic-portal .admin-queue-flow .flow-arrow{display:none!important}
+    .clinic-portal .admin-flow-step{padding:6px 4px!important;border-radius:9px!important;min-width:0!important}
+    .clinic-portal .admin-flow-step strong{font-size:.9rem!important;line-height:1.1!important}
+    .clinic-portal .admin-flow-step small{font-size:.58rem!important;line-height:1.15!important}
+
+    .clinic-portal .doc-ach-strip{
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:4px!important;
+    }
+    .clinic-portal .doc-ach-item{padding:5px 7px!important;border-radius:8px!important}
+    .clinic-portal .doc-ach-item span{font-size:.58rem!important}
+    .clinic-portal .doc-ach-item strong{font-size:.78rem!important}
+    .clinic-portal .doc-chart-wrap{height:155px!important;min-height:145px!important}
+    .clinic-portal .admin-chart-stage{height:175px!important;min-height:160px!important}
+
+    .clinic-portal .data-table th{padding:5px 6px!important;font-size:.58rem!important}
+    .clinic-portal .data-table td{padding:5px 6px!important;font-size:.69rem!important;line-height:1.25!important}
+    .clinic-portal .slim-alert-ribbon{padding:6px 8px!important;gap:6px!important;font-size:.68rem!important;border-radius:10px!important}
+    .clinic-portal .doc-bento-main,.clinic-portal .doc-bento-lower{gap:7px!important}
+}
+
+@media(max-width:380px){
+    .clinic-portal .kpi-strip-slim,.clinic-portal .kpi-strip-slim.kpi-strip-5{
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+}
+
+/* Preserve clean table borders on all devices */
+.clinic-portal td.action-bar,
+.clinic-portal td.row-actions{display:table-cell!important}
+.clinic-portal .data-table{border-collapse:collapse!important}
+
+/* ========================================================================
+   UNIFIED SLIM CONSISTENCY: QR FULL-BORDER, SIDEBAR LOGOUT, FILTER BARS,
+   BOOKING PAGE, PROFILE SETTINGS, DROPDOWN, FPX PAYMENT & PHONE SEARCH
+   ======================================================================== */
+
+/* 1. Full-border Booking QR Code across ALL devices */
+.clinic-portal .booking-pass-code{
+    padding:8px!important;
+    border-radius:14px!important;
+    background:#fff!important;
+    border:1.5px solid #e9bfd3!important;
+    width:min(100%,230px)!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    gap:6px!important;
+}
+.clinic-portal .booking-pass-code .qr-svg,
+.clinic-portal .qr-fullscreen .qr-svg{
+    width:100%!important;
+    height:auto!important;
+    aspect-ratio:1/1!important;
+    display:block!important;
+    max-width:none!important;
+}
+.clinic-portal .qr-fullscreen{
+    padding:14px!important;
+    border-radius:18px!important;
+    max-width:min(92vw,440px)!important;
+    width:min(92vw,440px)!important;
+}
+
+/* 2. Sidebar Bottom Logout Icon */
+.clinic-portal .sidebar{display:flex!important;flex-direction:column!important}
+.clinic-portal .sidebar-logout-form{
+    margin-top:auto!important;
+    padding-top:6px!important;
+    border-top:1px solid #f2dce7!important;
+    width:100%!important;
+}
+.clinic-portal .sidebar-footer-card+.sidebar-blossom-motif+.sidebar-logout-form{margin-top:8px!important}
+.clinic-portal .sidebar-logout-btn{
+    width:100%!important;
+    background:transparent!important;
+    border:1px solid transparent!important;
+    color:#a12942!important;
+    cursor:pointer!important;
+    text-align:left!important;
+    font:inherit!important;
+    font-size:.79rem!important;
+    font-weight:650!important;
+    min-height:34px!important;
+    padding:6px 10px!important;
+    border-radius:10px!important;
+}
+.clinic-portal .sidebar-logout-btn:hover{
+    background:#fff1f2!important;
+    border-color:#fecdd3!important;
+    color:#be123c!important;
+}
+.clinic-portal .sidebar-collapsed .sidebar-logout-btn{
+    width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;margin:0 auto!important;justify-content:center!important;
+}
+
+/* 3. Clean Single-Row Slim Filter Grid (Admin Reports, etc.) */
+.clinic-portal .filter-grid-slim{
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr)) auto!important;
+    gap:7px!important;
+    align-items:center!important;
+    margin-bottom:0!important;
+}
+.clinic-portal .filter-grid-slim input,
+.clinic-portal .filter-grid-slim select{
+    width:100%!important;
+    min-width:0!important;
+    height:34px!important;
+    min-height:34px!important;
+    padding:4px 9px!important;
+    font-size:.76rem!important;
+    border-radius:9px!important;
+    flex:unset!important;
+}
+.clinic-portal .filter-grid-slim .btn{height:34px!important;padding:0 12px!important;font-size:.76rem!important;white-space:nowrap!important}
+@media(max-width:1080px){
+    .clinic-portal .filter-grid-slim{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:640px){
+    .clinic-portal .filter-grid-slim{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}
+    .clinic-portal .filter-grid-slim .btn{grid-column:1/-1!important;justify-content:center!important}
+}
+
+/* 4. Compact Profile Settings Shell & Topbar Dropdown */
+.clinic-portal .settings-shell{
+    grid-template-columns:202px minmax(0,1fr)!important;
+    gap:10px!important;
+    align-items:start!important;
+}
+.clinic-portal .settings-nav{
+    padding:6px!important;
+    gap:4px!important;
+    border-radius:13px!important;
+}
+.clinic-portal .settings-back-btn,
+.clinic-portal .settings-nav-link{
+    padding:7px 10px!important;
+    font-size:.77rem!important;
+    line-height:1.25!important;
+    border-radius:9px!important;
+    gap:7px!important;
+    min-height:34px!important;
+}
+.clinic-portal .settings-nav-link svg,
+.clinic-portal .settings-back-btn svg{width:15px!important;height:15px!important;flex:0 0 15px!important}
+.clinic-portal .profile-menu .dropdown-panel{
+    min-width:190px!important;
+    padding:5px!important;
+    border-radius:12px!important;
+    gap:2px!important;
+}
+.clinic-portal .profile-menu .dropdown-link{
+    padding:6px 9px!important;
+    font-size:.77rem!important;
+    gap:7px!important;
+    border-radius:8px!important;
+    min-height:32px!important;
+}
+.clinic-portal .profile-menu .dropdown-link svg{width:14px!important;height:14px!important;flex:0 0 14px!important}
+
+/* 5. Compact Patient Booking Page */
+.clinic-portal .booking-compact .stepper{margin:4px 0 10px!important;gap:6px!important}
+.clinic-portal .booking-compact .step{padding:5px 8px!important;font-size:.72rem!important;border-radius:9px!important;min-height:0!important}
+.clinic-portal .booking-compact .booking-columns{gap:10px!important;grid-template-columns:1.05fr 1fr!important;align-items:start!important}
+.clinic-portal .booking-compact .booking-columns .grid{gap:8px!important}
+.clinic-portal .booking-compact h3{font-size:.82rem!important;margin:0 0 5px!important}
+.clinic-portal .booking-compact .symptom-grid{
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:5px!important;
+}
+.clinic-portal .booking-compact .symptom-option{
+    padding:5px 8px!important;
+    min-height:32px!important;
+    font-size:.74rem!important;
+    border-radius:9px!important;
+    gap:6px!important;
+}
+.clinic-portal .booking-compact textarea{min-height:52px!important;height:52px!important;padding:6px 9px!important;font-size:.78rem!important}
+.clinic-portal .booking-compact select,
+.clinic-portal .booking-compact input[type="date"]{height:34px!important;min-height:34px!important;padding:4px 9px!important;font-size:.78rem!important;border-radius:9px!important}
+.clinic-portal .booking-compact aside .panel{padding:9px 11px!important;border-radius:12px!important}
+.clinic-portal .booking-compact aside h2{font-size:.94rem!important;margin:2px 0!important}
+.clinic-portal .booking-compact aside p{font-size:.72rem!important;line-height:1.3!important;margin:3px 0!important}
+.clinic-portal .booking-compact .slot-window-grid{
+    display:grid!important;
+    grid-template-columns:repeat(auto-fill,minmax(122px,1fr))!important;
+    gap:5px!important;
+    margin-top:6px!important;
+}
+.clinic-portal .booking-compact .slot-tile{padding:6px 8px!important;border-radius:9px!important;gap:3px!important}
+.clinic-portal .booking-compact .slot-tile-head strong{font-size:.7rem!important;line-height:1.15!important}
+.clinic-portal .booking-compact .slot-tile-pill{font-size:.58rem!important;padding:1px 5px!important}
+.clinic-portal .booking-compact .slot-tile-meta{font-size:.62rem!important}
+
+/* 6. Compact FPX Payment Workspace */
+.clinic-portal .payment-workspace .payment-steps{gap:6px!important;margin-bottom:8px!important}
+.clinic-portal .payment-workspace .payment-steps span{padding:5px 10px!important;font-size:.72rem!important}
+.clinic-portal .fpx-gateway-banner{padding:9px 12px!important;border-radius:12px!important}
+.clinic-portal .fpx-bank-grid{gap:6px!important;grid-template-columns:repeat(auto-fill,minmax(175px,1fr))!important}
+.clinic-portal .fpx-bank-tile{padding:7px 9px!important;border-radius:10px!important;gap:8px!important}
+.clinic-portal .fpx-bank-monogram{width:34px!important;height:34px!important;font-size:.68rem!important;border-radius:8px!important}
+.clinic-portal .fpx-bank-copy strong{font-size:.77rem!important}
+.clinic-portal .fpx-bank-copy small{font-size:.62rem!important}
+.clinic-portal .bank-portal-body{gap:10px!important;padding:10px!important}
+.clinic-portal .fpx-tac-input{height:38px!important;font-size:1.05rem!important;letter-spacing:.28em!important;text-align:center!important}
+
+/* 7. Mobile Consistency: Slim Fixed Search Bars + Compact Booking + Full QR */
+@media(max-width:767px){
+    .clinic-portal .settings-shell{grid-template-columns:1fr!important;gap:8px!important}
+    .clinic-portal .settings-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+    .clinic-portal .settings-back-btn{grid-column:1/-1!important}
+    .clinic-portal .booking-pass-code{width:min(100%,260px)!important;margin:0 auto!important}
+    .clinic-portal .booking-compact .booking-columns{grid-template-columns:1fr!important;gap:8px!important}
+    .clinic-portal .booking-compact .symptom-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .clinic-portal .booking-compact .slot-window-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .clinic-portal .booking-compact .stepper{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+    .clinic-portal .booking-compact .step{font-size:.62rem!important;padding:4px 5px!important;text-align:center!important}
+    .clinic-portal .fpx-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}
+    .clinic-portal .bank-portal-body{grid-template-columns:1fr!important;padding:8px!important;gap:8px!important}
+
+    /* Slim fixed search bars on phone — never balloon when typing */
+    .clinic-portal .search-form{gap:5px!important;margin-bottom:8px!important}
+    .clinic-portal .search-input-wrap{flex:1 1 auto!important;min-width:0!important;max-width:100%!important}
+    .clinic-portal .search-form input[type="search"],
+    .clinic-portal .search-form input[type="text"],
+    .clinic-portal .search-input-wrap>input,
+    .clinic-portal input[data-instant-search]{
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+        font-size:.8rem!important;
+        padding:4px 10px 4px 30px!important;
+        border-radius:10px!important;
+        transition:none!important;
+    }
+    .clinic-portal .search-form input:focus,
+    .clinic-portal input[data-instant-search]:focus{
+        height:34px!important;
+        min-height:34px!important;
+        transform:none!important;
+    }
+    .clinic-portal .search-form .btn{height:34px!important;min-height:34px!important;padding:0 10px!important;font-size:.73rem!important;flex:0 0 auto!important}
+
+    /* Consistent compact form fields on phone */
+    .clinic-portal .field label{font-size:.71rem!important;margin-bottom:2px!important}
+    .clinic-portal :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){
+        min-height:34px!important;
+        font-size:.8rem!important;
+        padding:5px 9px!important;
+        border-radius:9px!important;
+    }
+}

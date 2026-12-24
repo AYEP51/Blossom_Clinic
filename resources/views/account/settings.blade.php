@@ -93,14 +93,14 @@
                                     <td>{{ $review->name }}</td>
                                     <td><span class="status-pill pill-compact {{ $review->status === 'rejected' ? 'danger' : 'success' }}" data-lock-tone="{{ $review->status === 'rejected' ? 'danger' : 'success' }}">{{ ucfirst($review->status) }}</span></td>
                                     <td>
-                                        <a class="btn btn-secondary btn-small" target="_blank" rel="noopener" href="{{ route('account.identity.document', $review->id) }}">
+                                        <a class="btn btn-secondary btn-small" target="_blank" rel="noopener" href="{{ route('account.identity.document', \App\Support\RouteIdCipher::encode('identity_doc', $review->id)) }}">
                                             <i data-lucide="file-text" aria-hidden="true"></i> View Private Doc
                                         </a>
                                     </td>
                                     <td>
                                         <details>
                                             <summary class="btn btn-primary btn-small" style="display:inline-flex;cursor:pointer;list-style:none;">Review Decision</summary>
-                                            <form class="form-stack" method="POST" action="{{ route('account.identity.review', $review->id) }}" style="margin-top:8px;min-width:260px;">
+                                            <form class="form-stack" method="POST" action="{{ route('account.identity.review', \App\Support\RouteIdCipher::encode('identity_doc', $review->id)) }}" style="margin-top:8px;min-width:260px;">
                                                 @csrf
                                                 <div class="field">
                                                     <label>Decision</label>

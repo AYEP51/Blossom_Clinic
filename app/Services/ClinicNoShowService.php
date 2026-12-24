@@ -73,19 +73,19 @@ class ClinicNoShowService
             $cancelled += (int) $this->cancelMissedSessionById((int) $id);
         }
 
-        // 2. Grace window (22:00–22:29): cancel uncalled waiting queues from earlier slots (before 20:00-22:00).
-        if (ClinicHours::isGraceWindow()) {
-            $earlierIds = Appointment::query()
+        // 2. Enforce 30-minute post-slot grace window for EVERY 2-hour slot today (e.g. 08-10 expires at 10:30, 10-12 at 12:30, 20-22 at 22:30).
+        if ($klNow->hour < 22 || ($klNow->hour === 22 && $klNow->minute < 30)) {
+            $expiredSlotIds = Appointment::query()
                 ->whereDate('appointment_date', $today)
                 ->where('appointment_status', 'waiting')
                 ->whereHas('queue', fn ($q) => $q->where('queue_status', 'waiting'))
                 ->orderBy('id')
                 ->limit(100)
-                ->get(['id', 'slot_window', 'appointment_time'])
-                ->filter(fn (Appointment $a) => $a->resolvedSlotWindow() !== '20:00-22:00')
+                ->get(['id', 'appointment_date', 'slot_window', 'appointment_time'])
+                ->filter(fn (Appointment $a) => $klNow->gte($a->checkInDeadline()->addMinutes(30)))
                 ->pluck('id');
 
-            foreach ($earlierIds as $id) {
+            foreach ($expiredSlotIds as $id) {
                 $cancelled += (int) $this->cancelMissedSessionById((int) $id);
             }
         }

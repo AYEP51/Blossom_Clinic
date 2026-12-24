@@ -255,7 +255,51 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 .clinic-station .arrivals-table{border-collapse:collapse!important}
 .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{vertical-align:middle!important}
 @media(min-width:769px){
-    .clinic-station .station-header{padding:.6rem max(18px,2.5vw)!important}
-    .clinic-station main{padding:.8rem max(18px,2.5vw)!important}
-    .clinic-station .intro{margin-bottom:.55rem!important}
+    .clinic-station .station-header{padding:.52rem max(16px,2vw)!important}
+    .clinic-station main{padding:.62rem max(16px,2vw)!important;max-width:1560px!important}
+    .clinic-station .intro{margin-bottom:.42rem!important}
+    .clinic-station .intro h1{font-size:clamp(1.15rem,1.7vw,1.45rem)!important}
+    .clinic-station .intro p{font-size:.75rem!important}
+    .clinic-station .staff-kpi-strip{gap:.5rem!important;margin-bottom:.55rem!important}
+    .clinic-station .staff-kpi-card{padding:.48rem .7rem!important;border-radius:12px!important;gap:.55rem!important}
+    .clinic-station .staff-kpi-icon{width:31px!important;height:31px!important;flex:0 0 31px!important;border-radius:9px!important}
+    .clinic-station .staff-kpi-icon svg{width:16px!important;height:16px!important}
+    .clinic-station .staff-kpi-value{font-size:1.05rem!important}
+    .clinic-station .staff-kpi-label{font-size:.69rem!important}
+    .clinic-station .staff-kpi-card small{font-size:.61rem!important}
+    .clinic-station .station-grid,.clinic-station .station-side{gap:.6rem!important}
+    .clinic-station .card{padding:.72rem .85rem!important;border-radius:13px!important}
+    .clinic-station .card h2{font-size:.92rem!important;margin:.1rem 0 .4rem!important}
+    .clinic-station .camera-frame{max-width:305px!important;border-radius:12px!important}
+    .clinic-station .arrivals-card,.clinic-station .screening-card{margin-top:.6rem!important}
+    .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.38rem .42rem!important;font-size:.74rem!important;line-height:1.28!important}
+}
+
+@media(max-width:767px){
+    .clinic-station .station-header{padding:.5rem 10px!important;gap:.4rem!important}
+    .clinic-station main{padding:.5rem 8px!important}
+    .clinic-station .intro h1{font-size:1.05rem!important}
+    .clinic-station .intro p{font-size:.69rem!important}
+    .clinic-station .staff-kpi-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;margin-bottom:.45rem!important}
+    .clinic-station .staff-kpi-card{padding:5px 5px!important;gap:3px!important;border-radius:9px!important;flex-direction:column!important;align-items:flex-start!important}
+    .clinic-station .staff-kpi-icon{width:20px!important;height:20px!important;flex:0 0 20px!important;border-radius:6px!important}
+    .clinic-station .staff-kpi-icon svg{width:11px!important;height:11px!important}
+    .clinic-station .staff-kpi-value{font-size:.82rem!important;line-height:1.1!important}
+    .clinic-station .staff-kpi-label{font-size:.56rem!important;line-height:1.1!important}
+    .clinic-station .staff-kpi-card small{display:none!important}
+    .clinic-station .card{padding:.6rem .68rem!important;border-radius:12px!important}
+    .clinic-station .card h2{font-size:.86rem!important;margin:.08rem 0 .35rem!important}
+    .clinic-station .queue-overview{grid-template-columns:1fr 1fr!important;gap:4px!important;margin-bottom:.45rem!important}
+    .clinic-station .queue-overview>div{padding:5px 7px!important;border-radius:9px!important}
+    .clinic-station .queue-overview strong{font-size:.95rem!important}
+    .clinic-station .measure-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+    .clinic-station .measure-grid>div{padding:5px 4px!important;border-radius:9px!important}
+    .clinic-station .measure-grid strong{font-size:.92rem!important}
+    .clinic-station .screening-row-2{grid-template-columns:1fr 1fr!important;gap:.4rem!important}
+    .clinic-station .screening-step-box{padding:.55rem!important;border-radius:10px!important}
+    .clinic-station .search-input-wrap>input,
+    .clinic-station input[data-instant-search]{height:34px!important;min-height:34px!important;max-height:34px!important;font-size:.8rem!important;padding:4px 10px 4px 30px!important;transition:none!important}
+    .clinic-station :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){font-size:.8rem!important;min-height:34px!important;padding:4px 8px!important}
+    .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.36rem .38rem!important;font-size:.7rem!important}
+    .clinic-station .arrivals-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 }

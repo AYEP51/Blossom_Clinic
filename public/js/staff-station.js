@@ -6,8 +6,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const value = (id, data) => { el(id).textContent = data ?? '—'; };
   let previewVisible = false, previewFailed = false, previewReady = false, previewHiddenByStaff = false, retryTimer = null;
   let currentStatus = 'ready', scanActive = false, selectedSlotFilter = '', selectedSessionFilter = 'all', lastSlotWindows = [], lastAllBookings = [];
-  let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, loadedFormAppointment = null;
+  let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, currentAppointmentKey = null, loadedFormAppointment = null;
   let audioCtx = null, soundEnabled = true, lastHandledScanEventId = null, previewAlive = null, toastTimer = null;
+  let localBridgeReachable = localWebsite ? true : null, previewMode = null, cloudRelayTimer = null, cloudFrameAvailable = false;
   let bridgePendingCount = 0, isFlushingOffline = false;
   const OFFLINE_QUEUE_KEY = 'blossom_staff_offline_queue_v1';
   function readOfflineQueue() {
@@ -172,9 +173,92 @@ document.addEventListener('DOMContentLoaded', () => {
     url.searchParams.set('retry', String(Date.now()));
     return url.href;
   }
-  function openPreview() {
+  function setFieldValue(id, val) {
+    const node = el(id);
+    if (!node) return;
+    node.value = val ?? '';
+  }
+  function setSelectValue(id, val, fallback = '') {
+    const node = el(id);
+    if (!node) return;
+    const desired = val !== null && val !== undefined && String(val).trim() !== '' ? String(val) : fallback;
+    if (desired && !Array.from(node.options).some(opt => opt.value === desired)) {
+      const opt = document.createElement('option');
+      opt.value = desired;
+      opt.textContent = desired;
+      node.append(opt);
+    }
+    node.value = desired;
+  }
+  function stopCloudRelay() {
+    if (cloudRelayTimer) { clearTimeout(cloudRelayTimer); cloudRelayTimer = null; }
+  }
+  function fetchCloudFrame() {
+    if (!previewVisible || previewMode !== 'cloud') return;
+    const frameBase = root.dataset.cameraFrameUrl;
+    if (!frameBase) return;
+    const loader = new Image();
+    loader.decoding = 'async';
+    loader.onload = () => {
+      if (!previewVisible || previewMode !== 'cloud') return;
+      if (loader.naturalWidth > 0) {
+        const stream = el('camera-stream');
+        stream.src = loader.src;
+        stream.hidden = false;
+        el('camera-placeholder').hidden = true;
+        if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
+        if (el('camera-fps-pill')) {
+          el('camera-fps-pill').hidden = false;
+          el('camera-fps-pill').textContent = 'CLOUD LIVE · RECEPTION PC';
+        }
+        el('camera-status').textContent = 'Live via Cloud Relay';
+        el('scan-status').textContent = 'Live view from Reception PC camera (Cloud Relay).';
+        previewFailed = false;
+        previewReady = true;
+      }
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 1100);
+    };
+    loader.onerror = () => {
+      if (!previewVisible || previewMode !== 'cloud') return;
+      if (!previewReady) {
+        el('camera-stream').hidden = true;
+        el('camera-placeholder').hidden = false;
+        const small = el('camera-placeholder').querySelector('small');
+        if (small) small.textContent = 'Waiting for Reception PC camera to publish a live snapshot…';
+        el('camera-status').textContent = 'Waiting for PC camera';
+      }
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 1800);
+    };
+    loader.src = `${frameBase}?t=${Date.now()}`;
+  }
+  function startCloudRelay() {
+    stopCloudRelay();
+    previewMode = 'cloud';
+    previewVisible = true;
+    previewFailed = false;
+    el('camera-label').textContent = 'Hide live view';
+    el('scan-corners').hidden = false;
+    el('camera-status').textContent = 'Connecting relay…';
+    fetchCloudFrame();
+  }
+  async function probeLocalBridgeQuick() {
+    const source = el('camera-toggle').dataset.previewUrl;
+    if (!source) return false;
+    try {
+      const url = new URL(source);
+      url.pathname = '/sync-status';
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(900) });
+      localBridgeReachable = res.ok;
+      return res.ok;
+    } catch (_) {
+      localBridgeReachable = false;
+      return false;
+    }
+  }
+  function openDirectPreview() {
     if (!el('camera-toggle').dataset.previewUrl) return;
-    if (previewVisible) return;
+    stopCloudRelay();
+    previewMode = 'local';
     previewVisible = true;
     previewFailed = false;
     previewReady = false;
@@ -186,7 +270,26 @@ document.addEventListener('DOMContentLoaded', () => {
     el('camera-stream').src = previewUrl();
     el('camera-label').textContent = 'Hide live view';
   }
+  async function openPreview() {
+    if (!el('camera-toggle').dataset.previewUrl && !root.dataset.cameraFrameUrl) return;
+    if (previewVisible) return;
+    if (localWebsite || localBridgeReachable === true) {
+      openDirectPreview();
+      return;
+    }
+    if (localBridgeReachable === false) {
+      startCloudRelay();
+      return;
+    }
+    el('camera-status').textContent = 'Connecting camera…';
+    const isLocal = await probeLocalBridgeQuick();
+    if (previewHiddenByStaff) return;
+    if (isLocal) openDirectPreview();
+    else startCloudRelay();
+  }
   function closePreview() {
+    stopCloudRelay();
+    previewMode = null;
     previewVisible = false;
     previewReady = false;
     clearTimeout(retryTimer);
@@ -194,9 +297,11 @@ document.addEventListener('DOMContentLoaded', () => {
     el('camera-stream').hidden = true;
     el('camera-placeholder').hidden = false;
     el('scan-corners').hidden = true;
+    if (el('camera-fps-pill')) el('camera-fps-pill').hidden = true;
     el('camera-label').textContent = 'Show live camera';
   }
   el('camera-stream').addEventListener('load', () => {
+    if (previewMode === 'cloud') return;
     previewFailed = false;
     previewReady = true;
     clearTimeout(retryTimer);
@@ -210,25 +315,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   el('camera-stream').addEventListener('error', () => {
-    if (!previewVisible) return;
+    if (!previewVisible || previewMode === 'cloud') return;
     previewFailed = true;
     previewReady = false;
+    if (!localWebsite) {
+      startCloudRelay();
+      return;
+    }
     const stream = el('camera-stream');
     if (stream.naturalWidth > 0 && el('camera-reconnect-pill')) {
       el('camera-reconnect-pill').hidden = false;
     } else {
       stream.hidden = true;
       el('camera-placeholder').hidden = false;
-      el('camera-placeholder').querySelector('small').textContent = localWebsite
-        ? 'Reconnecting to the local camera bridge…'
-        : 'Live camera streams directly from the reception laptop running Blossom Clinic IoT Bridge.';
+      el('camera-placeholder').querySelector('small').textContent = 'Reconnecting to the local camera bridge…';
     }
-    el('camera-status').textContent = localWebsite ? 'Reconnecting…' : 'Reception PC only';
+    el('camera-status').textContent = 'Reconnecting…';
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => { if (previewVisible) { previewFailed = false; stream.src = previewUrl(); } }, 1500);
+    retryTimer = setTimeout(() => { if (previewVisible && previewMode === 'local') { previewFailed = false; stream.src = previewUrl(); } }, 1500);
   });
   function watchPreview() {
-    if (previewVisible) {
+    if (previewVisible && previewMode === 'local') {
       const now = Date.now(), stream = el('camera-stream');
       if (stream.naturalWidth > 0 && !previewFailed) {
         previewReady = true;
@@ -258,12 +365,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (currentAppointment !== patient?.appointment_id || currentStatus !== data.status) {
         localMeasurementStep = null;
         currentAppointment = patient?.appointment_id;
+        currentAppointmentKey = patient?.appointment_route_key ?? null;
       }
+      cloudFrameAvailable = !!data.cloud_frame_available;
       currentStatus = data.status;
       scanActive = !!data.camera_active;
-      if (localWebsite && !previewVisible && !previewHiddenByStaff) openPreview();
+      if ((localWebsite || localBridgeReachable === true) && !previewVisible && !previewHiddenByStaff) openPreview();
       const scanningLive = ['ready', 'paused', 'done'].includes(data.status) && (previewReady || !!data.camera_online);
-      el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : 'Camera reconnecting…';
+      if (previewMode === 'cloud') {
+        el('camera-status').textContent = previewReady ? 'Live via Cloud Relay' : (cloudFrameAvailable ? 'Loading cloud view…' : 'Waiting for PC camera');
+      } else {
+        el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : (localBridgeReachable === false ? (cloudFrameAvailable ? 'Cloud snapshot ready' : 'Reception PC offline') : 'Camera reconnecting…');
+      }
       el('camera-idle').hidden = true;
       el('scan-corners').hidden = !previewVisible;
       el('scan-status').textContent = scanningLive ? (previewVisible ? 'Live camera ready · Only Blossom Clinic booking QRs (BC-...) are scanned.' : 'Scanning Blossom Clinic QRs in background') : scanActive ? 'Waiting for camera video…' : patient ? 'QR accepted · queue ' + (patient.queue_number || 'pending') : previewReady ? 'Live view active · Only Blossom Clinic QRs (BC-...) accepted' : 'Waiting for camera video…';
@@ -302,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (patient) {
         value('patient-name', patient.name); value('queue-number', patient.queue_number);
         value('appointment-id', '#' + patient.appointment_id);
-        value('patient-slot', patient.slot_label || 'Today');
+        value('patient-slot', patient.date_time_label || patient.slot_label || 'Today');
         const typeEl = el('patient-service-type');
         typeEl.textContent = patient.service_type_label || 'Outpatient';
         typeEl.className = 'visit-type-pill ' + (patient.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
@@ -407,20 +520,82 @@ document.addEventListener('DOMContentLoaded', () => {
       wrap.append(resumeBtn);
     }
     if (visit.can_select) {
+      const hasSaved = !!(visit.screening && (visit.screening.temperature_done || visit.screening.completed_count > 0));
       const screenBtn = document.createElement('button');
       screenBtn.type = 'button';
       screenBtn.className = 'resume-patient';
-      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : 'Screen';
+      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : (hasSaved ? 'View / Edit' : 'Screen');
       screenBtn.addEventListener('click', async () => {
-        loadedFormAppointment = null;
-        const ok = await action(root.dataset.selectUrl, { appointment_id: visit.appointment_id });
-        if (ok) {
-          el('screening-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const snapshot = {
+          name: visit.name,
+          appointment_id: visit.appointment_id,
+          appointment_route_key: visit.appointment_route_key,
+          service_type: visit.service_type,
+          service_type_label: visit.service_type_label,
+          appointment_date: visit.appointment_date,
+          appointment_time: visit.appointment_time,
+          slot_label: visit.slot,
+          date_time_label: visit.date_time_label,
+          queue_number: visit.queue,
+          height_cm: visit.height_cm,
+          height_source: visit.height_source,
+          prototype_demo_height_cm: visit.prototype_demo_height_cm,
+          weight_kg: visit.weight_kg,
+          bmi: visit.bmi,
+          screening: visit.screening || {},
+        };
+        currentAppointment = snapshot.appointment_id;
+        currentAppointmentKey = snapshot.appointment_route_key || null;
+        el('patient-empty').hidden = true;
+        el('patient-details').hidden = false;
+        value('patient-name', snapshot.name);
+        value('queue-number', snapshot.queue_number);
+        value('appointment-id', '#' + snapshot.appointment_id);
+        value('patient-slot', snapshot.date_time_label || snapshot.slot_label || 'Today');
+        const typeEl = el('patient-service-type');
+        typeEl.textContent = snapshot.service_type_label || 'Outpatient';
+        typeEl.className = 'visit-type-pill ' + (snapshot.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
+        value('height', snapshot.height_cm);
+        value('weight', snapshot.weight_kg);
+        value('bmi', snapshot.bmi);
+        renderScreeningPanel(snapshot, true);
+        el('screening-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        try {
+          const response = await fetch(root.dataset.selectUrl, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ appointment_route_key: visit.appointment_route_key, appointment_id: visit.appointment_id }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || 'Unable to load patient.');
+          message(data.message);
+          if (data.patient) {
+            currentAppointment = data.patient.appointment_id;
+            currentAppointmentKey = data.patient.appointment_route_key || currentAppointmentKey;
+            renderScreeningPanel(data.patient, true);
+          }
+          await refresh();
+        } catch (error) {
+          message(error.message);
         }
       });
       wrap.append(screenBtn);
     }
     actionCell.append(wrap);
+  }
+  function appendDateTimeCell(row, visit) {
+    const cell = row.insertCell();
+    const dateEl = document.createElement('strong');
+    dateEl.style.display = 'block';
+    dateEl.style.whiteSpace = 'nowrap';
+    dateEl.textContent = visit.appointment_date || 'Today';
+    const timeEl = document.createElement('small');
+    timeEl.style.display = 'block';
+    timeEl.style.color = '#7a5f6e';
+    timeEl.style.whiteSpace = 'nowrap';
+    timeEl.textContent = visit.slot || visit.appointment_time || '—';
+    cell.append(dateEl, timeEl);
   }
   function renderArrivalsTable() {
     const arrivals = lastAllBookings.filter(visit => (!selectedSlotFilter || visit.slot_window === selectedSlotFilter) && matchesSessionFilter(visit));
@@ -440,7 +615,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         const tempText = scr?.temperature_done ? `${scr.temperature_c} °C ✓` : 'Pending';
-        [visit.slot, visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, tempText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        appendDateTimeCell(row, visit);
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, tempText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
         appendActionButton(row.insertCell(), visit);
       });
     }
@@ -455,12 +631,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         const stepsText = `VS ${scr?.vital_signs_done ? '✓' : '·'} | Blood ${scr?.blood_test_done ? '✓' : '·'} | Urine ${scr?.urine_done ? '✓' : '·'} | Eye ${scr?.eye_test_done ? '✓' : '·'}`;
-        [visit.slot, visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, stepsText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        appendDateTimeCell(row, visit);
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, stepsText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
         appendActionButton(row.insertCell(), visit);
       });
     }
   }
-  function renderScreeningPanel(patient) {
+  function renderScreeningPanel(patient, forcePopulate = false) {
     const wrap = el('screening-forms-wrap');
     const stepper = el('screening-stepper');
     const badge = el('screening-progress-badge');
@@ -522,41 +699,46 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el('badge-urine-test')) el('badge-urine-test').textContent = scr.urine_done ? '✓ Saved' : 'Pending';
     if (el('badge-eyes-test')) el('badge-eyes-test').textContent = scr.eye_test_done ? `${scr.eyes_left ?? '—'}/${scr.eyes_right ?? '—'}` : 'Pending';
 
-    if (loadedFormAppointment !== patient.appointment_id) {
+    if (forcePopulate || loadedFormAppointment !== patient.appointment_id) {
       loadedFormAppointment = patient.appointment_id;
-      el('input-temperature-c').value = scr.temperature_c ?? '';
-      if (el('input-spo2')) el('input-spo2').value = scr.spo2_percent ?? '';
-      if (el('input-heart-rate')) el('input-heart-rate').value = scr.heart_rate_bpm ?? '';
-      el('input-bp-sys').value = scr.bp_systolic ?? '';
-      el('input-bp-dia').value = scr.bp_diastolic ?? '';
-      el('input-pulse-bpm').value = scr.pulse_bpm ?? '';
-      if (el('input-pain-score')) el('input-pain-score').value = scr.pain_score ?? '';
-      if (el('input-bp-notes')) el('input-bp-notes').value = scr.bp_notes ?? '';
-      if (el('input-temperature-status')) el('input-temperature-status').value = scr.temperature_status ?? 'normal';
-      if (el('input-vital-signs-status')) el('input-vital-signs-status').value = scr.vital_signs_status ?? 'normal';
-      el('input-blood-fbc').value = scr.blood_fbc_result ?? '';
-      if (el('input-blood-sugar')) el('input-blood-sugar').value = scr.blood_sugar_result ?? '';
-      el('input-blood-lipid').value = scr.blood_lipid_result ?? '';
-      el('input-blood-notes').value = scr.blood_test_notes ?? '';
-      if (el('input-blood-test-status')) el('input-blood-test-status').value = scr.blood_test_status ?? 'normal';
-      el('input-urine-result').value = scr.urine_result ?? '';
-      el('input-urine-notes').value = scr.urine_notes ?? '';
-      if (el('input-urine-test-status')) el('input-urine-test-status').value = scr.urine_test_status ?? 'normal';
-      el('input-eyes-left').value = scr.eyes_left ?? '';
-      el('input-eyes-right').value = scr.eyes_right ?? '';
-      el('input-eyes-notes').value = scr.eyes_notes ?? '';
-      if (el('input-eyes-test-status')) el('input-eyes-test-status').value = scr.eyes_test_status ?? 'normal';
-      el('input-colour-result').value = scr.colour_blindness_result ?? '';
-      el('input-colour-notes').value = scr.colour_blindness_notes ?? '';
-      if (el('input-colour-blindness-status')) el('input-colour-blindness-status').value = scr.colour_blindness_status ?? 'normal';
+      setFieldValue('input-temperature-c', scr.temperature_c);
+      setFieldValue('input-spo2', scr.spo2_percent);
+      setFieldValue('input-heart-rate', scr.heart_rate_bpm);
+      setFieldValue('input-bp-sys', scr.bp_systolic);
+      setFieldValue('input-bp-dia', scr.bp_diastolic);
+      setFieldValue('input-pulse-bpm', scr.pulse_bpm);
+      setFieldValue('input-pain-score', scr.pain_score);
+      setFieldValue('input-bp-notes', scr.bp_notes);
+      setSelectValue('input-temperature-status', scr.temperature_status, 'normal');
+      setSelectValue('input-vital-signs-status', scr.vital_signs_status, 'normal');
+      setFieldValue('input-blood-fbc', scr.blood_fbc_result);
+      setFieldValue('input-blood-sugar', scr.blood_sugar_result);
+      setFieldValue('input-blood-lipid', scr.blood_lipid_result);
+      setFieldValue('input-blood-notes', scr.blood_test_notes);
+      setSelectValue('input-blood-test-status', scr.blood_test_status, 'normal');
+      setSelectValue('input-urine-result', scr.urine_result, '');
+      setFieldValue('input-urine-notes', scr.urine_notes);
+      setSelectValue('input-urine-test-status', scr.urine_test_status, 'normal');
+      setFieldValue('input-eyes-left', scr.eyes_left);
+      setFieldValue('input-eyes-right', scr.eyes_right);
+      setFieldValue('input-eyes-notes', scr.eyes_notes);
+      setSelectValue('input-eyes-test-status', scr.eyes_test_status, 'normal');
+      setSelectValue('input-colour-result', scr.colour_blindness_result, '');
+      setFieldValue('input-colour-notes', scr.colour_blindness_notes);
+      setSelectValue('input-colour-blindness-status', scr.colour_blindness_status, 'normal');
     }
   }
   el('form-vital-signs')?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!currentAppointment) return;
+    if (!currentAppointment && !currentAppointmentKey) return;
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const url = `${root.dataset.screeningBaseUrl}/${currentAppointment}/vital-signs`;
-    await action(url, payload, { queueOffline: true, queueLabel: 'Vital Signs & Screening' });
+    const routeKey = currentAppointmentKey || currentAppointment;
+    const url = `${root.dataset.screeningBaseUrl}/${routeKey}/vital-signs`;
+    const ok = await action(url, payload, { queueOffline: true, queueLabel: 'Vital Signs & Screening' });
+    if (ok) {
+      loadedFormAppointment = null;
+      await refresh();
+    }
   });
   async function action(url, body = null, options = {}) {
     if (options.queueOffline && !navigator.onLine) {
@@ -621,8 +803,9 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const url = new URL(source);
         url.pathname = '/sync-status';
-        const result = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+        const result = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(1500) });
         if (result.ok) {
+          localBridgeReachable = true;
           const state = await result.json();
           previewAlive = typeof state.preview_alive === 'boolean' ? state.preview_alive : null;
           if (state.pending_sync && typeof state.pending_sync.total === 'number') {
@@ -675,10 +858,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } catch (_) {
         previewAlive = null;
-        el('sync-status').textContent = 'Waiting for the reception computer to report its sync status.';
+        if (!localWebsite) localBridgeReachable = false;
+        el('sync-status').textContent = localWebsite
+          ? 'Waiting for the reception computer to report its sync status.'
+          : (cloudFrameAvailable ? 'Remote mode · live view uses Cloud Relay from Reception PC.' : 'Remote mode · waiting for Reception PC bridge.');
       }
     }
-    setTimeout(pollLocalStation, 1000);
+    setTimeout(pollLocalStation, localBridgeReachable === false ? 3500 : 1000);
   }
   pollLocalStation();
   if (localWebsite) openPreview();

@@ -1,9 +1,6 @@
 @php
     $user = auth()->user();
-    $displayName = $user->patient?->patient_name
-        ?? $user->doctor?->doctor_name
-        ?? $user->adminProfile?->admin_name
-        ?? $user->name;
+    $displayName = $user->preferredDisplayName();
     $initials = collect(explode(' ', $displayName))->filter()->map(fn ($part) => substr($part, 0, 1))->take(2)->implode('');
     $profileImage = $user->patient?->avatar
         ?? $user->doctor?->avatar
@@ -60,7 +57,7 @@
     <link rel="stylesheet" href="{{ asset('css/blossom-experience.css') }}">
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}?v={{ filemtime(public_path('js/blossom-ui.js')) }}" defer></script>
-    <script src="{{ asset('js/clinic-inputs.js') }}" defer></script>
+    <script src="{{ asset('js/clinic-inputs.js') }}?v={{ filemtime(public_path('js/clinic-inputs.js')) }}" defer></script>
     <script src="{{ asset('js/live-search.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
@@ -100,6 +97,13 @@
                 <div class="sidebar-blossom-motif" aria-hidden="true">
                     <span class="motif-flower">✿</span><span class="motif-heart">♡</span><span class="motif-sparkle">✧</span>
                 </div>
+                <form method="POST" action="{{ route('logout') }}" class="sidebar-logout-form">
+                    @csrf
+                    <button class="nav-link sidebar-logout-btn" type="submit" data-nav-label="Log Out" title="Log Out" aria-label="Log Out">
+                        <span class="nav-icon"><i data-lucide="log-out"></i></span>
+                        <span>Log Out</span>
+                    </button>
+                </form>
             </aside>
         @endunless
 

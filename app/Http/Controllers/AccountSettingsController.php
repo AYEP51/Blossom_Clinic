@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Services\GoogleClinicMail;
+use App\Support\RouteIdCipher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -27,14 +28,19 @@ class AccountSettingsController extends Controller {
   if($old) Storage::disk('local')->delete($old->document_path);
   return back()->with('status','Document received for clinic review. Bring your original ID to the clinic.');
  }
- public function document(Request $r,int $id) {
-  abort_unless($r->user()->role==='admin',403);$row=DB::table('identity_reviews')->find($id);abort_unless($row,404);
+ public function document(Request $r, string $id) {
+  abort_unless($r->user()->role==='admin',403);
+  $resolvedId = RouteIdCipher::decode('identity_doc', $id);
+  abort_unless($resolvedId !== null, 404);
+  $row=DB::table('identity_reviews')->find($resolvedId);abort_unless($row,404);
   return response(Crypt::decryptString(Storage::disk('local')->get($row->document_path)))->header('Content-Type',$row->mime)->header('Cache-Control','private, no-store')->header('X-Content-Type-Options','nosniff');
  }
- public function review(Request $r,int $id) {
+ public function review(Request $r, string $id) {
   abort_unless($r->user()->role==='admin',403);$v=$r->validate(['status'=>['required','in:verified,rejected'],'review_note'=>['required','string','max:500'],'original_checked'=>['accepted']]);
-  $row=DB::table('identity_reviews')->find($id);abort_unless($row,404);abort_if($row->user_id===$r->user()->id,403);
-  DB::table('identity_reviews')->where('id',$id)->update(['status'=>$v['status'],'review_note'=>$v['review_note'],'reviewer_id'=>$r->user()->id,'updated_at'=>now()]);return back()->with('status','Identity review saved.');
+  $resolvedId = RouteIdCipher::decode('identity_doc', $id);
+  abort_unless($resolvedId !== null, 404);
+  $row=DB::table('identity_reviews')->find($resolvedId);abort_unless($row,404);abort_if($row->user_id===$r->user()->id,403);
+  DB::table('identity_reviews')->where('id',$resolvedId)->update(['status'=>$v['status'],'review_note'=>$v['review_note'],'reviewer_id'=>$r->user()->id,'updated_at'=>now()]);return back()->with('status','Identity review saved.');
  }
  public function connect(Request $r,GoogleClinicMail $mail) {
   abort_unless($r->user()->role==='admin',403);$state=Str::random(48);$r->session()->put('gmail_sender_state',$state);$c=$mail->client();$c->setState($state);return redirect()->away($c->createAuthUrl());

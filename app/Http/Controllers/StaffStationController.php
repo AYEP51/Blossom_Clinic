@@ -35,28 +35,56 @@ class StaffStationController extends Controller
         if (app(ClinicStationMaintenance::class)->resetPreviousDay($station)) {
             $station = DB::table('iot_stations')->find(1);
         }
+        $klNow = ClinicHours::now();
+        $todayDate = $klNow->toDateString();
         $operationsOpen = ClinicHours::isOperationsOpen();
         $isGraceWindow = ClinicHours::isGraceWindow();
 
         $todayBookings = $operationsOpen
             ? Appointment::with(['patient', 'queue', 'screening', 'qrCode'])
-                ->whereDate('appointment_date', today())->orderByDesc('appointment_time')->orderByDesc('id')->get()
+                ->whereDate('appointment_date', $todayDate)
+                ->where('appointment_status', '!=', 'cancelled')
+                ->orderByDesc('appointment_time')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(function (Appointment $visit) use ($klNow, $isGraceWindow) {
+                    $qStatus = $visit->queue?->queue_status;
+                    if (in_array($qStatus, ['called', 'in_consultation'], true)) {
+                        return true;
+                    }
+                    if ($isGraceWindow && $visit->resolvedSlotWindow() !== '20:00-22:00') {
+                        return false;
+                    }
+                    return $klNow->lt($visit->checkInDeadline()->addMinutes(30));
+                })
+                ->values()
             : collect();
-
-        if ($isGraceWindow) {
-            $todayBookings = $todayBookings
-                ->filter(fn ($visit) => $visit->resolvedSlotWindow() === '20:00-22:00')
-                ->values();
-        }
 
         $appointment = ($operationsOpen && $station?->appointment_id)
             ? $todayBookings->firstWhere('id', (int) $station->appointment_id) : null;
+
+        if ($station?->appointment_id && ! $appointment) {
+            DB::table('iot_stations')->where('id', 1)->update([
+                'appointment_id' => null,
+                'sensor_active' => false,
+                'qr_visible' => false,
+                'status' => $station->camera_active ? 'ready' : ($station->status === 'paused' ? 'paused' : 'ready'),
+                'updated_at' => now(),
+            ]);
+            $station = DB::table('iot_stations')->find(1);
+        }
+
         $nowServing = $todayBookings->filter(fn ($visit) => $visit->queue?->called_at?->isToday()
             && in_array($visit->queue->queue_status, ['called', 'in_consultation'], true))
             ->sortByDesc(fn ($visit) => $visit->queue->called_at)->first()?->queue?->queue_number;
         $latestQueue = $todayBookings->filter(fn ($visit) => $visit->queue?->check_in_time?->isToday()
             && filled($visit->queue->queue_number))
             ->sortByDesc(fn ($visit) => $visit->queue->check_in_time)->first()?->queue?->queue_number;
+
+        $cloudFrameAvailable = ! empty($station->preview_frame_base64)
+            && ! empty($station->preview_frame_at)
+            && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(15));
+
         return response()->json([
             'status' => $station->status,
             'operations_open' => $operationsOpen,
@@ -64,6 +92,7 @@ class StaffStationController extends Controller
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
             'camera_online' => $station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90)),
+            'cloud_frame_available' => $cloudFrameAvailable,
             'sensor_online' => $station->last_sensor_seen_at && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50)),
             'height_calibrated' => (bool) $station->height_calibrated,
             'height_prototype_mode' => (bool) $station->height_prototype_mode,
@@ -77,16 +106,21 @@ class StaffStationController extends Controller
             'live_weight_kg' => $station->live_weight_kg,
             'now_serving' => $nowServing,
             'latest_queue_number' => $latestQueue,
-            'slot_windows' => array_values(ClinicHours::slotWindowSummary(today()->toDateString())),
+            'slot_windows' => array_values(ClinicHours::slotWindowSummary($todayDate)),
             'today_bookings' => $todayBookings
                 ->map(fn ($visit) => [
                     'appointment_id' => $visit->id,
+                    'appointment_route_key' => $visit->getRouteKey(),
                     'service_type' => $visit->service_type ?? 'outpatient',
                     'service_type_label' => $visit->serviceTypeLabel(),
                     'queue' => $visit->queue?->queue_number,
                     'name' => $visit->patient?->patient_name ?? 'Patient unavailable',
+                    'appointment_date' => $visit->appointment_date?->format('d M Y'),
+                    'appointment_time' => $visit->appointment_time ? \Carbon\Carbon::parse($visit->appointment_time)->format('h:i A') : null,
                     'slot_window' => $visit->resolvedSlotWindow(),
+                    'slot_short' => ClinicHours::shortLabel($visit->resolvedSlotWindow() ?? ''),
                     'slot' => $visit->slotWindowLabel(),
+                    'date_time_label' => ($visit->appointment_date?->format('d M Y') ?? '') . ' · ' . $visit->slotWindowLabel(),
                     'arrived_at' => $visit->queue?->check_in_time?->format('h:i A'),
                     'height_cm' => $visit->height_cm,
                     'height_source' => $visit->height_source,
@@ -104,20 +138,7 @@ class StaffStationController extends Controller
                         && ($visit->queue?->check_in_time !== null || $visit->qrCode?->status === 'checked_in')
                         && $visit->appointment_status !== 'cancelled',
                 ])->values(),
-            'patient' => $appointment ? [
-                'name' => $appointment->patient->patient_name,
-                'appointment_id' => $appointment->id,
-                'service_type' => $appointment->service_type ?? 'outpatient',
-                'service_type_label' => $appointment->serviceTypeLabel(),
-                'slot_label' => $appointment->slotWindowLabel(),
-                'queue_number' => $appointment->queue?->queue_number,
-                'height_cm' => $appointment->height_cm,
-                'height_source' => $appointment->height_source,
-                'prototype_demo_height_cm' => $appointment->prototype_demo_height_cm,
-                'weight_kg' => $appointment->weight_kg,
-                'bmi' => $appointment->bmi,
-                'screening' => $appointment->screening?->clinicalSummary(),
-            ] : null,
+            'patient' => $appointment ? $this->patientStationPayload($appointment) : null,
         ]);
     }
 
@@ -179,15 +200,48 @@ class StaffStationController extends Controller
         });
     }
 
+    private function resolveStaffAppointmentId(Request $request): int
+    {
+        if ($request->filled('appointment_route_key')) {
+            $decoded = \App\Support\RouteIdCipher::decode('appointments', (string) $request->input('appointment_route_key'));
+            abort_unless($decoded !== null, 404, 'Appointment not found.');
+            return $decoded;
+        }
+        $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
+        return (int) $data['appointment_id'];
+    }
+
+    private function patientStationPayload(Appointment $appointment): array
+    {
+        return [
+            'name' => $appointment->patient?->patient_name ?? 'Patient unavailable',
+            'appointment_id' => $appointment->id,
+            'appointment_route_key' => $appointment->getRouteKey(),
+            'service_type' => $appointment->service_type ?? 'outpatient',
+            'service_type_label' => $appointment->serviceTypeLabel(),
+            'appointment_date' => $appointment->appointment_date?->format('d M Y'),
+            'appointment_time' => $appointment->appointment_time ? \Carbon\Carbon::parse($appointment->appointment_time)->format('h:i A') : null,
+            'slot_label' => $appointment->slotWindowLabel(),
+            'date_time_label' => ($appointment->appointment_date?->format('d M Y') ?? '') . ' · ' . $appointment->slotWindowLabel(),
+            'queue_number' => $appointment->queue?->queue_number,
+            'height_cm' => $appointment->height_cm,
+            'height_source' => $appointment->height_source,
+            'prototype_demo_height_cm' => $appointment->prototype_demo_height_cm,
+            'weight_kg' => $appointment->weight_kg,
+            'bmi' => $appointment->bmi,
+            'screening' => $appointment->screening?->clinicalSummary(),
+        ];
+    }
+
     public function resume(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
-        $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
-        return DB::transaction(function () use ($data) {
+        $appointmentId = $this->resolveStaffAppointmentId($request);
+        return DB::transaction(function () use ($appointmentId) {
             $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
             abort_if($station->appointment_id && in_array($station->status, ['scanned', 'measuring'], true), 409,
                 'Finish or reset the current patient first.');
-            $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($data['appointment_id'])->lockForUpdate()->first();
+            $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($appointmentId)->lockForUpdate()->first();
             abort_unless($appointment && $appointment->appointment_date->isToday()
                 && $appointment->qrCode?->status === 'checked_in'
                 && $appointment->queue?->check_in_time?->isToday()
@@ -208,15 +262,21 @@ class StaffStationController extends Controller
     {
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
-        $data = $request->validate(['appointment_id' => ['required', 'integer', 'exists:appointments,id']]);
+        $appointmentId = $this->resolveStaffAppointmentId($request);
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($appointmentId) {
+            $klNow = ClinicHours::now();
             $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
-            $appointment = Appointment::with(['queue', 'qrCode'])->whereKey($data['appointment_id'])->lockForUpdate()->first();
-            abort_unless($appointment && $appointment->appointment_date->isToday()
+            $appointment = Appointment::with(['patient', 'queue', 'qrCode', 'screening'])->whereKey($appointmentId)->lockForUpdate()->first();
+            abort_unless($appointment && $appointment->appointment_date->toDateString() === $klNow->toDateString()
                 && ($appointment->queue?->check_in_time !== null || $appointment->qrCode?->status === 'checked_in')
                 && $appointment->appointment_status !== 'cancelled', 409,
                 'Only checked-in patients for today can be loaded into screening.');
+
+            $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+            if (! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30))) {
+                abort(409, 'This visit slot has ended (30 min past close). Editing is closed for expired slots.');
+            }
 
             if (ClinicHours::isGraceWindow()) {
                 abort_unless($appointment->resolvedSlotWindow() === '20:00-22:00', 409,
@@ -238,6 +298,7 @@ class StaffStationController extends Controller
             return response()->json([
                 'message' => 'Patient loaded for screening station.',
                 'appointment_id' => $appointment->id,
+                'patient' => $this->patientStationPayload($appointment),
             ]);
         });
     }
@@ -246,6 +307,10 @@ class StaffStationController extends Controller
     {
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
+        $klNow = ClinicHours::now();
+        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
+        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
 
         $allowedSteps = $appointment->isMedicalCheckup()
             ? ['temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
@@ -382,6 +447,12 @@ class StaffStationController extends Controller
     {
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
+        $klNow = ClinicHours::now();
+        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
+        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
+
+        $existing = $appointment->screening;
 
         $rules = [
             'temperature_c' => ['required', 'numeric', 'between:30,45'],
@@ -420,23 +491,23 @@ class StaffStationController extends Controller
         $payload = [
             'temperature_c' => $data['temperature_c'],
             'temperature_recorded_at' => $now,
-            'spo2_percent' => $data['spo2_percent'] ?? null,
-            'heart_rate_bpm' => $data['heart_rate_bpm'] ?? null,
-            'pulse_bpm' => $data['pulse_bpm'] ?? null,
-            'pain_score' => $data['pain_score'] ?? null,
+            'spo2_percent' => $request->has('spo2_percent') ? ($data['spo2_percent'] ?? null) : $existing?->spo2_percent,
+            'heart_rate_bpm' => $request->has('heart_rate_bpm') ? ($data['heart_rate_bpm'] ?? null) : $existing?->heart_rate_bpm,
+            'pulse_bpm' => $request->has('pulse_bpm') ? ($data['pulse_bpm'] ?? null) : $existing?->pulse_bpm,
+            'pain_score' => $request->has('pain_score') ? ($data['pain_score'] ?? null) : $existing?->pain_score,
             'recorded_by' => $request->user()->id,
         ];
         if (array_key_exists('temperature_status', $data)) {
-            $payload['temperature_status'] = $data['temperature_status'] ?: null;
+            $payload['temperature_status'] = $data['temperature_status'] ?: $existing?->temperature_status;
         }
 
         if (($data['blood_pressure_systolic'] ?? null) !== null && ($data['blood_pressure_diastolic'] ?? null) !== null) {
             $payload['bp_systolic'] = $data['blood_pressure_systolic'];
             $payload['bp_diastolic'] = $data['blood_pressure_diastolic'];
-            $payload['bp_notes'] = $data['bp_notes'] ?? null;
+            $payload['bp_notes'] = $request->has('bp_notes') ? ($data['bp_notes'] ?? null) : $existing?->bp_notes;
             $payload['bp_recorded_at'] = $now;
             if (array_key_exists('vital_signs_status', $data)) {
-                $payload['vital_signs_status'] = $data['vital_signs_status'] ?: null;
+                $payload['vital_signs_status'] = $data['vital_signs_status'] ?: $existing?->vital_signs_status;
             }
         } elseif (! empty($data['bp_notes'])) {
             $payload['bp_notes'] = $data['bp_notes'];
@@ -445,24 +516,24 @@ class StaffStationController extends Controller
         if ($appointment->isMedicalCheckup()) {
             $payload += [
                 'blood_fbc_result' => $data['blood_fbc_result'],
-                'blood_sugar_result' => $data['blood_sugar_result'] ?? null,
+                'blood_sugar_result' => $request->has('blood_sugar_result') ? ($data['blood_sugar_result'] ?? null) : $existing?->blood_sugar_result,
                 'blood_lipid_result' => $data['blood_lipid_result'],
-                'blood_test_notes' => $data['blood_test_notes'] ?? null,
+                'blood_test_notes' => $request->has('blood_test_notes') ? ($data['blood_test_notes'] ?? null) : $existing?->blood_test_notes,
                 'blood_test_recorded_at' => $now,
                 'urine_result' => $data['urine_test_result'],
-                'urine_notes' => $data['urine_test_notes'] ?? null,
+                'urine_notes' => $request->has('urine_test_notes') ? ($data['urine_test_notes'] ?? null) : $existing?->urine_notes,
                 'urine_recorded_at' => $now,
                 'eyes_left' => $data['eyes_test_left'],
                 'eyes_right' => $data['eyes_test_right'],
-                'eyes_notes' => $data['eyes_test_notes'] ?? null,
+                'eyes_notes' => $request->has('eyes_test_notes') ? ($data['eyes_test_notes'] ?? null) : $existing?->eyes_notes,
                 'eyes_recorded_at' => $now,
                 'colour_blindness_result' => $data['colour_blindness_result'],
-                'colour_blindness_notes' => $data['colour_blindness_notes'] ?? null,
+                'colour_blindness_notes' => $request->has('colour_blindness_notes') ? ($data['colour_blindness_notes'] ?? null) : $existing?->colour_blindness_notes,
                 'colour_blindness_recorded_at' => $now,
             ];
             foreach (['blood_test_status', 'urine_test_status', 'eyes_test_status', 'colour_blindness_status'] as $statusField) {
                 if (array_key_exists($statusField, $data)) {
-                    $payload[$statusField] = $data[$statusField] ?: null;
+                    $payload[$statusField] = $data[$statusField] ?: $existing?->{$statusField};
                 }
             }
         }
@@ -593,6 +664,48 @@ class StaffStationController extends Controller
         return redirect()->route('admin.staff.index')->with('status', 'Staff account created.');
     }
 
+    public function uploadPreviewFrame(Request $request)
+    {
+        $data = $request->validate([
+            'frame' => ['required', 'string', 'max:120000'],
+        ]);
+
+        $rawBase64 = $data['frame'];
+        $decoded = base64_decode($rawBase64, true);
+        abort_unless($decoded !== false && strlen($decoded) >= 400 && strlen($decoded) <= 90000
+            && substr($decoded, 0, 2) === "\xFF\xD8", 422, 'Invalid JPEG preview frame.');
+
+        DB::table('iot_stations')->where('id', 1)->update([
+            'preview_frame_base64' => $rawBase64,
+            'preview_frame_at' => now(),
+            'last_camera_seen_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function cameraFrame(Request $request)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
+        if (! $station || empty($station->preview_frame_base64) || empty($station->preview_frame_at)
+            || \Carbon\Carbon::parse($station->preview_frame_at)->lte(now()->subSeconds(15))) {
+            return response('', 204)->header('Cache-Control', 'no-store, no-cache');
+        }
+
+        $bytes = base64_decode($station->preview_frame_base64, true);
+        if ($bytes === false || $bytes === '') {
+            return response('', 204)->header('Cache-Control', 'no-store, no-cache');
+        }
+
+        return response($bytes, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function startCamera(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
@@ -602,10 +715,9 @@ class StaffStationController extends Controller
             $station = DB::table('iot_stations')->where('id', 1)->lockForUpdate()->first();
             abort_if(in_array($station->status, ['scanned', 'measuring'], true), 409,
                 'Finish or reset the current patient before scanning another QR.');
-            $updates = ['camera_active' => true, 'status' => 'ready', 'qr_visible' => false, 'updated_at' => now()];
-            if ($station->status === 'done') {
-                $updates += ['appointment_id' => null, 'sensor_active' => false,
-                    'status' => 'ready', 'scanned_at' => null, 'measured_at' => null];
+            $updates = ['camera_active' => true, 'qr_visible' => false, 'updated_at' => now()];
+            if ($station->status !== 'done') {
+                $updates['status'] = 'ready';
             }
             DB::table('iot_stations')->where('id', 1)->update($updates);
         });
@@ -682,13 +794,17 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
+            'display_name' => \App\Support\ClinicInputRules::displayName(),
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['required_with:password', 'nullable', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
         ], \App\Support\ClinicInputRules::messages());
         $staff = $request->user();
-        $updates = ['name' => $data['name']];
+        $updates = [
+            'name' => $data['name'],
+            'display_name' => array_key_exists('display_name', $data) ? (filled($data['display_name']) ? trim($data['display_name']) : null) : $staff->display_name,
+        ];
         $passwordChanged = ! empty($data['password']);
         if ($passwordChanged) {
             $updates['password'] = Hash::make($data['password']);

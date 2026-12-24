@@ -18,7 +18,7 @@
 
     <div class="grid doctor-dashboard">
         @include('partials.sakura-hero', [
-            'greeting' => $timeGreeting . ', ' . $doctor->doctor_name . '!',
+            'greeting' => $timeGreeting . ', ' . auth()->user()->preferredDisplayName() . '!',
             'subtitle' => 'Compact clinical command view — live A/B queues, billing & performance monitor.',
             'badge' => now()->format('D, d M Y') . ' · ' . $doctor->room,
             'actions' => [

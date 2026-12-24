@@ -612,16 +612,20 @@ class PatientController extends Controller
             : ['required', ...ClinicInputRules::myKad()];
         $validated = $request->validate([
             'patient_name' => ['required', ...ClinicInputRules::fullName()],
+            'display_name' => ClinicInputRules::displayName(),
             'ic_number' => [...$icRules, Rule::unique('patients', 'ic_number')->ignore($patient->id)],
             'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $patient->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('patients', 'email')->ignore($patient->id), Rule::unique('users', 'email')->ignore($patient->user_id)],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
-            'address' => ['nullable', 'string', 'max:255'],
+            'address' => ClinicInputRules::address(),
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
         ], ClinicInputRules::messages());
+
+        $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $patient->user?->display_name;
+        unset($validated['display_name']);
 
         $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {
@@ -637,6 +641,7 @@ class PatientController extends Controller
         $patient->update($validated);
         $userData = [
             'name' => $validated['patient_name'],
+            'display_name' => $displayName,
             'email' => $validated['email'],
         ];
 

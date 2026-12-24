@@ -28,26 +28,30 @@
 
             <div class="form-grid">
                 <div class="field">
-                    <label for="name">Full Name</label>
-                    <input id="name" name="name" value="{{ old('name', $googleSignup['name'] ?? '') }}" placeholder="Nur Aisyah" title="Enter your full name using letters and spaces, without numbers" required>
+                    <label for="name">Full Name (as per IC)</label>
+                    <input id="name" name="name" value="{{ old('name', $googleSignup['name'] ?? '') }}" placeholder="e.g. Ahmad Amirul bin Ismail" title="Enter your full name as on IC using letters and spaces only" required>
+                    <small class="muted">Format: Full name as on IC (letters &amp; spaces only)</small>
                     @error('name') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
-                    <label for="ic_number">IC Number</label>
-                    <input id="ic_number" name="ic_number" value="{{ old('ic_number') }}" placeholder="010203101234" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" title="Enter 12 IC digits without hyphens" required>
+                    <label for="ic_number">IC Number (MyKad)</label>
+                    <input id="ic_number" name="ic_number" value="{{ old('ic_number') }}" placeholder="e.g. 990514-10-5432" inputmode="numeric" pattern="\d{6}-\d{2}-\d{4}" maxlength="14" title="Format: XXXXXX-XX-XXXX (12-digit MyKad)" required>
+                    <small class="muted">Format: XXXXXX-XX-XXXX (auto-formatted)</small>
                     @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="phone_number">Phone Number</label>
-                    <input id="phone_number" name="phone_number" value="{{ old('phone_number') }}" placeholder="0123456789" inputmode="numeric" pattern="01[0-9]{8,9}" maxlength="11" title="Enter a Malaysian mobile number using digits only" required>
+                    <input id="phone_number" name="phone_number" value="{{ old('phone_number') }}" placeholder="e.g. 012-3456789" inputmode="tel" pattern="01[0-9]-\d{7,8}" maxlength="12" title="Format: 01X-XXXXXXX or 01X-XXXXXXXX" required>
+                    <small class="muted">Format: 01X-XXXXXXX (auto-formatted)</small>
                     @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="email">Email Address</label>
-                    <input id="email" name="email" type="email" value="{{ old('email', $googleSignup['email'] ?? '') }}" placeholder="haziq@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example haziq@gmail.com" @if($googleSignup) readonly @endif required>
+                    <input id="email" name="email" type="email" value="{{ old('email', $googleSignup['email'] ?? '') }}" placeholder="e.g. ahmad@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example ahmad@gmail.com" @if($googleSignup) readonly @endif required>
+                    <small class="muted">Format: name@gmail.com</small>
                     @error('email') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
@@ -84,8 +88,9 @@
                 </div>
 
                 <div class="field full">
-                    <label for="address">Address</label>
-                    <input id="address" name="address" value="{{ old('address') }}" placeholder="Address">
+                    <label for="address">Residential Address</label>
+                    <input id="address" name="address" value="{{ old('address') }}" placeholder="e.g. No. 12, Jalan Bunga Raya 3, 43000 Kajang, Selangor" minlength="10" maxlength="255">
+                    <small class="muted">Format: No/Unit, Street, Postcode, City, State</small>
                     @error('address') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
             </div>

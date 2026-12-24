@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasEncryptedRouteKey;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -10,7 +11,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, HasEncryptedRouteKey;
 
     // User login table: stores email, password, and role for patient/doctor/admin.
     /**
@@ -20,6 +21,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'display_name',
         'email',
         'email_verified_at',
         'google_id',
@@ -58,6 +60,18 @@ class User extends Authenticatable
     {
         // Doctor relationship: connects user login to doctor information.
         return $this->hasOne(Doctor::class);
+    }
+
+    public function preferredDisplayName(): string
+    {
+        if (filled($this->display_name)) {
+            return trim((string) $this->display_name);
+        }
+
+        return $this->patient?->patient_name
+            ?? $this->doctor?->doctor_name
+            ?? $this->adminProfile?->admin_name
+            ?? $this->name;
     }
 
     public function adminProfile()
