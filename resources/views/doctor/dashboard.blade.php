@@ -31,12 +31,12 @@
         @if (!($operationsOpen ?? true))
             <section class="slim-alert-ribbon is-rose">
                 <span class="slim-alert-icon"><i data-lucide="moon" aria-hidden="true"></i></span>
-                <div class="slim-alert-copy"><strong>Clinic Operations Closed (10:30 PM – 8:00 AM)</strong> · <span class="muted">Uncalled queues reset automatically at 10:30 PM. Queue calling &amp; edits resume tomorrow at 8:00 AM.</span></div>
+                <div class="slim-alert-copy"><strong>Clinic Operations Closed (After 10:00 PM – 8:00 AM)</strong> · <span class="muted">All 8:00 – 10:00 PM queue patients are finished. Queue calling &amp; edits resume at 8:00 AM.</span></div>
             </section>
-        @elseif ($isGraceWindow ?? false)
+        @elseif ($isAfterHoursFinish ?? $isGraceWindow ?? false)
             <section class="slim-alert-ribbon is-amber">
                 <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
-                <div class="slim-alert-copy"><strong>Grace Window Active (10:00 – 10:30 PM)</strong> · <span class="muted">Patient bookings are closed. Finishing remaining 8:00 – 10:00 PM slot patients only before 10:30 PM auto-close.</span></div>
+                <div class="slim-alert-copy"><strong>After-Hours Completion Mode (Past 10:00 PM)</strong> · <span class="muted">Outpatient bookings are closed. Finishing remaining 8:00 – 10:00 PM slot patients only until all are called and completed.</span></div>
             </section>
         @endif
 

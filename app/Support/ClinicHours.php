@@ -50,6 +50,28 @@ final class ClinicHours
         return self::isOpen() || self::isGraceWindow();
     }
 
+    public static function isOutpatientBookingOpen(): bool
+    {
+        return self::isOpen();
+    }
+
+    public static function isAfterHoursCheckupOnly(): bool
+    {
+        return ! self::isOpen();
+    }
+
+    public static function isAfterHoursCompletionWindow(): bool
+    {
+        $now = self::now();
+        return in_array($now->dayOfWeekIso, config('clinic.booking_days'), true)
+            && $now->hour >= 22;
+    }
+
+    public static function nextOpenDate(): string
+    {
+        return self::nextOpening()->toDateString();
+    }
+
     public static function nextOpening(): CarbonImmutable
     {
         $opening = self::now()->startOfDay()->setHour(8);
@@ -119,6 +141,8 @@ final class ClinicHours
         $targetDate = $date ?? $now->toDateString();
         $targetCarbon = CarbonImmutable::parse($targetDate, self::TIMEZONE);
         $isToday = $targetDate === $now->toDateString();
+        $isFutureDate = $targetDate > $now->toDateString();
+        $isBeforeTodayOpening = $isToday && $now->hour < 8;
         $isPastDate = $targetDate < $now->toDateString();
         $isSunday = $targetCarbon->isSunday();
         $clinicOpen = self::isOpen();
@@ -148,7 +172,7 @@ final class ClinicHours
                 'capacity' => self::SLOT_CAPACITY,
                 'is_past' => $isPast,
                 'is_full' => $isFull,
-                'is_available' => $clinicOpen && ! $isSunday && ! $isPast && ! $isFull,
+                'is_available' => ($isFutureDate || $isBeforeTodayOpening ? true : $clinicOpen) && ! $isSunday && ! $isPast && ! $isFull,
             ];
         }
 

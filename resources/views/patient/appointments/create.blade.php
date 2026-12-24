@@ -6,9 +6,15 @@
 
 @section('content')
     {{-- Booking page: patient selects visit type and one of 7 independent 2-hour slot windows (max 10 patients/window). --}}
-    @if (! $bookingOpen || (empty($timeSlots) && empty($availableWindows) && ($selectedDate ?? $today) === $today))
-        <section class="panel" role="status"><h2>{{ $bookingOpen ? 'No booking slots left today' : 'Bookings are closed' }}</h2><p class="muted">Please book on {{ $nextOpening->format('l, d M Y') }} from 8:00 AM. Bookings open Monday to Saturday, 8:00 AM–10:00 PM (Malaysia time). Each 2-hour slot accepts up to 10 patients independently.</p><a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}"><i data-lucide="eye" aria-hidden="true"></i> View my appointments</a></section>
-    @else
+    @if ($afterHoursCheckupOnly ?? false)
+        <section class="slim-alert-ribbon is-amber" role="status" style="margin-bottom:10px;">
+            <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+            <div class="slim-alert-copy">
+                <strong>Outpatient Bookings Closed (After 10:00 PM)</strong> ·
+                <span class="muted">Outpatient is open Mon–Sat, 8:00 AM – 10:00 PM. Advance Medical Checkup booking is open — auto-selected for <strong>{{ \Carbon\Carbon::parse($selectedDate)->format('D, d M Y') }}</strong> (1 day ahead, standard 2-hour slots).</span>
+            </div>
+        </section>
+    @endif
     <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
@@ -28,8 +34,10 @@
                     <div class="field">
                         <label for="service_type">Visit Type</label>
                         <select id="service_type" name="service_type" required>
-                            <option value="outpatient" @selected(($selectedServiceType ?? 'outpatient') === 'outpatient')>Outpatient Consultation</option>
-                            <option value="medical_checkup" @selected(($selectedServiceType ?? 'outpatient') === 'medical_checkup')>Medical Checkup (Full Screening)</option>
+                            @if ($outpatientBookingOpen ?? true)
+                                <option value="outpatient" @selected(($selectedServiceType ?? 'outpatient') === 'outpatient')>Outpatient Consultation</option>
+                            @endif
+                            <option value="medical_checkup" @selected(($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false))>Medical Checkup (Full Screening)</option>
                         </select>
                         <p class="muted" id="serviceFlowPreview"></p>
                     </div>
@@ -129,14 +137,16 @@
                         @endif
 
                         {{-- Hidden compatibility control for legacy arrival-time tests without cluttering patient booking UI. --}}
-                        <div hidden aria-hidden="true">
-                            <select id="appointment_time" class="booking-slot-select" name="appointment_time">
-                                <option value="">Use selected 2-hour window</option>
-                                @foreach ($timeSlots as $slot)
-                                    <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                        @if ($outpatientBookingOpen ?? true)
+                            <div hidden aria-hidden="true">
+                                <select id="appointment_time" class="booking-slot-select" name="appointment_time">
+                                    <option value="">Use selected 2-hour window</option>
+                                    @foreach ($timeSlots as $slot)
+                                        <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                     </div>
                 </aside>
             </div>
@@ -144,7 +154,6 @@
 
         <button class="btn btn-primary" type="submit"><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
     </form>
-    @endif
 
     <section class="panel" id="booking-closed-notice" hidden role="status"><h2>Bookings are closed</h2><p>Please return on the next clinic day from 8:00 AM (Malaysia time).</p></section>
     <script>
@@ -210,8 +219,9 @@
             const loadedWallTime = Date.now();
             const refreshSlots = () => {
                 const currentTime = serverNow + Math.max(performance.now() - loadedAt, Date.now() - loadedWallTime);
-                const closingTime = new Date(`${today}T23:00:00+08:00`).getTime();
-                if (currentTime >= closingTime && (!dateInput || dateInput.value === today)) {
+                const closingTime = new Date(`${today}T22:00:00+08:00`).getTime();
+                const isTodayOutpatient = (!dateInput || dateInput.value === today) && (!serviceTypeSelect || serviceTypeSelect.value === 'outpatient');
+                if (currentTime >= closingTime && isTodayOutpatient) {
                     if (slotSelect.form) slotSelect.form.hidden = true;
                     document.getElementById('booking-closed-notice').hidden = false;
                     slotSelect.disabled = true;

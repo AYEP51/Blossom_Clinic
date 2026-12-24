@@ -149,4 +149,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (change.type === 'characterData') colour(change.target.parentElement);
         else { colour(change.target); }
     })).observe(root, { childList: true, characterData: true, subtree: true });
+
+    const syncDateEmpty = (input) => {
+        input.dataset.emptyDate = input.value ? '0' : '1';
+    };
+    document.querySelectorAll('input[type="date"], input[type="month"]').forEach((input) => {
+        syncDateEmpty(input);
+        input.addEventListener('input', () => syncDateEmpty(input));
+        input.addEventListener('change', () => syncDateEmpty(input));
+    });
 });

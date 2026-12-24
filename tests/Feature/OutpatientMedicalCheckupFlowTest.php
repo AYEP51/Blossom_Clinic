@@ -1772,10 +1772,10 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertSee('width="96" height="32"', false);
         $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
             ->assertOk()
-            ->assertSee('Grace Window Active', false)
+            ->assertSee('After-Hours Completion Mode', false)
             ->assertSee('Recent Completed Consultations', false);
 
-        // 4. At 10:30 PM (22:30): remaining waiting visit auto-cancels, Staff & Doctor lists clear empty, edits & calls blocked.
+        // 4. At 10:30 PM (22:30): Staff IoT station shuts down cleanly, while Doctor CAN still finish remaining checked-in 20:00-22:00 patient past 10:30 PM!
         $this->travelTo(Carbon::create(2031, 8, 5, 22, 30, 0, 'Asia/Kuala_Lumpur'));
         $this->actingAs($staff)->getJson(route('staff.station.status'))
             ->assertOk()
@@ -1783,18 +1783,33 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertJsonPath('grace_window', false)
             ->assertJsonCount(0, 'today_bookings');
 
-        $this->assertSame('cancelled', $lastSlotVisit->fresh()->appointment_status);
-        $this->assertSame('Cancelled · missed call (clinic closed)', $lastSlotVisit->fresh()->careStatus());
+        $this->assertSame('waiting', $lastSlotVisit->fresh()->appointment_status);
         $this->assertNull(\Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('appointment_id'));
 
         $this->actingAs($staff)->postJson(route('staff.station.select'), ['appointment_id' => $lastSlotVisit->id])->assertStatus(409);
         $this->actingAs($staff)->postJson(route('staff.vital-signs.save', $lastSlotVisit), ['temperature_c' => 36.6])->assertStatus(409);
+
+        // Doctor still sees the remaining 8-10 PM patient in After-Hours Completion Mode and finishes them cleanly at 22:45.
+        $this->travelTo(Carbon::create(2031, 8, 5, 22, 45, 0, 'Asia/Kuala_Lumpur'));
         $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
             ->assertOk()
-            ->assertSee('Clinic Operations Closed (10:30 PM', false);
+            ->assertSee('After-Hours Completion Mode', false);
+        $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))
+            ->assertRedirect(route('doctor.queue.show', $lastSlotVisit->queue));
+        $this->actingAs($doctorUser)->post(route('doctor.appointments.complete', $lastSlotVisit), [
+            'diagnosis' => 'Executive Health Screening Completed',
+            'treatment' => 'Balanced diet and hydration',
+            'medicine' => 'Multivitamin Daily',
+            'consultation_fee' => 150,
+        ])->assertRedirect(route('doctor.queue.index'));
+
+        // Once the last 8-10 PM patient is completed, Doctor enters closed state until 8:00 AM.
+        $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
+            ->assertOk()
+            ->assertSee('Clinic Operations Closed (After 10:00 PM', false);
         $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))
             ->assertRedirect(route('doctor.queue.index'))
-            ->assertSessionHas('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Queue calling resumes at 8:00 AM.');
+            ->assertSessionHas('status', 'All 8:00 – 10:00 PM patients are completed. Clinic operations resume at 8:00 AM.');
 
         $this->travelBack();
     }

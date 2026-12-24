@@ -432,7 +432,7 @@ class BlossomClinicFlowTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2031-02-09 10:00:00'));
         $user = User::where('email', 'patient.blossom@gmail.com')->firstOrFail();
         $this->actingAs($user)->get(route('patient.appointments.create'))
-            ->assertOk()->assertSee('Bookings are closed');
+            ->assertOk()->assertSee('Outpatient Bookings Closed')->assertDontSee('value="outpatient"', false);
         $this->post(route('patient.appointments.store'), [
             'appointment_time' => '12:00', 'symptom_details' => ['Headache'],
         ])->assertSessionHasErrors('appointment_time');
@@ -460,7 +460,7 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->travelTo(\Carbon\Carbon::parse('2031-02-10 22:05:00'));
         $this->get(route('patient.appointments.create'))
-            ->assertOk()->assertSee('Bookings are closed');
+            ->assertOk()->assertSee('Outpatient Bookings Closed')->assertDontSee('value="outpatient"', false);
         $this->post(route('patient.appointments.store'), [
             'appointment_time' => '21:30',
             'symptom_details' => ['Headache'],

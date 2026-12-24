@@ -28,8 +28,8 @@ class DoctorController extends Controller
         $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->query('service_type')
             : null;
-        $operationsOpen = ClinicHours::isOperationsOpen();
-        $isGraceWindow = ClinicHours::isGraceWindow();
+        $isClinicOpen = ClinicHours::isOpen();
+        $isAfterHoursFinish = ClinicHours::isAfterHoursCompletionWindow();
 
         // Single query for doctor's own visits + unassigned clinic pool (eliminates duplicate Supabase fetch).
         $analyticsAppointments = Appointment::query()
@@ -49,7 +49,7 @@ class DoctorController extends Controller
         $todayAppointments = $appointments->filter(fn ($appointment) => $appointment->appointment_date->toDateString() === $todayDate
             && $appointment->appointment_status !== 'cancelled');
 
-        $waitingQueues = $operationsOpen
+        $waitingQueues = ($isClinicOpen || $isAfterHoursFinish)
             ? ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->whereDate('appointment_date', $todayDate)
                     ->where('appointment_status', '!=', 'cancelled')
@@ -61,17 +61,21 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->get()
-                ->filter(function ($q) use ($klNow, $isGraceWindow) {
+                ->filter(function ($q) use ($klNow, $isAfterHoursFinish) {
+                    if ($isAfterHoursFinish) {
+                        return $q->appointment->resolvedSlotWindow() === '20:00-22:00';
+                    }
                     if (in_array($q->queue_status, ['called', 'in_consultation'], true)) {
                         return true;
-                    }
-                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
-                        return false;
                     }
                     return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
                 })
                 ->values()
             : collect();
+
+        $hasRemainingEveningQueue = $isAfterHoursFinish && $waitingQueues->isNotEmpty();
+        $operationsOpen = $isClinicOpen || $hasRemainingEveningQueue;
+        $isGraceWindow = $hasRemainingEveningQueue;
 
         $filteredWaitingQueues = $serviceType
             ? $waitingQueues->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values()
@@ -206,6 +210,7 @@ class DoctorController extends Controller
             'recentCompleted' => $recentCompleted,
             'operationsOpen' => $operationsOpen,
             'isGraceWindow' => $isGraceWindow,
+            'isAfterHoursFinish' => $hasRemainingEveningQueue,
         ]);
     }
 
@@ -273,10 +278,10 @@ class DoctorController extends Controller
 
         $klNow = ClinicHours::now();
         $todayDate = $klNow->toDateString();
-        $operationsOpen = ClinicHours::isOperationsOpen();
-        $isGraceWindow = ClinicHours::isGraceWindow();
+        $isClinicOpen = ClinicHours::isOpen();
+        $isAfterHoursFinish = ClinicHours::isAfterHoursCompletionWindow();
 
-        $allWaiting = $operationsOpen
+        $allWaiting = ($isClinicOpen || $isAfterHoursFinish)
             ? ClinicQueue::whereHas('appointment', fn ($query) => $query
                     ->whereDate('appointment_date', $todayDate)
                     ->where('appointment_status', '!=', 'cancelled')
@@ -289,17 +294,21 @@ class DoctorController extends Controller
                 ->orderBy('check_in_time')
                 ->orderBy('id')
                 ->get()
-                ->filter(function ($q) use ($klNow, $isGraceWindow) {
+                ->filter(function ($q) use ($klNow, $isAfterHoursFinish) {
+                    if ($isAfterHoursFinish) {
+                        return $q->appointment->resolvedSlotWindow() === '20:00-22:00';
+                    }
                     if (in_array($q->queue_status, ['called', 'in_consultation'], true)) {
                         return true;
-                    }
-                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
-                        return false;
                     }
                     return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
                 })
                 ->values()
             : collect();
+
+        $hasRemainingEveningQueue = $isAfterHoursFinish && $allWaiting->isNotEmpty();
+        $operationsOpen = $isClinicOpen || $hasRemainingEveningQueue;
+        $isGraceWindow = $hasRemainingEveningQueue;
 
         $waitingQueues = $allWaiting
             ->when($serviceType, fn ($items) => $items->filter(fn ($q) => ($q->appointment->service_type ?? 'outpatient') === $serviceType)->values())
@@ -329,6 +338,7 @@ class DoctorController extends Controller
             'search' => $search,
             'operationsOpen' => $operationsOpen,
             'isGraceWindow' => $isGraceWindow,
+            'isAfterHoursFinish' => $hasRemainingEveningQueue,
         ]);
     }
 
@@ -339,14 +349,17 @@ class DoctorController extends Controller
         $clinicQueue->load(['appointment.patient', 'appointment.payment', 'appointment.medicalRecord', 'appointment.screening']);
 
         abort_if($clinicQueue->appointment->doctor_id && $clinicQueue->appointment->doctor_id !== $doctor->id, 403);
+        $eveningFinish = $this->isEveningFinishEligible($clinicQueue->appointment);
+        $canOperate = ClinicHours::isOpen() || ($eveningFinish && in_array($clinicQueue->queue_status, ['waiting', 'called', 'in_consultation'], true));
 
         return view('doctor.queue.show', [
             'doctor' => $doctor,
             'queue' => $clinicQueue,
             'appointment' => $clinicQueue->appointment,
             'record' => $clinicQueue->appointment->medicalRecord,
-            'operationsOpen' => ClinicHours::isOperationsOpen(),
-            'isGraceWindow' => ClinicHours::isGraceWindow(),
+            'operationsOpen' => $canOperate,
+            'isGraceWindow' => $eveningFinish,
+            'isAfterHoursFinish' => $eveningFinish,
         ]);
     }
 
@@ -411,8 +424,8 @@ class DoctorController extends Controller
     {
         $doctor = $this->doctor();
         abort_if($appointment->doctor_id && $appointment->doctor_id !== $doctor->id, 403);
-        if (! ClinicHours::isOperationsOpen()) {
-            return back()->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Editing resumes at 8:00 AM.');
+        if (! ClinicHours::isOpen() && ! $this->isEveningFinishEligible($appointment)) {
+            return back()->with('status', 'Clinic operations are closed until 8:00 AM.');
         }
         ScreeningEditor::saveFromRequest($request, $appointment);
 
@@ -423,17 +436,18 @@ class DoctorController extends Controller
     {
         // Call next patient: assigns the next waiting queue (FCFS, optionally filtered by visit type) and opens its area.
         app(ClinicNoShowService::class)->expireDue();
-        if (! ClinicHours::isOperationsOpen()) {
+        $isClinicOpen = ClinicHours::isOpen();
+        $isAfterHoursFinish = ClinicHours::isAfterHoursCompletionWindow();
+        if (! $isClinicOpen && ! $isAfterHoursFinish) {
             return redirect()->route('doctor.queue.index')
-                ->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Queue calling resumes at 8:00 AM.');
+                ->with('status', 'Clinic operations are closed until 8:00 AM.');
         }
-        $isGraceWindow = ClinicHours::isGraceWindow();
         $doctor = $this->doctor();
         $serviceType = in_array($request->input('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->input('service_type')
             : null;
 
-        $result = DB::transaction(function () use ($doctor, $serviceType, $isGraceWindow) {
+        $result = DB::transaction(function () use ($doctor, $serviceType, $isAfterHoursFinish) {
             Doctor::whereKey($doctor->id)->lockForUpdate()->first();
 
             $klNow = ClinicHours::now();
@@ -461,9 +475,9 @@ class DoctorController extends Controller
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
-                ->filter(function ($q) use ($klNow, $isGraceWindow) {
-                    if ($isGraceWindow && $q->appointment->resolvedSlotWindow() !== '20:00-22:00') {
-                        return false;
+                ->filter(function ($q) use ($klNow, $isAfterHoursFinish) {
+                    if ($isAfterHoursFinish) {
+                        return $q->appointment->resolvedSlotWindow() === '20:00-22:00';
                     }
                     return $klNow->lt($q->appointment->checkInDeadline()->addMinutes(30));
                 });
@@ -494,6 +508,9 @@ class DoctorController extends Controller
         }
 
         if ($result['status'] === 'empty') {
+            if ($isAfterHoursFinish) {
+                return redirect()->route('doctor.queue.index')->with('status', 'All 8:00 – 10:00 PM patients are completed. Clinic operations resume at 8:00 AM.');
+            }
             $label = $serviceType === 'medical_checkup' ? 'Medical Checkup' : ($serviceType === 'outpatient' ? 'Outpatient' : 'waiting');
             return redirect()->route('doctor.queue.index')->with('status', "There are no {$label} patients waiting right now.");
         }
@@ -509,9 +526,9 @@ class DoctorController extends Controller
         $doctor = $this->doctor();
 
         abort_if($appointment->doctor_id !== $doctor->id, 403);
-        if (! ClinicHours::isOperationsOpen()) {
+        if (! ClinicHours::isOpen() && ! $this->isEveningFinishEligible($appointment)) {
             return redirect()->route('doctor.queue.index')
-                ->with('status', 'Clinic operations are closed (10:30 PM – 8:00 AM). Consultations resume at 8:00 AM.');
+                ->with('status', 'Clinic operations are closed until 8:00 AM.');
         }
 
         $validated = $request->validate([
@@ -686,6 +703,13 @@ class DoctorController extends Controller
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . basename($filename);
+    }
+
+    private function isEveningFinishEligible(Appointment $appointment): bool
+    {
+        return ClinicHours::isAfterHoursCompletionWindow()
+            && $appointment->appointment_date->isToday()
+            && $appointment->resolvedSlotWindow() === '20:00-22:00';
     }
 
     private function idSearch(?string $search): ?string

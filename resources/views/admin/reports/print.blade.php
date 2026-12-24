@@ -10,6 +10,15 @@
         .print-page { width: 100%; max-width: 960px; margin: 0 auto; padding: 18px; }
         .print-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
         .print-toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        @media (max-width: 767px) {
+            .print-page { padding: 10px; }
+            .print-toolbar { gap: 6px; margin-bottom: 8px; }
+            .print-toolbar-group { gap: 6px; }
+            .print-toolbar .btn,
+            summary.btn { padding: 6px 11px; font-size: 12px; gap: 5px; border-radius: 999px; min-height: 32px; }
+            .print-toolbar .btn svg,
+            summary.btn svg { width: 14px; height: 14px; }
+        }
         @media print {
             body { background: #ffffff !important; }
             .print-toolbar, .no-print { display: none !important; }

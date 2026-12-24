@@ -87,11 +87,15 @@ class PatientController extends Controller
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
         $today = today()->toDateString();
+        $outpatientOpen = ClinicHours::isOutpatientBookingOpen();
+        $afterHoursCheckupOnly = ! $outpatientOpen;
+        $nextOpenDate = ClinicHours::nextOpenDate();
+        $minDate = $afterHoursCheckupOnly ? $nextOpenDate : $today;
         $maxDate = today()->addDays(30)->toDateString();
         $rawDate = trim((string) $request->query('date', ''));
-        $selectedDate = (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) && $rawDate >= $today && $rawDate <= $maxDate)
+        $selectedDate = (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) && $rawDate >= $minDate && $rawDate <= $maxDate)
             ? $rawDate
-            : $today;
+            : $minDate;
 
         $bookedSlots = Appointment::whereNotNull('active_slot_key')
             ->whereDate('appointment_date', today())
@@ -103,23 +107,30 @@ class PatientController extends Controller
         $slotWindows = ClinicHours::slotWindowSummary($selectedDate);
         $availableWindows = ClinicHours::availableSlotWindows($selectedDate);
         $selectedDateIsSunday = \Carbon\Carbon::parse($selectedDate, ClinicHours::TIMEZONE)->isSunday();
-        $selectedServiceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
-            ? $request->query('service_type')
-            : old('service_type', 'outpatient');
+        $selectedServiceType = $afterHoursCheckupOnly
+            ? 'medical_checkup'
+            : (in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+                ? $request->query('service_type')
+                : old('service_type', 'outpatient'));
 
         return view('patient.appointments.create', [
-            'bookingOpen' => ClinicHours::isOpen(),
+            'bookingOpen' => true,
+            'outpatientBookingOpen' => $outpatientOpen,
+            'afterHoursCheckupOnly' => $afterHoursCheckupOnly,
+            'nextOpenDate' => $nextOpenDate,
             'nextOpening' => ClinicHours::nextOpening(),
             'patient' => $this->patient(),
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
-            'timeSlots' => array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all())),
+            'timeSlots' => $outpatientOpen
+                ? array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all()))
+                : [],
             'bookedSlots' => $bookedSlots,
             'slotWindows' => $slotWindows,
             'availableWindows' => $availableWindows,
             'selectedServiceType' => $selectedServiceType,
             'selectedDate' => $selectedDate,
             'selectedDateIsSunday' => $selectedDateIsSunday,
-            'minDate' => $today,
+            'minDate' => $minDate,
             'maxDate' => $maxDate,
             'today' => $today,
         ]);
@@ -146,17 +157,24 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
-        if (! ClinicHours::isOpen()) {
-            return back()->withErrors(['appointment_time' => 'Bookings are closed. Please book during clinic hours, Monday to Saturday, 8:00 AM–11:00 PM (Malaysia time).']);
+        $outpatientOpen = ClinicHours::isOutpatientBookingOpen();
+        $requestedService = $request->input('service_type');
+        if (! $outpatientOpen && $requestedService !== 'medical_checkup') {
+            return back()
+                ->withErrors(['appointment_time' => 'Outpatient bookings are closed (available Monday to Saturday, 8:00 AM–10:00 PM). Please book an advance Medical Checkup for the next clinic day instead.'])
+                ->withInput();
         }
+
         // Appointment booking function: reserves a Mon-Sat 2-hour window (max 10 patients independently per window) or legacy exact slot.
         $today = today()->toDateString();
+        $nextOpenDate = ClinicHours::nextOpenDate();
+        $minAllowedDate = $outpatientOpen ? $today : $nextOpenDate;
         $maxDate = today()->addDays(30)->toDateString();
         $hasSlotWindow = $request->filled('slot_window');
 
         $rules = [
             'service_type' => ['nullable', Rule::in(['outpatient', 'medical_checkup'])],
-            'appointment_date' => ['nullable', 'date', "after_or_equal:{$today}", "before_or_equal:{$maxDate}"],
+            'appointment_date' => ['nullable', 'date', "after_or_equal:{$minAllowedDate}", "before_or_equal:{$maxDate}"],
             'symptom_details' => ['required', 'array', 'min:1'],
             'symptom_details.*' => ['string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:255'],
@@ -172,12 +190,14 @@ class PatientController extends Controller
 
         app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
 
-        $bookingDate = $validated['appointment_date'] ?? $today;
+        $serviceType = $validated['service_type'] ?? ($outpatientOpen ? 'outpatient' : 'medical_checkup');
+        $bookingDate = $validated['appointment_date'] ?? ($outpatientOpen ? $today : $nextOpenDate);
+        if (! $outpatientOpen && $bookingDate < $nextOpenDate) {
+            return back()->withErrors(['appointment_date' => 'After 10:00 PM, Medical Checkup bookings must be scheduled for the next open clinic day or later.'])->withInput();
+        }
         if (\Carbon\Carbon::parse($bookingDate, ClinicHours::TIMEZONE)->isSunday()) {
             return back()->withErrors(['appointment_date' => 'Clinic is closed on Sundays. Please choose a Monday to Saturday date.'])->withInput();
         }
-
-        $serviceType = $validated['service_type'] ?? 'outpatient';
         $slotWindow = $hasSlotWindow
             ? $validated['slot_window']
             : ClinicHours::windowForTime($validated['appointment_time']);

@@ -73,36 +73,38 @@ class ClinicNoShowService
             $cancelled += (int) $this->cancelMissedSessionById((int) $id);
         }
 
-        // 2. Enforce 30-minute post-slot grace window for EVERY 2-hour slot today (e.g. 08-10 expires at 10:30, 10-12 at 12:30, 20-22 at 22:30).
-        if ($klNow->hour < 22 || ($klNow->hour === 22 && $klNow->minute < 30)) {
-            $expiredSlotIds = Appointment::query()
+        // 2. Enforce 30-minute post-slot grace window for earlier 2-hour slots today (exclude 20:00-22:00 so doctor can finish past 10:00 PM).
+        $expiredSlotIds = Appointment::query()
+            ->whereDate('appointment_date', $today)
+            ->where('appointment_status', 'waiting')
+            ->whereHas('queue', fn ($q) => $q->where('queue_status', 'waiting'))
+            ->orderBy('id')
+            ->limit(100)
+            ->get(['id', 'appointment_date', 'slot_window', 'appointment_time'])
+            ->filter(fn (Appointment $a) => $a->resolvedSlotWindow() !== '20:00-22:00' && $klNow->gte($a->checkInDeadline()->addMinutes(30)))
+            ->pluck('id');
+
+        foreach ($expiredSlotIds as $id) {
+            $cancelled += (int) $this->cancelMissedSessionById((int) $id);
+        }
+
+        // 3. At/after 22:00 MYT: cancel un-scanned awaiting bookings (zero new entries after 10 PM).
+        //    Keep already checked-in 20:00-22:00 patients alive so Doctor can finish calling & completing them past 10:00/10:30 PM.
+        if ($klNow->hour >= 22) {
+            $awaitingIds = Appointment::query()
                 ->whereDate('appointment_date', $today)
-                ->where('appointment_status', 'waiting')
-                ->whereHas('queue', fn ($q) => $q->where('queue_status', 'waiting'))
+                ->where('appointment_status', 'awaiting_qr_scan')
                 ->orderBy('id')
                 ->limit(100)
-                ->get(['id', 'appointment_date', 'slot_window', 'appointment_time'])
-                ->filter(fn (Appointment $a) => $klNow->gte($a->checkInDeadline()->addMinutes(30)))
                 ->pluck('id');
 
-            foreach ($expiredSlotIds as $id) {
+            foreach ($awaitingIds as $id) {
                 $cancelled += (int) $this->cancelMissedSessionById((int) $id);
             }
         }
 
-        // 3. At/after 22:30 MYT: close all remaining today's active/waiting visits and clear IoT station patient.
+        // 4. At/after 22:30 MYT: clear IoT hardware station so Staff station shuts down cleanly at 10:30 PM.
         if ($klNow->hour > 22 || ($klNow->hour === 22 && $klNow->minute >= 30)) {
-            $todayLeftoverIds = Appointment::query()
-                ->whereDate('appointment_date', $today)
-                ->whereIn('appointment_status', ['awaiting_qr_scan', 'waiting', 'called', 'in_consultation'])
-                ->orderBy('id')
-                ->limit(100)
-                ->pluck('id');
-
-            foreach ($todayLeftoverIds as $id) {
-                $cancelled += (int) $this->cancelMissedSessionById((int) $id);
-            }
-
             if (DB::getSchemaBuilder()->hasTable('iot_stations')) {
                 DB::table('iot_stations')->where('id', 1)
                     ->where(function ($q) {

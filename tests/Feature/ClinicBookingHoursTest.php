@@ -17,10 +17,30 @@ class ClinicBookingHoursTest extends TestCase
         $this->actingAs($user);
         foreach (['2031-02-04 22:00:00', '2031-02-04 22:29:59', '2031-02-04 22:30:00', '2031-02-04 23:59:59', '2031-02-05 00:00:00', '2031-02-05 07:59:59', '2031-02-09 12:00:00'] as $time) {
             $this->travelTo(Carbon::parse($time, ClinicHours::TIMEZONE));
-            $this->get(route('patient.appointments.create'))->assertOk()->assertSee('Bookings are closed')->assertDontSee('id="appointment_time"', false);
+            $this->get(route('patient.appointments.create'))
+                ->assertOk()
+                ->assertSee('Outpatient Bookings Closed')
+                ->assertDontSee('value="outpatient"', false)
+                ->assertSee('value="medical_checkup"', false)
+                ->assertDontSee('id="appointment_time"', false);
             $this->post(route('patient.appointments.store'), ['appointment_time' => '09:00', 'symptom_details' => ['Fever']])->assertSessionHasErrors('appointment_time');
+            $this->post(route('patient.appointments.store'), ['service_type' => 'outpatient', 'slot_window' => '08:00-10:00', 'symptom_details' => ['Fever']])->assertSessionHasErrors('appointment_time');
         }
         $this->assertDatabaseCount('appointments', 0);
+
+        // After 10:00 PM (Tue 22:15), advance Medical Checkup booking for next open day (Wed 2031-02-05) succeeds.
+        $this->travelTo(Carbon::parse('2031-02-04 22:15:00', ClinicHours::TIMEZONE));
+        $this->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '08:00-10:00',
+            'symptom_details' => ['Fatigue'],
+        ])->assertRedirect();
+        $this->assertDatabaseHas('appointments', [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05 00:00:00',
+            'slot_window' => '08:00-10:00',
+        ]);
         $this->travelBack();
     }
 

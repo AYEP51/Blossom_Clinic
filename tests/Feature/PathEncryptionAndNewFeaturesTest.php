@@ -311,4 +311,107 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertSee('Medication &amp; Dosage', false)
             ->assertSee('Clinical &amp; Medication Section', false);
     }
+
+    public function test_after_10pm_auto_medical_checkup_advance_booking_and_doctor_finishes_evening_queue(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 22:15:00', ClinicHours::TIMEZONE));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Late Night Booker',
+            'ic_number' => '990101-10-8877',
+            'phone_number' => '012-7778899',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // 1. After 10 PM: booking page stays open, auto-selects Medical Checkup & tomorrow (1 day ahead), hides Outpatient.
+        $this->actingAs($patientUser)
+            ->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('Outpatient Bookings Closed (After 10:00 PM)', false)
+            ->assertDontSee('value="outpatient"', false)
+            ->assertSee('value="medical_checkup"', false)
+            ->assertSee('value="2031-02-06"', false);
+
+        // Outpatient POST after 10 PM rejected; Medical Checkup for today rejected; Medical Checkup for tomorrow succeeds.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'outpatient',
+            'appointment_date' => '2031-02-06',
+            'slot_window' => '08:00-10:00',
+            'symptom_details' => ['Fever'],
+        ])->assertSessionHasErrors('appointment_time');
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '20:00-22:00',
+            'symptom_details' => ['Fatigue'],
+        ])->assertSessionHasErrors('appointment_date');
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-06',
+            'slot_window' => '10:00-12:00',
+            'symptom_details' => ['Fatigue'],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('appointments', [
+            'patient_id' => $patient->id,
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-06 00:00:00',
+            'slot_window' => '10:00-12:00',
+        ]);
+
+        // 2. Doctor at 22:45 (past 10:30 PM) can finish remaining checked-in 20:00-22:00 outpatient queue, then closes cleanly.
+        $this->travelTo(Carbon::parse('2031-02-05 22:45:00', ClinicHours::TIMEZONE));
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Night Shift',
+            'specialization' => 'General Practice',
+            'phone_number' => '012-9990001',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $eveningVisit = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '20:00:00',
+            'slot_window' => '20:00-22:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+            'symptom_details' => ['Cough'],
+        ]);
+        $eveningQueue = ClinicQueue::create([
+            'appointment_id' => $eveningVisit->id,
+            'queue_number' => 'A009',
+            'queue_status' => 'waiting',
+            'check_in_time' => Carbon::parse('2031-02-05 20:10:00', ClinicHours::TIMEZONE),
+        ]);
+
+        app(ClinicNoShowService::class)->expireDue(true);
+        $this->assertSame('waiting', $eveningVisit->fresh()->appointment_status);
+
+        $this->actingAs($doctorUser)->get(route('doctor.queue.index'))
+            ->assertOk()
+            ->assertSee('After-Hours Completion Mode', false)
+            ->assertSee('A009', false);
+
+        $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))
+            ->assertRedirect(route('doctor.queue.show', $eveningQueue));
+
+        $this->actingAs($doctorUser)->post(route('doctor.appointments.complete', $eveningVisit), [
+            'diagnosis' => 'Mild cough',
+            'treatment' => 'Warm fluids and rest',
+            'medicine' => 'Cough Syrup',
+            'consultation_fee' => 80,
+        ])->assertRedirect(route('doctor.queue.index'));
+
+        $this->actingAs($doctorUser)->post(route('doctor.queue.call-next'))
+            ->assertRedirect(route('doctor.queue.index'))
+            ->assertSessionHas('status', 'All 8:00 – 10:00 PM patients are completed. Clinic operations resume at 8:00 AM.');
+
+        $this->travelBack();
+    }
 }

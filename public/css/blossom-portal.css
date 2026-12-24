@@ -1822,8 +1822,8 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
         flex-direction:column!important;
     }
     .clinic-portal .sidebar-heading{padding-bottom:8px!important;margin-bottom:4px!important}
-    .clinic-portal .nav-list{gap:2px!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
-    .clinic-portal .nav-link{min-height:34px!important;padding:6px 10px!important;font-size:.8rem!important;margin:0!important;border-radius:10px!important}
+    .clinic-portal .nav-list{gap:2px!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;align-content:start!important;grid-auto-rows:max-content!important}
+    .clinic-portal .nav-link{height:auto!important;min-height:36px!important;padding:7px 11px!important;font-size:.8rem!important;margin:0!important;border-radius:10px!important}
     .clinic-portal .sidebar-footer-card,
     .clinic-portal .sidebar-blossom-motif{display:none!important}
     .clinic-portal .sidebar-logout-form{margin-top:auto!important;padding-top:6px!important;border-top:1px solid #f2dce7!important;flex:0 0 auto!important}
@@ -1912,6 +1912,7 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     }
     .clinic-portal .search-input-wrap > input,
     .clinic-portal .search-form .search-input-wrap > input,
+    .clinic-portal .search-form .search-input-wrap > input:not([type=checkbox]):not([type=radio]):not([type=file]),
     .clinic-portal .search-form input[data-instant-search]{
         height:34px!important;
         min-height:34px!important;
@@ -1922,6 +1923,15 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
         border-radius:9px!important;
         box-sizing:border-box!important;
         flex:0 0 auto!important;
+    }
+    .clinic-portal .search-form.expense-search > select[name="category"]{
+        grid-column:1 / -1!important;
+    }
+    .clinic-portal input:is([type="date"],[type="month"])[data-empty-date="1"]::before{
+        content:attr(aria-label);
+        color:#8c6e7d;
+        font-size:.74rem;
+        margin-right:4px;
     }
 
     /* 3. Fix iOS Safari date/month inputs protruding past card borders */
