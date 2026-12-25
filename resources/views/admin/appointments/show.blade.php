@@ -136,15 +136,4 @@
             </div>
         </section>
     @endif
-
-    <section class="panel panel-slim" style="margin-top:16px;">
-        <div class="panel-title">
-            <h2>Edit Vital Signs &amp; Clinical Screening Data</h2>
-            <span class="status-pill pill-compact">Admin Correction</span>
-        </div>
-        @include('partials.screening-edit-form', [
-            'appointment' => $appointment,
-            'actionUrl' => route('admin.appointments.screening.update', $appointment),
-        ])
-    </section>
 @endsection

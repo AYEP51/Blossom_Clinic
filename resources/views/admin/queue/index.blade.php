@@ -51,6 +51,7 @@
                             <th>Room</th>
                             <th>Check-In</th>
                             <th>Status</th>
+                            <th>Payment</th>
                             <th>Total</th>
                             <th>Actions</th>
                         </tr>
@@ -78,9 +79,10 @@
                                         <span class="status-pill pill-compact">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
                                     @endif
                                 </td>
+                                <td><span class="status-pill pill-compact {{ ($queue->appointment?->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($queue->appointment?->payment?->payment_status ?? 'pending') }}</span></td>
                                 <td>{{ $row['totalQueues'] }} records<br><span class="muted">{{ $row['completedQueues'] }} done</span></td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.patients.show', $patient) }}" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.queue.show', $queue) }}" title="View Queue" aria-label="View Queue"><i data-lucide="eye" aria-hidden="true"></i></a>
                                     <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.queue.edit', $queue) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}" onsubmit="return confirm('Are you sure you want to permanently delete this queue detail?')">
                                         @csrf
@@ -90,7 +92,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr data-empty-row><td colspan="9">No queue records matched your search.</td></tr>
+                            <tr data-empty-row><td colspan="10">No queue records matched your search.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

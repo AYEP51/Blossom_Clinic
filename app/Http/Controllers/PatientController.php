@@ -136,6 +136,16 @@ class PatientController extends Controller
         ]);
     }
 
+    public function showAppointment(Appointment $appointment)
+    {
+        $this->authorizePatientAppointment($appointment);
+        $appointment->load(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening']);
+
+        return view('patient.appointments.show', [
+            'appointment' => $appointment,
+        ]);
+    }
+
     public function appointments(Request $request)
     {
         // My appointment page: lists booking records with Pay or Queue action.

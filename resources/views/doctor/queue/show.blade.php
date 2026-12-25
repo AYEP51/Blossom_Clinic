@@ -156,17 +156,12 @@
         @endif
 
         <section class="panel panel-slim">
-            <details>
-                <summary class="btn btn-secondary btn-small" style="display:inline-flex;cursor:pointer;list-style:none;">
+            <div class="panel-title" style="margin-bottom:0;">
+                <h2 style="margin:0;font-size:.86rem;">Vital Signs &amp; Screening Data</h2>
+                <a class="btn btn-secondary btn-compact" href="{{ route('doctor.appointments.screening.edit', ['appointment' => $appointment, 'from' => 'queue']) }}">
                     <i data-lucide="file-pen-line" aria-hidden="true"></i> Edit Vital Signs &amp; Screening Data
-                </summary>
-                <div style="margin-top:12px;">
-                    @include('partials.screening-edit-form', [
-                        'appointment' => $appointment,
-                        'actionUrl' => route('doctor.appointments.screening.update', $appointment),
-                    ])
-                </div>
-            </details>
+                </a>
+            </div>
         </section>
 
         <section class="panel panel-slim">

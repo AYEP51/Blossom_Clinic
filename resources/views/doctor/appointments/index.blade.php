@@ -90,83 +90,46 @@
                     <table class="data-table compact-table table-slim-aligned">
                         <thead>
                             <tr>
+                                <th>Date / Slot</th>
                                 <th>Patient ID</th>
                                 <th>Patient</th>
-                                <th>Date Range</th>
-                                <th>Appointments</th>
-                                <th>Latest Queue</th>
-                                <th>Latest Status</th>
-                                <th>Details</th>
+                                <th>Temp</th>
+                                <th>Queue</th>
+                                <th>Status</th>
+                                <th>Fee &amp; Payment</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($section['rows'] as $row)
-                                @php
-                                    $patient = $row['patient'];
-                                    $latest = $row['latest'];
-                                @endphp
+                            @php($flatAppointments = $section['rows']->flatMap(fn ($row) => $row['appointments'])->values())
+                            @forelse ($flatAppointments as $appointment)
                                 <tr>
-                                    <td><strong>#{{ $patient->id }}</strong></td>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                    <td><strong>#{{ $appointment->patient->id }}</strong></td>
                                     <td>
-                                        <strong>{{ $patient->patient_name }}</strong><br>
-                                        <span class="muted">{{ $patient->ic_number }} &middot; {{ $patient->phone_number }}</span>
+                                        <strong>{{ $appointment->patient->patient_name }}</strong><br>
+                                        <span class="muted">{{ $appointment->patient->ic_number }} &middot; {{ $appointment->patient->phone_number }}</span>
                                     </td>
-                                    <td class="nowrap-cell">{{ $row['dateRange'] }}</td>
-                                    <td class="nowrap-cell">{{ $row['appointments']->count() }} records</td>
-                                    <td class="nowrap-cell"><strong>{{ $latest->queue?->queue_number ?? 'Pending' }}</strong></td>
-                                    <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $latest->careStatus() }}</span></td>
-                                    <td>
-                                        <details class="row-details">
-                                            <summary class="btn btn-secondary btn-small btn-icon-only" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></summary>
-                                            <div class="row-details-panel wide-details">
-                                                <div class="table-wrap">
-                                                    <table class="data-table compact-table table-slim-aligned">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Date / Slot</th>
-                                                                <th>Visit Type</th>
-                                                                <th>Temp</th>
-                                                                <th>Symptoms</th>
-                                                                <th>Queue</th>
-                                                                <th>Status</th>
-                                                                <th>Fee &amp; Payment</th>
-                                                                <th>Action</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach ($row['appointments'] as $appointment)
-                                                                <tr>
-                                                                    <td class="nowrap-cell">{{ $appointment->appointment_date->format('d M Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
-                                                                    <td><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
-                                                                    <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
-                                                                    <td>{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                                                    <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                                    <td><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
-                                                                    <td>
-                                                                        @if ($appointment->payment)
-                                                                            <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong> ({{ $appointment->payment->payment_status }})
-                                                                        @else
-                                                                            pending
-                                                                        @endif
-                                                                    </td>
-                                                                    <td>
-                                                                        @if ($appointment->queue)
-                                                                            <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $appointment->queue) }}" title="Queue / Edit" aria-label="Queue / Edit"><i data-lucide="file-pen-line" aria-hidden="true"></i></a>
-                                                                        @else
-                                                                            <span class="muted">No queue</span>
-                                                                        @endif
-                                                                    </td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </details>
+                                    <td>{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
+                                    <td class="nowrap-cell">
+                                        @if ($appointment->payment)
+                                            <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong> <span class="muted">({{ $appointment->payment->payment_status }})</span>
+                                        @else
+                                            <span class="muted">pending</span>
+                                        @endif
+                                    </td>
+                                    <td class="action-bar nowrap-cell">
+                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.appointments.show', $appointment) }}" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.appointments.screening.edit', $appointment) }}" title="Edit Screening" aria-label="Edit Screening"><i data-lucide="pencil" aria-hidden="true"></i></a>
+                                        @if ($appointment->queue)
+                                            <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $appointment->queue) }}" title="Consultation Area" aria-label="Consultation Area"><i data-lucide="file-pen-line" aria-hidden="true"></i></a>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7">No matching {{ strtolower($section['title']) }}.</td></tr>
+                                <tr><td colspan="8">No matching {{ strtolower($section['title']) }}.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

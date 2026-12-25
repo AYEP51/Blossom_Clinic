@@ -248,36 +248,109 @@ class AuthController extends Controller
     }
 
     public function sendResetLink(Request $request)
-{
-    $request->merge(['email'=>strtolower(trim((string)$request->input('email')))]);
-    // Forgot password code: creates a 6-digit reset code for the registered email.
-    $validated = $request->validate([
-        'email' => ['required', 'string', 'email:rfc', 'not_regex:/[\x00-\x1F\x7F]/', 'exists:users,email'],
-    ], $this->validationMessages());
+    {
+        $email = Str::lower(trim((string) $request->input('email')));
+        $request->merge(['email' => $email]);
 
-    $code = (string) random_int(100000, 999999);
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'max:255', 'email:rfc', 'not_regex:/[\x00-\x1F\x7F]/'],
+        ], $this->validationMessages());
 
-    DB::table('password_reset_tokens')->updateOrInsert(
-        ['email' => $validated['email']],
-        [
-            'token' => Hash::make($code),
-            'created_at' => now(),
-        ]
-    );
+        if (! preg_match('/^[A-Za-z0-9._%+\-]+@gmail\.com$/i', $validated['email'])) {
+            return back()
+                ->withErrors(['email' => 'This email is not a valid Google Gmail address (@gmail.com) and is not registered with Blossom Clinic. Password reset cannot proceed.'])
+                ->onlyInput('email');
+        }
 
-    try {
-        app(\App\Services\GoogleClinicMail::class)->send($validated['email'], 'Blossom Clinic Password Reset Code', "Your password reset code is {$code}. It expires in 15 minutes.");
-    } catch (\Throwable $e) {
-        return back()->withErrors(['email' => 'Email delivery is unavailable. Please contact the clinic to reconnect its Gmail sender.']);
+        if (! User::where('email', $validated['email'])->exists()) {
+            return back()
+                ->withErrors(['email' => 'This Gmail address is not registered or has not signed in to Blossom Clinic yet, so password reset is not available.'])
+                ->onlyInput('email');
+        }
+
+        $code = (string) random_int(100000, 999999);
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $validated['email']],
+            [
+                'token' => Hash::make($code),
+                'created_at' => now(),
+            ]
+        );
+
+        $deliveredByMail = false;
+        try {
+            app(\App\Services\GoogleClinicMail::class)->send($validated['email'], 'Blossom Clinic Password Reset Code', "Your password reset code is {$code}. It expires in 15 minutes.");
+            $deliveredByMail = true;
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $allowDemoFallback = app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
+        if (! $deliveredByMail && ! $allowDemoFallback) {
+            DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+
+            return back()
+                ->withErrors(['email' => 'Email delivery is unavailable. Please contact the clinic to reconnect its Gmail sender.'])
+                ->onlyInput('email');
+        }
+
+        $request->session()->put('password_reset_email', $validated['email']);
+        $request->session()->forget(['password_reset_verified', 'password_reset_attempts']);
+
+        if ($deliveredByMail) {
+            $request->session()->forget('local_verification_code');
+            $status = 'Verification code has been sent to your Gmail address.';
+        } else {
+            $request->session()->put('local_verification_code', $code);
+            $status = 'Verification code generated for ' . $validated['email'] . '. Enter the 6-digit code below.';
+        }
+
+        return redirect()->route('password.verify')->with(['status' => $status]);
     }
 
-    $request->session()->put('password_reset_email', $validated['email']);
-    $request->session()->forget(['password_reset_verified', 'password_reset_attempts']);
+    public function resendPasswordCode(Request $request)
+    {
+        $email = $request->session()->get('password_reset_email');
+        if (! $email || ! User::where('email', $email)->exists()) {
+            return redirect()->route('password.request');
+        }
 
-    return redirect()->route('password.verify')->with([
-        'status' => 'Verification code has been sent to your email.',
-    ]);
-}
+        $code = (string) random_int(100000, 999999);
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $email],
+            [
+                'token' => Hash::make($code),
+                'created_at' => now(),
+            ]
+        );
+
+        $deliveredByMail = false;
+        try {
+            app(\App\Services\GoogleClinicMail::class)->send($email, 'Blossom Clinic Password Reset Code', "Your new password reset code is {$code}. It expires in 15 minutes.");
+            $deliveredByMail = true;
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $allowDemoFallback = app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
+        if (! $deliveredByMail && ! $allowDemoFallback) {
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+            return back()->withErrors(['code' => 'Email delivery is unavailable. Please contact the clinic administrator.']);
+        }
+
+        $request->session()->forget('password_reset_attempts');
+        if ($deliveredByMail) {
+            $request->session()->forget('local_verification_code');
+            $status = 'A new 6-digit verification code has been sent to your Gmail address.';
+        } else {
+            $request->session()->put('local_verification_code', $code);
+            $status = 'A new 6-digit verification code has been generated below.';
+        }
+
+        return redirect()->route('password.verify')->with('status', $status);
+    }
 
     public function showPasswordVerification(Request $request)
     {
@@ -286,9 +359,11 @@ class AuthController extends Controller
             return redirect()->route('password.request');
         }
 
+        $showLocalCode = app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
+
         return view('auth.verify-password-code', [
             'email' => $request->session()->get('password_reset_email'),
-            'localCode' => app()->environment(['local', 'testing']) ? $request->session()->get('local_verification_code') : null,
+            'localCode' => $showLocalCode ? $request->session()->get('local_verification_code') : null,
         ]);
     }
 

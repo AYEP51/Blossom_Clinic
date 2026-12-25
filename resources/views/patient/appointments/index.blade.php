@@ -107,12 +107,13 @@
                                     <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }}<br><span class="muted">BMI {{ $appointment->displayBmi() }} · {{ $appointment->screening?->temperature_c ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : 'Temp —' }}</span></td>
                                     <td class="nowrap-cell"><span class="status-pill pill-compact {{ $appointment->missed_check_in_at || $appointment->appointment_status === 'cancelled' ? 'warning' : ($appointment->appointment_status === 'completed' ? 'success' : '') }}">{{ $appointment->careStatus() }}</span></td>
                                     <td class="action-bar nowrap-cell">
+                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.appointments.show', $appointment) }}" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></a>
                                         @if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'pending')
                                             <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}"><i data-lucide="credit-card" aria-hidden="true"></i> Pay</a>
                                         @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                             <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">QR &amp; Status</a>
                                         @elseif ($appointment->medicalRecord && $appointment->payment?->payment_status === 'paid')
-                                            <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.records.report', $appointment->medicalRecord) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                            <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.records.report', $appointment->medicalRecord) }}" title="View Report" aria-label="View Report"><i data-lucide="file-text" aria-hidden="true"></i></a>
                                         @elseif ($appointment->qrCode?->status === 'revoked')
                                             <span class="status-pill pill-compact warning">{{ $appointment->missed_check_in_at ? 'Missed · Rebook' : 'QR revoked' }}</span>
                                         @else

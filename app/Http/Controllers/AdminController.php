@@ -514,6 +514,13 @@ class AdminController extends Controller
         ]);
     }
 
+    public function showQueue(ClinicQueue $clinicQueue)
+    {
+        return view('admin.queue.show', [
+            'queue' => $clinicQueue->load(['appointment.patient', 'appointment.doctor', 'appointment.payment', 'appointment.screening']),
+        ]);
+    }
+
     public function editQueue(ClinicQueue $clinicQueue)
     {
         return view('admin.queue.edit', [
@@ -1530,6 +1537,19 @@ class AdminController extends Controller
             'activeQueueCount' => $activeQueueCount,
             'consultedTodayCount' => $consultedTodayCount,
             'nowConsulting' => $queues->whereIn('queue_status', ['called', 'in_consultation'])->values(),
+            'completedTodayQueues' => ClinicQueue::where('queue_status', 'completed')
+                ->whereDate('completed_at', $today)
+                ->with(['appointment.patient', 'appointment.doctor', 'appointment.payment'])
+                ->orderByDesc('completed_at')
+                ->orderByDesc('id')
+                ->take(12)
+                ->get(),
+            'paymentPendingToday' => Appointment::whereDate('appointment_date', $today)
+                ->where('appointment_status', 'payment_required')
+                ->with(['patient', 'doctor', 'queue', 'payment'])
+                ->orderByDesc('updated_at')
+                ->take(8)
+                ->get(),
             'waitingCount' => $todayQueueCounts->get('waiting', 0),
             'calledCount' => $todayQueueCounts->get('called', 0),
             'inConsultationCount' => $todayQueueCounts->get('in_consultation', 0),

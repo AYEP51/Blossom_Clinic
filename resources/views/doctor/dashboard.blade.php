@@ -236,17 +236,30 @@
                     </div>
                 @endif
                 <div class="doctor-queue-list">
-                    @forelse ($waitingQueues->take(8) as $queue)
-                        <a class="doctor-queue-row" href="{{ route('doctor.queue.show', $queue) }}">
-                            <span class="doctor-row-token {{ $queue->appointment->isMedicalCheckup() ? 'is-checkup' : '' }}">{{ $queue->queue_number ?? '—' }}</span>
-                            <span class="doctor-row-patient">
-                                <strong>{{ $queue->appointment->patient->patient_name }}</strong>
-                                <small>{{ $queue->check_in_time?->format('h:i A') ?? '—' }} · {{ $queue->appointment->slotWindowLabel() }}</small>
-                            </span>
-                            <span class="status-pill pill-compact {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span>
-                            <span class="status-pill pill-compact {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
-                            <i data-lucide="chevron-right"></i>
-                        </a>
+                    @forelse (($clinicActiveQueues ?? $waitingQueues)->take(10) as $queue)
+                        @php($withOtherDoctor = $queue->appointment->doctor_id && $queue->appointment->doctor_id !== $doctor->id)
+                        @if ($withOtherDoctor)
+                            <div class="doctor-queue-row" aria-label="With {{ $queue->appointment->doctor?->doctor_name }}">
+                                <span class="doctor-row-token {{ $queue->appointment->isMedicalCheckup() ? 'is-checkup' : '' }}">{{ $queue->queue_number ?? '—' }}</span>
+                                <span class="doctor-row-patient">
+                                    <strong>{{ $queue->appointment->patient->patient_name }}</strong>
+                                    <small>{{ $queue->appointment->doctor?->doctor_name }} · {{ $queue->room ?? $queue->appointment->doctor?->room }}</small>
+                                </span>
+                                <span class="status-pill pill-compact {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span>
+                                <span class="status-pill pill-compact warning">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
+                            </div>
+                        @else
+                            <a class="doctor-queue-row" href="{{ route('doctor.queue.show', $queue) }}">
+                                <span class="doctor-row-token {{ $queue->appointment->isMedicalCheckup() ? 'is-checkup' : '' }}">{{ $queue->queue_number ?? '—' }}</span>
+                                <span class="doctor-row-patient">
+                                    <strong>{{ $queue->appointment->patient->patient_name }}</strong>
+                                    <small>{{ $queue->check_in_time?->format('h:i A') ?? '—' }} · {{ $queue->appointment->slotWindowLabel() }}@if($queue->appointment->doctor) · {{ $queue->appointment->doctor->doctor_name }}@endif</small>
+                                </span>
+                                <span class="status-pill pill-compact {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span>
+                                <span class="status-pill pill-compact {{ in_array($queue->queue_status, ['called', 'in_consultation'], true) ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
+                                <i data-lucide="chevron-right"></i>
+                            </a>
+                        @endif
                     @empty
                         <div class="empty-state" style="padding:14px 10px;">
                             <i data-lucide="list-ordered"></i>
@@ -258,20 +271,32 @@
 
                 <div class="doc-recent-divider">
                     <div class="doc-recent-head">
-                        <strong><i data-lucide="check-circle-2" aria-hidden="true"></i> Recent Completed Consultations</strong>
-                        <a class="text-link" href="{{ route('doctor.records.index') }}" style="font-size:.72rem;">View all &rarr;</a>
+                        <strong><i data-lucide="check-circle-2" aria-hidden="true"></i> Recent Completed Consultations · All Doctors ({{ ($clinicCompletedToday ?? collect())->count() }})</strong>
+                        <a class="text-link" href="{{ route('doctor.queue.index') }}" style="font-size:.72rem;">View queue &rarr;</a>
                     </div>
                     <div class="doc-mini-list">
-                        @forelse (($recentCompleted ?? collect()) as $done)
-                            <a class="doc-mini-row" href="{{ route('doctor.records.print', $done) }}">
-                                <div>
-                                    <strong>{{ $done->queue?->queue_number ?? '—' }} · {{ $done->patient?->patient_name ?? 'Patient' }}</strong>
-                                    <small>{{ $done->serviceTypeLabel() }} · {{ $done->appointment_date->format('d M Y') }} · {{ $done->medicalRecord?->diagnosis ?? 'Completed' }}</small>
+                        @forelse (($clinicCompletedToday ?? collect())->take(8) as $doneQ)
+                            @php($doneAppt = $doneQ->appointment)
+                            @php($isMineDone = $doneAppt?->doctor_id === $doctor->id)
+                            @if ($isMineDone && $doneAppt?->medicalRecord)
+                                <a class="doc-mini-row" href="{{ route('doctor.records.print', $doneAppt) }}">
+                                    <div>
+                                        <strong>{{ $doneQ->queue_number ?? '—' }} · {{ $doneAppt?->patient?->patient_name ?? 'Patient' }}</strong>
+                                        <small>{{ $doneAppt?->doctor?->doctor_name ?? 'Doctor' }} ({{ $doneQ->room ?? $doneAppt?->doctor?->room ?? '—' }}) · {{ $doneAppt?->serviceTypeLabel() }} · {{ $doneQ->completed_at?->format('h:i A') ?? '—' }}</small>
+                                    </div>
+                                    <span class="status-pill pill-compact {{ ($doneAppt?->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($doneAppt?->payment?->payment_status ?? 'pending') }}</span>
+                                </a>
+                            @else
+                                <div class="doc-mini-row">
+                                    <div>
+                                        <strong>{{ $doneQ->queue_number ?? '—' }} · {{ $doneAppt?->patient?->patient_name ?? 'Patient' }}</strong>
+                                        <small>{{ $doneAppt?->doctor?->doctor_name ?? 'Doctor' }} ({{ $doneQ->room ?? $doneAppt?->doctor?->room ?? '—' }}) · {{ $doneAppt?->serviceTypeLabel() }} · {{ $doneQ->completed_at?->format('h:i A') ?? '—' }}</small>
+                                    </div>
+                                    <span class="status-pill pill-compact {{ ($doneAppt?->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($doneAppt?->payment?->payment_status ?? 'pending') }}</span>
                                 </div>
-                                <span class="status-pill pill-compact success">RM {{ number_format((float) ($done->payment?->payment_amount ?? ($done->medicalRecord?->consultation_fee ?? 0)), 2) }}</span>
-                            </a>
+                            @endif
                         @empty
-                            <p class="muted" style="margin:0;font-size:.74rem;">No completed consultations yet.</p>
+                            <p class="muted" style="margin:0;font-size:.74rem;">No completed consultations today yet.</p>
                         @endforelse
                     </div>
                 </div>

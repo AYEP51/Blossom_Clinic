@@ -414,4 +414,146 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_shared_clinic_visibility_and_dedicated_view_edit_pages(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 10:30:00', ClinicHours::TIMEZONE));
+
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'admin.shared@gmail.com', 'password' => 'Test-only@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin Shared', 'email' => $admin->email]);
+        $staff = User::factory()->create(['role' => 'staff', 'name' => 'Staff Shared', 'email' => 'staff.shared@gmail.com', 'password' => 'Test-only@123']);
+
+        $drArifUser = User::factory()->create(['role' => 'doctor', 'name' => 'Dr. Arif Hakim', 'email' => 'arif.shared@gmail.com', 'password' => 'Test-only@123']);
+        $drArif = $drArifUser->doctor()->create([
+            'doctor_name' => 'Dr. Arif Hakim',
+            'specialization' => 'GP',
+            'phone_number' => '012-3000001',
+            'email' => $drArifUser->email,
+            'room' => 'Room 1',
+        ]);
+        $drIlyanaUser = User::factory()->create(['role' => 'doctor', 'name' => 'Dr. Ilyana Farah', 'email' => 'ilyana.shared@gmail.com', 'password' => 'Test-only@123']);
+        $drIlyana = $drIlyanaUser->doctor()->create([
+            'doctor_name' => 'Dr. Ilyana Farah',
+            'specialization' => 'Medicine',
+            'phone_number' => '012-3000002',
+            'email' => $drIlyanaUser->email,
+            'room' => 'Room 2',
+        ]);
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pt.shared@gmail.com', 'password' => 'Test-only@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient Shared Demo',
+            'ic_number' => '990101-10-4455',
+            'phone_number' => '012-3000003',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        $visit = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $drArif->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'completed',
+            'symptom_details' => ['Fever'],
+        ]);
+        $queue = ClinicQueue::create([
+            'appointment_id' => $visit->id,
+            'queue_number' => 'A002',
+            'queue_status' => 'completed',
+            'room' => 'Room 1',
+            'check_in_time' => now()->subMinutes(30),
+            'called_at' => now()->subMinutes(20),
+            'completed_at' => now()->subMinutes(5),
+        ]);
+        \App\Models\MedicalRecord::create([
+            'appointment_id' => $visit->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $drArif->id,
+            'diagnosis' => 'Viral Fever',
+            'treatment' => 'Rest',
+            'consultation_fee' => 80.00,
+            'record_date' => '2031-02-05',
+        ]);
+        \App\Models\Payment::create([
+            'appointment_id' => $visit->id,
+            'payment_amount' => 80.00,
+            'payment_method' => 'FPX Online Banking',
+            'payment_status' => 'pending',
+        ]);
+
+        // Dr. Ilyana sees Dr. Arif's completed A002 on dashboard and queue page, but cannot open private queue detail.
+        $this->actingAs($drIlyanaUser)->get(route('doctor.queue.index'))
+            ->assertOk()
+            ->assertSee('A002')
+            ->assertSee('Patient Shared Demo')
+            ->assertSee('Dr. Arif Hakim');
+
+        $this->actingAs($drIlyanaUser)->get(route('doctor.dashboard'))
+            ->assertOk()
+            ->assertSee('A002')
+            ->assertSee('Dr. Arif Hakim');
+
+        $this->actingAs($drIlyanaUser)->get(route('doctor.queue.show', $queue))->assertForbidden();
+
+        // Admin dashboard shows completed today and queue status.
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('A002')
+            ->assertSee('Completed Today &amp; Payment Status', false);
+
+        // Staff status API exposes doctor, care status, payment status & completed_at.
+        $this->actingAs($staff)->getJson(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonFragment([
+                'queue' => 'A002',
+                'doctor_name' => 'Dr. Arif Hakim',
+                'payment_status' => 'pending',
+            ]);
+
+        // Dedicated View & Edit pages work with Back buttons for every role.
+        $this->actingAs($patientUser)->get(route('patient.appointments.show', $visit))->assertOk()->assertSee('Back');
+        $this->actingAs($drArifUser)->get(route('doctor.appointments.show', $visit))->assertOk()->assertSee('Back');
+        $this->actingAs($drArifUser)->get(route('doctor.appointments.screening.edit', $visit))->assertOk()->assertSee('Back');
+        $this->actingAs($staff)->get(route('staff.appointments.show', $visit))->assertOk()->assertSee('Back');
+        $this->actingAs($staff)->get(route('staff.appointments.edit', $visit))->assertOk()->assertSee('Back');
+        $this->actingAs($admin)->get(route('admin.staff.show', $staff))->assertOk()->assertSee('Back');
+        $this->actingAs($admin)->get(route('admin.queue.show', $queue))->assertOk()->assertSee('Back');
+
+        $this->travelBack();
+    }
+
+    public function test_register_back_to_sign_in_and_forgot_password_gmail_validation(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Back to Sign In')
+            ->assertSee(route('login'), false);
+
+        // Non-Gmail email rejected with friendly popup error.
+        $this->post(route('password.email'), ['email' => 'fake@yahoo.com'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('email');
+        $this->assertStringContainsString('not a valid Google Gmail', session('errors')->first('email'));
+
+        // Unregistered Gmail rejected cleanly.
+        $this->post(route('password.email'), ['email' => 'not.registered.blossom@gmail.com'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('email');
+        $this->assertStringContainsString('not registered', session('errors')->first('email'));
+
+        // Valid registered Gmail works smoothly even on repeated submits (no raw 429 crash page).
+        $user = User::factory()->create(['role' => 'patient', 'email' => 'forgot.ok@gmail.com', 'password' => 'OldPass@123']);
+        $this->mock(\App\Services\GoogleClinicMail::class, function ($mock) {
+            $mock->shouldReceive('send')->andReturnNull();
+        });
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->post(route('password.email'), ['email' => $user->email])
+                ->assertRedirect(route('password.verify'));
+        }
+    }
 }

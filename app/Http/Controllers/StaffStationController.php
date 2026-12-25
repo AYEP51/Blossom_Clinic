@@ -42,7 +42,7 @@ class StaffStationController extends Controller
         $isGraceWindow = ClinicHours::isGraceWindow();
 
         $todayBookings = $operationsOpen
-            ? Appointment::with(['patient', 'queue', 'screening', 'qrCode'])
+            ? Appointment::with(['patient', 'doctor', 'payment', 'queue', 'screening', 'qrCode'])
                 ->whereDate('appointment_date', $todayDate)
                 ->where('appointment_status', '!=', 'cancelled')
                 ->orderByDesc('appointment_time')
@@ -50,7 +50,8 @@ class StaffStationController extends Controller
                 ->get()
                 ->filter(function (Appointment $visit) use ($klNow, $isGraceWindow) {
                     $qStatus = $visit->queue?->queue_status;
-                    if (in_array($qStatus, ['called', 'in_consultation'], true)) {
+                    if (in_array($qStatus, ['called', 'in_consultation', 'completed'], true)
+                        || in_array($visit->appointment_status, ['in_consultation', 'payment_required', 'completed'], true)) {
                         return true;
                     }
                     if ($isGraceWindow && $visit->resolvedSlotWindow() !== '20:00-22:00') {
@@ -137,6 +138,12 @@ class StaffStationController extends Controller
                     'screening' => $visit->screening?->clinicalSummary(),
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
                     'sensor_status' => $visit->vitals_recorded_at ? 'Height saved' : 'Awaiting sensor',
+                    'doctor_name' => $visit->doctor?->doctor_name,
+                    'room' => $visit->queue?->room ?? $visit->doctor?->room,
+                    'queue_status' => $visit->queue?->queue_status,
+                    'care_status' => $visit->careStatus(),
+                    'payment_status' => $visit->payment?->payment_status,
+                    'completed_at' => $visit->queue?->completed_at?->format('h:i A'),
                     'can_resume' => $operationsOpen
                         && $visit->queue?->check_in_time?->isToday()
                         && in_array($visit->queue?->queue_status, ['waiting', 'called'], true)
@@ -144,6 +151,9 @@ class StaffStationController extends Controller
                     'can_select' => $operationsOpen
                         && ($visit->queue?->check_in_time !== null || $visit->qrCode?->status === 'checked_in')
                         && $visit->appointment_status !== 'cancelled',
+                    'can_edit_page' => $operationsOpen
+                        && $visit->appointment_status !== 'cancelled'
+                        && ($visit->queue?->check_in_time !== null || $visit->qrCode?->status === 'checked_in'),
                 ])->values(),
             'patient' => $appointment ? $this->patientStationPayload($appointment) : null,
         ]);
@@ -772,6 +782,54 @@ class StaffStationController extends Controller
             }
             return response()->json(['camera_active' => (bool) ($station && $station->status === 'ready')]);
         });
+    }
+
+    public function showAppointment(Request $request, Appointment $appointment)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        $appointment->load(['patient', 'doctor', 'payment', 'queue', 'qrCode', 'screening.recorder']);
+
+        return view('staff.appointments.show', [
+            'appointment' => $appointment,
+        ]);
+    }
+
+    public function editAppointment(Request $request, Appointment $appointment)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        $appointment->load(['patient', 'doctor', 'payment', 'queue', 'screening']);
+
+        return view('staff.appointments.edit', [
+            'appointment' => $appointment,
+        ]);
+    }
+
+    public function updateScreeningForm(Request $request, Appointment $appointment)
+    {
+        abort_unless($request->user()->role === 'staff', 403);
+        abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
+        $klNow = ClinicHours::now();
+        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
+        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
+
+        \App\Support\ScreeningEditor::saveFromRequest($request, $appointment);
+
+        return redirect()->route('staff.appointments.show', $appointment)->with('status', 'Vital signs & clinical screening saved.');
+    }
+
+    public function showStaff(Request $request, User $staff)
+    {
+        abort_unless($request->user()->role === 'admin' && $staff->role === 'staff', 404);
+        $screenings = \App\Models\AppointmentScreening::with(['appointment.patient', 'appointment.queue'])
+            ->where('recorded_by', $staff->id)
+            ->orderByDesc('updated_at')
+            ->get();
+
+        return view('admin.staff.show', [
+            'staff' => $staff,
+            'screenings' => $screenings,
+        ]);
     }
 
     public function editStaff(Request $request, User $staff)

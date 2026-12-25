@@ -47,7 +47,9 @@ class RouteServiceProvider extends ServiceProvider
             if ($request->is(
                 'payment-gateway/billplz/callback',
                 'auth/google/callback',
-                'auth/gmail-sender/callback'
+                'auth/gmail-sender/callback',
+                'forgot-password',
+                'forgot-password/*'
             )) {
                 return Limit::none();
             }
@@ -71,6 +73,21 @@ class RouteServiceProvider extends ServiceProvider
                 Limit::perMinute(5)->by('login-ip:'.($request->ip() ?: 'unknown')),
                 $email !== '' ? Limit::perMinute(5)->by('login-email:'.$email) : null,
             ]));
+        });
+
+        // Password reset limiter: scoped per session+email so shared clinic Wi-Fi users never collide,
+        // and returns a friendly inline error instead of a raw 429 crash page.
+        RateLimiter::for('clinic-password-reset', function (Request $request) {
+            $email = \Illuminate\Support\Str::lower(trim((string) ($request->input('email') ?: $request->session()->get('password_reset_email'))));
+            $sessionKey = $request->hasSession() ? $request->session()->getId() : ($request->ip() ?: 'unknown');
+            $friendly = fn (Request $req) => redirect()->route('password.request')
+                ->withErrors(['email' => 'Too many password reset attempts. Please wait 1 minute and try again.'])
+                ->withInput($req->only('email'));
+
+            return [
+                Limit::perMinute(10)->by('pw-reset:'.$sessionKey.':'.$email)->response($friendly),
+                Limit::perMinute(40)->by('pw-reset-ip:'.($request->ip() ?: 'unknown'))->response($friendly),
+            ];
         });
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

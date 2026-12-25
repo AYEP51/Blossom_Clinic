@@ -167,6 +167,25 @@
                         <p class="muted" style="margin:0;font-size:.76rem;">No consultation is active right now.</p>
                     @endforelse
                 </div>
+                <div class="doc-recent-divider" style="margin-top:8px;">
+                    <div class="doc-recent-head">
+                        <strong><i data-lucide="check-circle-2" aria-hidden="true"></i> Completed Today &amp; Payment Status (All Doctors · {{ ($completedTodayQueues ?? collect())->count() }})</strong>
+                        <a class="text-link" href="{{ route('admin.queue.index') }}" style="font-size:.72rem;">All queues &rarr;</a>
+                    </div>
+                    <div class="doc-mini-list">
+                        @forelse (($completedTodayQueues ?? collect())->take(6) as $doneQ)
+                            <a class="doc-mini-row" href="{{ route('admin.queue.show', $doneQ) }}">
+                                <div>
+                                    <strong>{{ $doneQ->queue_number ?? '—' }} · {{ $doneQ->appointment?->patient?->patient_name ?? 'Patient' }}</strong>
+                                    <small>{{ $doneQ->appointment?->doctor?->doctor_name ?? 'Doctor' }} ({{ $doneQ->room ?? '—' }}) · {{ $doneQ->completed_at?->format('h:i A') ?? '—' }}</small>
+                                </div>
+                                <span class="status-pill pill-compact {{ ($doneQ->appointment?->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($doneQ->appointment?->payment?->payment_status ?? 'pending') }}</span>
+                            </a>
+                        @empty
+                            <p class="muted" style="margin:0;font-size:.74rem;">No completed consultations today yet.</p>
+                        @endforelse
+                    </div>
+                </div>
                 <div class="operations-bottom" style="margin-top:8px;">
                     <span><i data-lucide="users-round"></i> {{ $graphPatients }} unique patients (7d) · {{ $cancelledMonthCount }} cancelled ({{ $missedCheckInMonthCount }} missed QR) this mo</span>
                     <a href="{{ route('admin.queue.index') }}">Manage queue <i data-lucide="arrow-right"></i></a>

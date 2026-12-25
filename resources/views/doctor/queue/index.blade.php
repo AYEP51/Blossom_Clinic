@@ -90,6 +90,7 @@
                             <th>Visit Type</th>
                             <th>Patient ID</th>
                             <th>Patient</th>
+                            <th>Doctor / Room</th>
                             <th>Temp / Screening</th>
                             <th>Payment</th>
                             <th>Check-In</th>
@@ -100,25 +101,39 @@
                     <tbody>
                         @forelse ($waitingQueues as $queue)
                             @php($scr = $queue->appointment->screening)
+                            @php($ownedByOther = $queue->appointment->doctor_id && $queue->appointment->doctor_id !== $doctor->id)
                             <tr>
                                 <td><strong>{{ $queue->queue_number }}</strong></td>
                                 <td><span class="status-pill {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span></td>
                                 <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}<br><span class="muted">{{ $queue->appointment->patient->ic_number }}</span></td>
                                 <td>
+                                    @if ($queue->appointment->doctor)
+                                        <strong>{{ $queue->appointment->doctor->doctor_name }}</strong><br><span class="muted">{{ $queue->room ?? $queue->appointment->doctor->room }}</span>
+                                    @else
+                                        <span class="muted">Waiting pool</span>
+                                    @endif
+                                </td>
+                                <td>
                                     {{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Temp —' }}
                                     @if ($queue->appointment->isMedicalCheckup())
                                         <br><span class="muted">{{ $scr ? $scr->clinicalSummary()['completed_count'] : 0 }}/5 screening</span>
                                     @endif
                                 </td>
-                                <td>{{ $queue->appointment->payment?->payment_status ?? 'pending' }}</td>
+                                <td><span class="status-pill pill-compact {{ ($queue->appointment->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ $queue->appointment->payment?->payment_status ?? 'pending' }}</span></td>
                                 <td>{{ $queue->check_in_time?->format('h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill {{ $queue->queue_status === 'called' ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
-                                <td><a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="Open Consultation Area" aria-label="Open Consultation Area"><i data-lucide="file-pen-line" aria-hidden="true"></i></a></td>
+                                <td>
+                                    @if ($ownedByOther)
+                                        <span class="status-pill pill-compact" title="Currently handled by {{ $queue->appointment->doctor->doctor_name }}">With {{ $queue->appointment->doctor->doctor_name }}</span>
+                                    @else
+                                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="Open Consultation Area" aria-label="Open Consultation Area"><i data-lucide="file-pen-line" aria-hidden="true"></i></a>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9">No waiting patients.</td>
+                                <td colspan="10">No waiting patients.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -126,34 +141,50 @@
             </div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
-                <h2>Completed Today</h2>
-                <span class="status-pill success">{{ $completedQueues->count() }} done</span>
+                <h2>Completed Today (All Doctors)</h2>
+                <span class="status-pill success">{{ $completedQueues->count() }} done · All Doctors</span>
             </div>
             <div class="table-wrap">
                 <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Queue</th>
+                            <th>Visit Type</th>
                             <th>Patient ID</th>
                             <th>Patient</th>
+                            <th>Doctor (Room)</th>
+                            <th>Payment</th>
                             <th>Completed</th>
-                            <th>Report</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($completedQueues as $queue)
+                            @php($isOwnCompleted = $queue->appointment->doctor_id === $doctor->id)
                             <tr>
                                 <td><strong>{{ $queue->queue_number }}</strong></td>
+                                <td><span class="status-pill pill-compact {{ $queue->appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $queue->appointment->serviceTypeLabel() }}</span></td>
                                 <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}</td>
+                                <td><strong>{{ $queue->appointment->doctor?->doctor_name ?? '—' }}</strong> <span class="muted">({{ $queue->room ?? $queue->appointment->doctor?->room ?? '—' }})</span></td>
+                                <td><span class="status-pill pill-compact {{ ($queue->appointment->payment?->payment_status ?? 'pending') === 'paid' ? 'success' : 'warning' }}">{{ ucfirst($queue->appointment->payment?->payment_status ?? 'pending') }}</span></td>
                                 <td>{{ $queue->completed_at?->format('h:i A') ?? '-' }}</td>
-                                <td><a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a></td>
+                                <td class="action-bar">
+                                    @if ($isOwnCompleted)
+                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="View Queue" aria-label="View Queue"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                        @if ($queue->appointment->medicalRecord)
+                                            <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.records.print', $queue->appointment) }}" title="View Report" aria-label="View Report"><i data-lucide="file-text" aria-hidden="true"></i></a>
+                                        @endif
+                                    @else
+                                        <span class="status-pill pill-compact">By {{ $queue->appointment->doctor?->doctor_name ?? 'Doctor' }}</span>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5">No completed patients today.</td>
+                                <td colspan="8">No completed patients today.</td>
                             </tr>
                         @endforelse
                     </tbody>

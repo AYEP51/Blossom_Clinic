@@ -101,81 +101,40 @@
                     <table class="data-table table-slim-aligned">
                         <thead>
                             <tr>
+                                <th>Date / Slot</th>
                                 <th>Patient ID</th>
                                 <th>Patient</th>
-                                <th>Date Range</th>
-                                <th>Appointments</th>
-                                <th>Latest Doctor</th>
-                                <th>Latest Queue</th>
-                                <th>Latest Status</th>
-                                <th>Details</th>
+                                <th>Doctor</th>
+                                <th>Queue</th>
+                                <th>Payment</th>
+                                <th>Status</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($section['rows'] as $row)
-                                @php
-                                    $patient = $row['patient'];
-                                    $latest = $row['latest'];
-                                @endphp
+                            @php($flatAdminAppointments = $section['rows']->flatMap(fn ($row) => $row['appointments'])->values())
+                            @forelse ($flatAdminAppointments as $appointment)
                                 <tr>
-                                    <td><strong>#{{ $patient->id }}</strong></td>
-                                    <td>{{ $patient->patient_name }}<br><span class="muted">{{ $patient->ic_number }}</span></td>
-                                    <td class="nowrap-cell">{{ $row['dateRange'] }}</td>
-                                    <td class="nowrap-cell">{{ $row['appointments']->count() }} records</td>
-                                    <td>{{ $latest->doctor?->doctor_name ?? 'Next available doctor' }}</td>
-                                    <td class="nowrap-cell"><strong>{{ $latest->queue?->queue_number ?? 'Pending' }}</strong></td>
-                                    <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $latest->careStatus() }}</span></td>
-                                    <td>
-                                        <details class="row-details">
-                                            <summary class="btn btn-secondary btn-small btn-icon-only" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></summary>
-                                            <div class="row-details-panel wide-details">
-                                                <div class="table-wrap">
-                                                    <table class="data-table compact-table table-slim-aligned">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Date / Slot</th>
-                                                                <th>Visit Type</th>
-                                                                <th>Doctor</th>
-                                                                <th>Symptoms</th>
-                                                                <th>Fee &amp; Payment</th>
-                                                                <th>Queue</th>
-                                                                <th>Metrics &amp; Temp</th>
-                                                                <th>Status</th>
-                                                                <th>Actions</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach ($row['appointments'] as $appointment)
-                                                                <tr>
-                                                                    <td class="nowrap-cell">{{ $appointment->appointment_date->format('d M Y') }}<br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
-                                                                    <td><span class="status-pill pill-compact {{ $appointment->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }}</span></td>
-                                                                    <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending doctor' }}</span></td>
-                                                                    <td class="cell-wrap">{{ implode(', ', $appointment->symptom_details ?? []) }}</td>
-                                                                    <td>
-                                                                        @if ($appointment->payment)
-                                                                            <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong><br>
-                                                                        @endif
-                                                                        <span class="status-pill pill-compact">{{ $appointment->payment?->payment_status ?? 'pending' }}</span>
-                                                                    </td>
-                                                                    <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
-                                                                    <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}<br><span class="muted">Temp: {{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</span></td>
-                                                                    <td><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
-                                                                    <td class="action-bar">
-                                                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.appointments.show', $appointment) }}" title="View" aria-label="View"><i data-lucide="eye" aria-hidden="true"></i></a>
-                                                                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.appointments.edit', $appointment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
-                                                                        <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this appointment detail?')">
-                                                                            @csrf
-                                                                            @method('DELETE')
-                                                                            <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
-                                                                        </form>
-                                                                    </td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </details>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
+                                    <td><strong>#{{ $appointment->patient->id }}</strong></td>
+                                    <td>{{ $appointment->patient->patient_name }}<br><span class="muted">{{ $appointment->patient->ic_number }}</span></td>
+                                    <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
+                                    <td class="nowrap-cell"><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></td>
+                                    <td class="nowrap-cell">
+                                        @if ($appointment->payment)
+                                            <strong>RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}</strong>
+                                        @endif
+                                        <span class="status-pill pill-compact">{{ $appointment->payment?->payment_status ?? 'pending' }}</span>
+                                    </td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
+                                    <td class="action-bar nowrap-cell">
+                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.appointments.show', $appointment) }}" title="View" aria-label="View"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.appointments.edit', $appointment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
+                                        <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this appointment detail?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                                        </form>
                                     </td>
                                 </tr>
                             @empty

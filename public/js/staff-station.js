@@ -484,6 +484,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return checkedIn && (visit.service_type === 'medical_checkup'
           ? (!scr.temperature_done || !scr.blood_test_done || !scr.bp_done || !scr.urine_done || !scr.eyes_done || !scr.colour_blindness_done)
           : !scr.temperature_done);
+      case 'in_progress':
+        return ['called', 'in_consultation'].includes(visit.queue_status) || (visit.queue_status === 'completed' && visit.payment_status === 'pending');
+      case 'completed':
+        return visit.queue_status === 'completed';
       default: return true;
     }
   }
@@ -495,6 +499,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['awaiting_qr', 'Awaiting QR'],
       ['measurement', 'Measurement Pending'],
       ['vital_signs', 'Vital Signs Pending'],
+      ['in_progress', 'Consult / Payment'],
+      ['completed', 'Completed Today'],
     ];
     strip.replaceChildren(...sessions.map(([key, label]) => {
       const btn = document.createElement('button');
@@ -505,13 +511,48 @@ document.addEventListener('DOMContentLoaded', () => {
       return btn;
     }));
   }
+  function formatCareSummary(visit) {
+    const parts = [];
+    if (visit.queue_status === 'completed') {
+      parts.push('Completed');
+    } else if (['called', 'in_consultation'].includes(visit.queue_status)) {
+      parts.push('In Consultation');
+    } else {
+      parts.push(visit.care_status || 'Waiting');
+    }
+    if (visit.doctor_name) parts.push(visit.doctor_name);
+    if (visit.payment_status) parts.push(visit.payment_status === 'paid' ? 'Paid' : 'Pay Pending');
+    if (visit.completed_at) parts.push(visit.completed_at);
+    return parts.join(' · ');
+  }
   function appendActionButton(actionCell, visit) {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:inline-flex;gap:4px;flex-wrap:nowrap;align-items:center;justify-content:flex-end;';
+    if (visit.appointment_route_key) {
+      const viewLink = document.createElement('a');
+      viewLink.href = `${root.dataset.screeningBaseUrl}/${visit.appointment_route_key}`;
+      viewLink.className = 'resume-patient';
+      viewLink.title = 'View Patient Details';
+      viewLink.setAttribute('aria-label', 'View Patient Details');
+      viewLink.style.cssText = 'padding:4px 7px;font-size:.72rem;text-decoration:none;display:inline-flex;align-items:center;';
+      viewLink.innerHTML = '<i data-lucide="eye" aria-hidden="true"></i>';
+      wrap.append(viewLink);
+      if (visit.can_edit_page) {
+        const editLink = document.createElement('a');
+        editLink.href = `${root.dataset.screeningBaseUrl}/${visit.appointment_route_key}/edit`;
+        editLink.className = 'resume-patient';
+        editLink.title = 'Edit Screening';
+        editLink.setAttribute('aria-label', 'Edit Screening');
+        editLink.style.cssText = 'padding:4px 7px;font-size:.72rem;text-decoration:none;display:inline-flex;align-items:center;';
+        editLink.innerHTML = '<i data-lucide="pencil" aria-hidden="true"></i>';
+        wrap.append(editLink);
+      }
+    }
     if (!visit.can_resume && !visit.can_select) {
-      actionCell.textContent = '—';
+      if (!wrap.children.length) actionCell.textContent = '—';
+      else { actionCell.append(wrap); window.lucide?.createIcons?.(); }
       return;
     }
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;';
     if (visit.can_resume) {
       const resumeBtn = document.createElement('button');
       resumeBtn.type = 'button';
@@ -610,14 +651,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (outBody) {
       outBody.replaceChildren();
       if (!outpatientList.length) {
-        const row = outBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 8; cell.textContent = 'No outpatient bookings matching this filter.';
+        const row = outBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.textContent = 'No outpatient bookings matching this filter.';
       } else outpatientList.forEach(visit => {
         const row = outBody.insertRow();
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         const tempText = scr?.temperature_done ? `${scr.temperature_c} °C ✓` : 'Pending';
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, tempText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, tempText, formatCareSummary(visit)].forEach(item => { row.insertCell().textContent = item ?? '—'; });
         appendActionButton(row.insertCell(), visit);
       });
     }
@@ -626,17 +667,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chkBody) {
       chkBody.replaceChildren();
       if (!checkupList.length) {
-        const row = chkBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 8; cell.textContent = 'No medical checkup bookings matching this filter.';
+        const row = chkBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.textContent = 'No medical checkup bookings matching this filter.';
       } else checkupList.forEach(visit => {
         const row = chkBody.insertRow();
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         const stepsText = `VS ${scr?.vital_signs_done ? '✓' : '·'} | Blood ${scr?.blood_test_done ? '✓' : '·'} | Urine ${scr?.urine_done ? '✓' : '·'} | Eye ${scr?.eye_test_done ? '✓' : '·'}`;
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, stepsText].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, stepsText, formatCareSummary(visit)].forEach(item => { row.insertCell().textContent = item ?? '—'; });
         appendActionButton(row.insertCell(), visit);
       });
     }
+    window.lucide?.createIcons?.();
   }
   function renderScreeningPanel(patient, forcePopulate = false) {
     const wrap = el('screening-forms-wrap');

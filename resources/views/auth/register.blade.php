@@ -14,7 +14,7 @@
             </div>
         </div>
 
-        <a class="auth-home-link" href="{{ route('home') }}"><i data-lucide="arrow-left"></i> Back to Blossom Clinic</a>
+        <a class="auth-home-link" href="{{ route('login') }}"><i data-lucide="arrow-left"></i> Back to Sign In</a>
 
         @if (session('status'))
             <div class="alert-toast success" style="margin-bottom:16px;">
