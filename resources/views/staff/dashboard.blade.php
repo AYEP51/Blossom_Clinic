@@ -58,6 +58,7 @@
                 <div class="camera-actions"><button id="camera-toggle" type="button" data-preview-url="{{ $cameraUrl }}" @disabled(! $cameraUrl && ! route('staff.station.camera.frame'))><i data-lucide="video"></i> <span id="camera-label">Show live camera</span></button><button id="sound-toggle" class="sound-toggle-btn" type="button" aria-pressed="true"><i data-lucide="volume-2"></i> <span id="sound-label">Beep On</span></button><span id="scan-status">Connecting to camera…</span></div>
                 <div class="camera-frame" id="camera-frame">
                     <img id="camera-stream" alt="Live ESP32-CAM clinic view" decoding="async" hidden>
+                    <canvas id="camera-canvas" class="camera-canvas" aria-label="Live ESP32-CAM video stream" hidden></canvas>
                     <div id="camera-fps-pill" class="camera-fps-pill" hidden>LIVE</div>
                     <div id="camera-reconnect-pill" class="camera-reconnect-pill" hidden>Reconnecting camera…</div>
                     <div id="camera-idle" class="camera-idle" hidden><i aria-hidden="true">✿</i><strong>Waiting for a Blossom Clinic QR</strong><small>The camera scans locally while this preview rests.</small></div>

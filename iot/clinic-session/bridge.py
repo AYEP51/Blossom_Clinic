@@ -1,11 +1,14 @@
 """ESP32-CAM QR + USB ESP32 vitals bridge. Run on the reception computer."""
 import json
 import base64
+import hashlib
 import hmac
 import os
 import re
+import select
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -356,6 +359,21 @@ def decode_qr_from_jpeg(detector, jpeg_bytes, deep_scan=False):
     return decode_qr_fast(detector, frame, deep_scan=deep_scan)
 
 
+WS_MAGIC_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+
+
+def encode_ws_binary_frame(payload):
+    """Encode a raw bytes payload as an unmasked RFC 6455 server-to-client binary frame."""
+    length = len(payload)
+    if length < 126:
+        header = bytes((0x82, length))
+    elif length <= 65535:
+        header = b'\x82\x7e' + struct.pack('!H', length)
+    else:
+        header = b'\x82\x7f' + struct.pack('!Q', length)
+    return header + payload
+
+
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -363,6 +381,8 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
     def setup(self):
         super().setup()
         try:
@@ -371,37 +391,139 @@ class PreviewHandler(BaseHTTPRequestHandler):
         except OSError:
             pass
 
+    def _write_chunk(self, data):
+        if not data:
+            return
+        self.wfile.write(f'{len(data):x}\r\n'.encode('ascii') + data + b'\r\n')
+        self.wfile.flush()
+
+    def _serve_websocket_video(self):
+        ws_key = self.headers.get('Sec-WebSocket-Key', '').strip()
+        if not ws_key:
+            self.send_error(400, 'Missing Sec-WebSocket-Key')
+            return
+        accept = base64.b64encode(
+            hashlib.sha1((ws_key + WS_MAGIC_GUID).encode('ascii')).digest()
+        ).decode('ascii')
+        try:
+            response = (
+                'HTTP/1.1 101 Switching Protocols\r\n'
+                'Upgrade: websocket\r\n'
+                'Connection: Upgrade\r\n'
+                f'Sec-WebSocket-Accept: {accept}\r\n'
+                'Cache-Control: no-store\r\n'
+                '\r\n'
+            ).encode('ascii')
+            self.connection.sendall(response)
+        except OSError:
+            return
+
+        seen = 0
+        last_sent_at = 0.0
+        last_ping_at = time.monotonic()
+        slow_mode = False
+        try:
+            with preview_condition:
+                if preview_frame:
+                    seen, initial_frame = preview_sequence, preview_frame
+                else:
+                    initial_frame = None
+            if initial_frame:
+                t_send = time.monotonic()
+                self.connection.sendall(encode_ws_binary_frame(initial_frame))
+                last_sent_at = time.monotonic()
+                slow_mode = (last_sent_at - t_send) > 0.09
+            while True:
+                # Non-blockingly respond to client WebSocket Ping/Close control frames.
+                try:
+                    readable, _, _ = select.select([self.connection], [], [], 0)
+                    if readable:
+                        ctrl = self.connection.recv(256)
+                        if not ctrl:
+                            return
+                        opcode = ctrl[0] & 0x0F
+                        if opcode == 0x8:
+                            try:
+                                self.connection.sendall(b'\x88\x00')
+                            except OSError:
+                                pass
+                            return
+                        if opcode == 0x9:
+                            self.connection.sendall(b'\x8a\x00')
+                except OSError:
+                    return
+
+                with preview_condition:
+                    preview_condition.wait_for(lambda: preview_sequence != seen, timeout=0.6)
+                    now_mono = time.monotonic()
+                    if preview_sequence == seen:
+                        if now_mono - last_ping_at >= 10.0:
+                            self.connection.sendall(b'\x89\x00')
+                            last_ping_at = now_mono
+                        if not preview_frame or now_mono - preview_at > 25:
+                            return
+                        if now_mono - last_sent_at < 2.0:
+                            continue
+                        frame = preview_frame_lite if (slow_mode and preview_frame_lite) else preview_frame
+                    else:
+                        if not preview_frame:
+                            continue
+                        if slow_mode and preview_is_interpolated:
+                            seen = preview_sequence
+                            continue
+                        seen = preview_sequence
+                        frame = preview_frame_lite if (slow_mode and preview_frame_lite) else preview_frame
+                t_send = time.monotonic()
+                self.connection.sendall(encode_ws_binary_frame(frame))
+                last_sent_at = time.monotonic()
+                write_s = last_sent_at - t_send
+                if write_s > 0.09:
+                    slow_mode = True
+                elif write_s < 0.045:
+                    slow_mode = False
+                if last_sent_at - last_ping_at >= 10.0:
+                    self.connection.sendall(b'\x89\x00')
+                    last_ping_at = last_sent_at
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, OSError):
+            pass
+
     def do_GET(self):
         global preview_frame, preview_sequence
         request = urlparse(self.path)
         supplied = parse_qs(request.query).get('key', [''])[0]
-        if request.path not in ('/preview', '/sync-status') or not CAMERA_KEY or not hmac.compare_digest(supplied, CAMERA_KEY):
+        if request.path not in ('/preview', '/ws-video', '/sync-status') or not CAMERA_KEY or not hmac.compare_digest(supplied, CAMERA_KEY):
             self.send_error(403)
             return
+        if request.path == '/ws-video':
+            self._serve_websocket_video()
+            return
         if request.path == '/sync-status':
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Cache-Control', 'no-store')
-            self.allow_origin()
-            self.end_headers()
             with lock:
                 current_event = dict(scan_event) if scan_event else None
             pending = outbox_instance.summary() if outbox_instance is not None else {
                 'pending_scans': 0, 'pending_vitals': 0, 'total': 0
             }
             alive = bool(preview_frame) and (time.monotonic() - preview_at <= 15)
+            body = json.dumps({
+                'message': sync_message,
+                'frame_sequence': preview_sequence,
+                'measurement_step': measurement_step,
+                'sensor': measurement_diagnostics,
+                'preview_alive': alive,
+                'preview_fps': preview_fps if alive else 0.0,
+                'preview_source': preview_source_kind if alive else 'offline',
+                'pending_sync': pending,
+                'scan_event': current_event,
+            }).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.allow_origin()
+            self.end_headers()
             try:
-                self.wfile.write(json.dumps({
-                    'message': sync_message,
-                    'frame_sequence': preview_sequence,
-                    'measurement_step': measurement_step,
-                    'sensor': measurement_diagnostics,
-                    'preview_alive': alive,
-                    'preview_fps': preview_fps if alive else 0.0,
-                    'preview_source': preview_source_kind if alive else 'offline',
-                    'pending_sync': pending,
-                    'scan_event': current_event,
-                }).encode())
+                self.wfile.write(body)
+                self.wfile.flush()
             except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, OSError):
                 pass
             return
@@ -415,6 +537,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
+        self.send_header('Transfer-Encoding', 'chunked')
+        self.send_header('Connection', 'close')
         self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
         self.send_header('X-Accel-Buffering', 'no')
         self.allow_origin()
@@ -431,9 +555,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     initial_frame = None
             if initial_frame:
                 t_send = time.monotonic()
-                self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
-                                 str(len(initial_frame)).encode('ascii') + b'\r\n\r\n' + initial_frame + b'\r\n')
-                self.wfile.flush()
+                part = (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
+                        str(len(initial_frame)).encode('ascii') + b'\r\n\r\n' + initial_frame + b'\r\n')
+                self._write_chunk(part)
                 last_sent_at = time.monotonic()
                 slow_mode = (last_sent_at - t_send) > 0.09
             while True:
@@ -458,9 +582,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         seen = preview_sequence
                         frame = preview_frame_lite if (slow_mode and preview_frame_lite) else preview_frame
                 t_send = time.monotonic()
-                self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
-                                 str(len(frame)).encode('ascii') + b'\r\n\r\n' + frame + b'\r\n')
-                self.wfile.flush()
+                part = (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
+                        str(len(frame)).encode('ascii') + b'\r\n\r\n' + frame + b'\r\n')
+                self._write_chunk(part)
                 last_sent_at = time.monotonic()
                 write_s = last_sent_at - t_send
                 if write_s > 0.09:

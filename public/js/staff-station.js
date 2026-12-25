@@ -8,9 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
   let previewVisible = false, previewFailed = false, previewReady = false, previewHiddenByStaff = false, retryTimer = null;
   let currentStatus = 'ready', scanActive = false, selectedSlotFilter = '', selectedSessionFilter = 'all', lastSlotWindows = [], lastAllBookings = [];
   let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, currentAppointmentKey = null, loadedFormAppointment = null;
+  let dismissedScreeningAppointmentId = null;
   let audioCtx = null, soundEnabled = true, lastHandledScanEventId = null, previewAlive = null, toastTimer = null;
   let localBridgeReachable = localWebsite ? true : null, previewMode = null, cloudRelayTimer = null, cloudFrameAvailable = false;
   let liveStreamUrl = null, activeTunnelUrl = null, tunnelRetryCount = 0;
+  let activeVideoWs = null, wsVideoFrames = [], wsDecodeBusy = false, wsGotFrame = false, wsFallbackTimer = null, wsGeneration = 0;
   let bridgePendingCount = 0, isFlushingOffline = false;
   const OFFLINE_QUEUE_KEY = 'blossom_staff_offline_queue_v1';
   function readOfflineQueue() {
@@ -320,40 +322,183 @@ document.addEventListener('DOMContentLoaded', () => {
     url.searchParams.set('retry', String(Date.now()));
     return url.href;
   }
-  function openTunnelPreview(url) {
-    if (!url) return;
-    stopCloudRelay();
-    previewMode = 'tunnel';
-    activeTunnelUrl = url;
-    previewVisible = true;
+  function stopWebSocketVideo() {
+    wsGeneration += 1;
+    if (wsFallbackTimer) { clearTimeout(wsFallbackTimer); wsFallbackTimer = null; }
+    if (activeVideoWs) {
+      const ws = activeVideoWs;
+      activeVideoWs = null;
+      try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; ws.close(); } catch (_) {}
+    }
+    wsVideoFrames = [];
+    wsDecodeBusy = false;
+    wsGotFrame = false;
+    const canvas = el('camera-canvas');
+    if (canvas) canvas.hidden = true;
+  }
+  function buildWsVideoUrl(httpBaseUrl) {
+    const url = new URL(httpBaseUrl);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.pathname = '/ws-video';
+    url.searchParams.set('t', String(Date.now()));
+    return url.href;
+  }
+  function fallbackToMjpeg(httpBaseUrl, isTunnel) {
+    if (!previewVisible) return;
+    stopWebSocketVideo();
+    previewMode = isTunnel ? 'tunnel' : 'local';
     previewFailed = false;
     previewReady = false;
-    lastPreviewSignature = null;
-    lastPreviewChange = Date.now();
     const stream = el('camera-stream');
     stream.hidden = false;
     el('camera-placeholder').hidden = true;
     if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
-    el('scan-corners').hidden = false;
+    el('scan-corners').hidden = !isTunnel;
     el('camera-status').textContent = 'Connecting live video…';
-    stream.src = tunnelPreviewUrl(url);
+    stream.src = isTunnel ? tunnelPreviewUrl(httpBaseUrl) : previewUrl();
     el('camera-label').textContent = 'Hide live view';
   }
-  function openDirectPreview() {
-    if (!el('camera-toggle').dataset.previewUrl) return;
+  function openWebSocketVideo(httpBaseUrl, isTunnel) {
+    if (!httpBaseUrl) return;
+    if (typeof window.WebSocket !== 'function' || typeof window.createImageBitmap !== 'function') {
+      fallbackToMjpeg(httpBaseUrl, isTunnel);
+      return;
+    }
     stopCloudRelay();
-    previewMode = 'local';
-    activeTunnelUrl = null;
+    stopWebSocketVideo();
+    const myGen = wsGeneration;
+    previewMode = isTunnel ? 'tunnel' : 'local';
+    activeTunnelUrl = isTunnel ? httpBaseUrl : null;
     previewVisible = true;
     previewFailed = false;
     previewReady = false;
+    wsGotFrame = false;
+    wsVideoFrames = [];
     lastPreviewSignature = null;
     lastPreviewChange = Date.now();
-    el('camera-stream').hidden = false;
-    el('camera-placeholder').hidden = true;
-    el('scan-corners').hidden = true;
-    el('camera-stream').src = previewUrl();
+    const stream = el('camera-stream');
+    const canvas = el('camera-canvas');
+    if (stream) { stream.removeAttribute('src'); stream.hidden = true; }
+    if (canvas) canvas.hidden = true;
+    el('camera-placeholder').hidden = false;
+    if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
+    el('scan-corners').hidden = false;
+    el('camera-status').textContent = 'Connecting live video…';
     el('camera-label').textContent = 'Hide live view';
+
+    let ws;
+    try {
+      ws = new WebSocket(buildWsVideoUrl(httpBaseUrl));
+    } catch (_) {
+      fallbackToMjpeg(httpBaseUrl, isTunnel);
+      return;
+    }
+    ws.binaryType = 'blob';
+    activeVideoWs = ws;
+
+    // If WebSocket handshake or first frame stalls, seamlessly fall back to HTTP/1.1 chunked MJPEG.
+    wsFallbackTimer = setTimeout(() => {
+      if (myGen === wsGeneration && previewVisible && !wsGotFrame) {
+        fallbackToMjpeg(httpBaseUrl, isTunnel);
+      }
+    }, isTunnel ? 4500 : 2500);
+
+    ws.onmessage = async (event) => {
+      if (myGen !== wsGeneration || !previewVisible) return;
+      if (!(event.data instanceof Blob) || event.data.size < 400) return;
+      // Drop stale frame if GPU decoder is still painting previous frame.
+      if (wsDecodeBusy) return;
+      wsDecodeBusy = true;
+      try {
+        const bitmap = await createImageBitmap(event.data);
+        if (myGen !== wsGeneration || !previewVisible) { bitmap.close?.(); return; }
+        const target = el('camera-canvas');
+        if (target) {
+          if (target.width !== bitmap.width || target.height !== bitmap.height) {
+            target.width = bitmap.width;
+            target.height = bitmap.height;
+          }
+          const ctx = target.getContext('2d', { alpha: false });
+          if (ctx) ctx.drawImage(bitmap, 0, 0, target.width, target.height);
+          target.hidden = false;
+        }
+        bitmap.close?.();
+        if (!wsGotFrame) {
+          wsGotFrame = true;
+          clearTimeout(wsFallbackTimer);
+          wsFallbackTimer = null;
+          el('camera-placeholder').hidden = true;
+          if (stream) stream.hidden = true;
+        }
+        if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
+        previewFailed = false;
+        previewReady = true;
+        tunnelRetryCount = 0;
+        lastPreviewChange = Date.now();
+        const nowMs = performance.now();
+        wsVideoFrames.push(nowMs);
+        while (wsVideoFrames.length > 0 && nowMs - wsVideoFrames[0] > 2000) {
+          wsVideoFrames.shift();
+        }
+        const fps = wsVideoFrames.length >= 2
+          ? Math.round(((wsVideoFrames.length - 1) / Math.max(0.15, (nowMs - wsVideoFrames[0]) / 1000)) * 10) / 10
+          : 0;
+        const fpsPill = el('camera-fps-pill');
+        if (fpsPill) {
+          fpsPill.hidden = false;
+          fpsPill.textContent = fps > 0 ? `LIVE VIDEO · ${fps.toFixed(1)} FPS` : 'LIVE VIDEO';
+        }
+        el('camera-status').textContent = isTunnel ? 'Live Video · Online' : 'Camera online';
+        el('scan-status').textContent = isTunnel
+          ? 'Real-time ESP32-CAM video · Auto-detecting Blossom Clinic QRs'
+          : (scanActive ? 'Scanning booking QR live' : 'Live view · QR scan paused');
+      } catch (_) {
+        // Ignore single corrupted blob and keep video flowing.
+      } finally {
+        wsDecodeBusy = false;
+      }
+    };
+    const handleDrop = () => {
+      if (myGen !== wsGeneration || !previewVisible || activeVideoWs !== ws) return;
+      clearTimeout(wsFallbackTimer);
+      wsFallbackTimer = null;
+      activeVideoWs = null;
+      if (!wsGotFrame) {
+        fallbackToMjpeg(httpBaseUrl, isTunnel);
+        return;
+      }
+      if (isTunnel) {
+        if (tunnelRetryCount < 2 && liveStreamUrl) {
+          tunnelRetryCount += 1;
+          el('camera-status').textContent = 'Reconnecting live video…';
+          if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = false;
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            if (previewVisible && liveStreamUrl) openWebSocketVideo(liveStreamUrl, true);
+          }, 1200);
+          return;
+        }
+        fallbackToMjpeg(httpBaseUrl, true);
+      } else {
+        el('camera-status').textContent = 'Reconnecting camera…';
+        if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = false;
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          if (previewVisible && el('camera-toggle').dataset.previewUrl) openWebSocketVideo(el('camera-toggle').dataset.previewUrl, false);
+        }, 1200);
+      }
+    };
+    ws.onerror = handleDrop;
+    ws.onclose = handleDrop;
+  }
+  function openTunnelPreview(url) {
+    if (!url) return;
+    openWebSocketVideo(url, true);
+  }
+  function openDirectPreview() {
+    const base = el('camera-toggle').dataset.previewUrl;
+    if (!base) return;
+    openWebSocketVideo(base, false);
   }
   async function openPreview() {
     if (!el('camera-toggle').dataset.previewUrl && !root.dataset.cameraFrameUrl && !liveStreamUrl) return;
@@ -379,6 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else startCloudRelay();
   }
   function closePreview() {
+    stopWebSocketVideo();
     stopCloudRelay();
     previewMode = null;
     activeTunnelUrl = null;
@@ -388,6 +534,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(retryTimer);
     el('camera-stream').removeAttribute('src');
     el('camera-stream').hidden = true;
+    if (el('camera-canvas')) el('camera-canvas').hidden = true;
     el('camera-placeholder').hidden = false;
     el('scan-corners').hidden = true;
     if (el('camera-fps-pill')) el('camera-fps-pill').hidden = true;
@@ -416,7 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   el('camera-stream').addEventListener('error', () => {
-    if (!previewVisible || previewMode === 'cloud') return;
+    if (!previewVisible || previewMode === 'cloud' || activeVideoWs) return;
     previewFailed = true;
     previewReady = false;
     if (previewMode === 'tunnel') {
@@ -453,7 +600,7 @@ document.addEventListener('DOMContentLoaded', () => {
     retryTimer = setTimeout(() => { if (previewVisible && previewMode === 'local') { previewFailed = false; stream.src = previewUrl(); } }, 1500);
   });
   function watchPreview() {
-    if (previewVisible && previewMode === 'local') {
+    if (previewVisible && previewMode === 'local' && !activeVideoWs) {
       const now = Date.now(), stream = el('camera-stream');
       if (stream.naturalWidth > 0 && !previewFailed) {
         previewReady = true;
@@ -481,6 +628,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('Session unavailable. Refresh or sign in again.');
       const data = await response.json(), patient = data.patient;
       if (currentAppointment !== patient?.appointment_id || currentStatus !== data.status) {
+        if (currentAppointment !== patient?.appointment_id) {
+          dismissedScreeningAppointmentId = null;
+        }
         localMeasurementStep = null;
         currentAppointment = patient?.appointment_id;
         currentAppointmentKey = patient?.appointment_route_key ?? null;
@@ -657,29 +807,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function appendActionButton(actionCell, visit) {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:inline-flex;gap:4px;flex-wrap:nowrap;align-items:center;justify-content:flex-end;';
-    if (visit.appointment_route_key) {
-      const viewLink = document.createElement('a');
-      viewLink.href = `${root.dataset.screeningBaseUrl}/${visit.appointment_route_key}`;
-      viewLink.className = 'resume-patient';
-      viewLink.title = 'View Patient Details';
-      viewLink.setAttribute('aria-label', 'View Patient Details');
-      viewLink.style.cssText = 'padding:4px 7px;font-size:.72rem;text-decoration:none;display:inline-flex;align-items:center;';
-      viewLink.innerHTML = '<i data-lucide="eye" aria-hidden="true"></i>';
-      wrap.append(viewLink);
-      if (visit.can_edit_page) {
-        const editLink = document.createElement('a');
-        editLink.href = `${root.dataset.screeningBaseUrl}/${visit.appointment_route_key}/edit`;
-        editLink.className = 'resume-patient';
-        editLink.title = 'Edit Screening';
-        editLink.setAttribute('aria-label', 'Edit Screening');
-        editLink.style.cssText = 'padding:4px 7px;font-size:.72rem;text-decoration:none;display:inline-flex;align-items:center;';
-        editLink.innerHTML = '<i data-lucide="pencil" aria-hidden="true"></i>';
-        wrap.append(editLink);
-      }
-    }
     if (!visit.can_resume && !visit.can_select) {
-      if (!wrap.children.length) actionCell.textContent = '—';
-      else { actionCell.append(wrap); window.lucide?.createIcons?.(); }
+      actionCell.textContent = '—';
       return;
     }
     if (visit.can_resume) {
@@ -696,8 +825,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const screenBtn = document.createElement('button');
       screenBtn.type = 'button';
       screenBtn.className = 'resume-patient';
-      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : (hasSaved ? 'View / Edit' : (sensorMissing ? 'Select / Sensor' : 'Screen'));
+      screenBtn.textContent = (currentAppointment === visit.appointment_id && dismissedScreeningAppointmentId !== visit.appointment_id)
+        ? 'Editing'
+        : (hasSaved ? 'View / Edit' : (sensorMissing ? 'Select / Sensor' : 'Screen'));
       screenBtn.addEventListener('click', async () => {
+        dismissedScreeningAppointmentId = null;
         const snapshot = {
           name: visit.name,
           appointment_id: visit.appointment_id,
@@ -883,7 +1015,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : [
           ['QR Check-In', true],
           ['Measurement', sensorDone],
-          ['Temperature', !!scr.temperature_done],
+          ['Vital Signs', !!scr.vital_signs_done || !!scr.temperature_done],
         ];
     stepper.replaceChildren(...steps.map(([label, done]) => {
       const pill = document.createElement('span');
@@ -892,29 +1024,40 @@ document.addEventListener('DOMContentLoaded', () => {
       return pill;
     }));
 
-    // Sensor-first gate: do NOT display Vital Signs / Blood / Urine / Eye / Temperature inputs until sensor measurement is saved!
+    // Keep form closed after Save or Cancel until staff explicitly clicks View / Edit or Screen.
+    if (dismissedScreeningAppointmentId === patient.appointment_id && !forcePopulate) {
+      wrap.hidden = true;
+      if (gate) gate.hidden = true;
+      badge.textContent = isCheckup
+        ? `Medical Checkup · ${scr.completed_count ?? 0}/6`
+        : `Outpatient · ${(scr.vital_signs_done || scr.temperature_done) ? 'Vital Signs Saved' : 'Pending'}`;
+      return;
+    }
+
+    // Sensor-first gate: do NOT display Vital Signs / Blood / Urine / Eye inputs until sensor measurement is saved!
     if (!sensorDone && !hasExistingScreening) {
       wrap.hidden = true;
       if (gate) gate.hidden = false;
       if (gateDesc) {
         gateDesc.textContent = isCheckup
           ? 'Complete height & weight sensor measurement above to unlock the Vital Signs, Temperature, Blood, Urine & Eye Screening form.'
-          : 'Complete height & weight sensor measurement above to unlock the slim Outpatient Temperature form.';
+          : 'Complete height & weight sensor measurement above to unlock the Outpatient Vital Signs form (Temperature, SpO2, Pain Score, BP, Heart Rate & Pulse).';
       }
       badge.textContent = isCheckup ? 'Medical Checkup · Awaiting Sensor' : 'Outpatient · Awaiting Sensor';
       el('screening-guidance').textContent = isCheckup
         ? 'Flow: QR Check-In → Height & Weight Sensor → Vital Signs & Screening.'
-        : 'Flow: QR Check-In → Height & Weight Sensor → Body Temperature.';
+        : 'Flow: QR Check-In → Height & Weight Sensor → Vital Signs.';
       return;
     }
 
     if (gate) gate.hidden = true;
     wrap.hidden = false;
+    // Restore ALL Vital Signs fields for BOTH Outpatient and Medical Checkup; Blood/Urine/Eye remain Checkup-only.
     if (extraVitals) {
-      extraVitals.hidden = !isCheckup;
-      extraVitals.style.display = isCheckup ? 'grid' : 'none';
+      extraVitals.hidden = false;
+      extraVitals.style.display = 'grid';
       extraVitals.querySelectorAll('input, select').forEach((field) => {
-        field.disabled = !isCheckup;
+        field.disabled = false;
       });
     }
     checkupFields.hidden = !isCheckup;
@@ -923,24 +1066,28 @@ document.addEventListener('DOMContentLoaded', () => {
       field.disabled = !isCheckup;
     });
     if (outpatientBox) outpatientBox.hidden = true;
-    form?.classList.toggle('is-outpatient-slim', !isCheckup);
-    if (formTitle) formTitle.textContent = isCheckup ? 'Vital Signs · Temp, BP, SpO2, HR, Pulse & Pain Score' : 'Outpatient · Body Temperature';
-    if (saveBtn) saveBtn.textContent = isCheckup ? 'Save Vital Signs & Screening' : 'Save Temperature';
+    form?.classList.remove('is-outpatient-slim');
+    if (formTitle) formTitle.textContent = isCheckup
+      ? 'Vital Signs · Temp, BP, SpO2, HR, Pulse & Pain Score'
+      : 'Outpatient · Vital Signs (Temp, BP, SpO2, HR, Pulse & Pain Score)';
+    if (saveBtn) saveBtn.textContent = isCheckup ? 'Save Vital Signs & Screening' : 'Save Vital Signs';
 
     const vitalSignsComplete = isCheckup
       ? (!!scr.temperature_done && !!scr.bp_done && !!scr.blood_test_done && !!scr.urine_done && !!scr.eye_test_done)
-      : !!scr.temperature_done;
+      : (!!scr.vital_signs_done || !!scr.temperature_done);
 
     if (el('input-bp-sys')) el('input-bp-sys').required = isCheckup;
     if (el('input-bp-dia')) el('input-bp-dia').required = isCheckup;
 
-    badge.textContent = isCheckup ? `Medical Checkup · ${scr.completed_count ?? 0}/6` : `Outpatient · ${scr.temperature_done ? 'Temperature Saved' : 'Enter Temperature'}`;
+    badge.textContent = isCheckup
+      ? `Medical Checkup · ${scr.completed_count ?? 0}/6`
+      : `Outpatient · ${(scr.vital_signs_done || scr.temperature_done) ? 'Vital Signs Saved' : 'Enter Vital Signs'}`;
     el('screening-guidance').textContent = isCheckup
       ? 'Enter Vital Signs (Temp, BP, SpO2, HR, Pulse, Pain), Blood Test, Urine Test (Kidney Function) & Eye Test below.'
-      : 'Height & weight saved. Enter Body Temperature below and save to hand off to the Doctor.';
+      : 'Height & weight saved. Enter Outpatient Vital Signs (Temperature, SpO2, Pain Score, BP, Heart Rate & Pulse) below and save to hand off to the Doctor.';
 
     form?.classList.toggle('done', vitalSignsComplete);
-    if (el('badge-vital-signs')) el('badge-vital-signs').textContent = (isCheckup ? scr.vital_signs_done : scr.temperature_done) ? '✓ Vital Signs Saved' : 'Pending';
+    if (el('badge-vital-signs')) el('badge-vital-signs').textContent = (scr.vital_signs_done || scr.temperature_done) ? '✓ Vital Signs Saved' : 'Pending';
     if (el('badge-blood-test')) el('badge-blood-test').textContent = scr.blood_test_done ? '✓ Saved' : 'Pending';
     if (el('badge-urine-test')) el('badge-urine-test').textContent = scr.urine_done ? '✓ Saved' : 'Pending';
     if (el('badge-eyes-test')) el('badge-eyes-test').textContent = scr.eye_test_done ? `${scr.eyes_left ?? '—'}/${scr.eyes_right ?? '—'}` : 'Pending';
@@ -977,23 +1124,39 @@ document.addEventListener('DOMContentLoaded', () => {
   el('form-vital-signs')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!currentAppointment && !currentAppointmentKey) return;
+    const savedAppointmentId = currentAppointment;
+    const prevDismissed = dismissedScreeningAppointmentId;
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
     const routeKey = currentAppointmentKey || currentAppointment;
     const url = `${root.dataset.screeningBaseUrl}/${routeKey}/vital-signs`;
+    dismissedScreeningAppointmentId = savedAppointmentId;
     const ok = await action(url, payload, { queueOffline: true, queueLabel: 'Vital Signs & Screening' });
     if (ok) {
       loadedFormAppointment = null;
+      const wrap = el('screening-forms-wrap');
+      const gate = el('screening-sensor-gate');
+      if (wrap) wrap.hidden = true;
+      if (gate) gate.hidden = true;
+      if (el('screening-guidance')) {
+        el('screening-guidance').textContent = 'Vital signs saved and form closed. Tap View / Edit on any patient below to reopen.';
+      }
       await refresh();
+    } else {
+      dismissedScreeningAppointmentId = prevDismissed;
     }
   });
   el('cancel-vital-signs-btn')?.addEventListener('click', () => {
+    dismissedScreeningAppointmentId = currentAppointment;
     const wrap = el('screening-forms-wrap');
+    const gate = el('screening-sensor-gate');
     if (wrap) wrap.hidden = true;
+    if (gate) gate.hidden = true;
     loadedFormAppointment = null;
     if (el('screening-guidance')) {
-      el('screening-guidance').textContent = 'Edit cancelled. Select any patient below to view or edit screening data.';
+      el('screening-guidance').textContent = 'Form closed. Tap View / Edit or Screen on any patient below to reopen.';
     }
-    message('Screening edit cancelled.');
+    message('Form closed.');
+    renderArrivalsTable();
   });
   async function action(url, body = null, options = {}) {
     if (options.queueOffline && !navigator.onLine) {

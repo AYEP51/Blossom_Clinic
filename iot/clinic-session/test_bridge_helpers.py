@@ -156,6 +156,26 @@ class BridgeHelpersTest(unittest.TestCase):
         # Corrupted / truncated bytes must be dropped cleanly.
         self.assertEqual(bridge.enhance_live_frame(b'\xff\xd8bad'), (None, None, None))
 
+    def test_encode_ws_binary_frame_supports_all_rfc6455_lengths(self):
+        import struct
+        small = b'A' * 10
+        f_small = bridge.encode_ws_binary_frame(small)
+        self.assertEqual(f_small[0], 0x82)
+        self.assertEqual(f_small[1], 10)
+        self.assertEqual(f_small[2:], small)
+
+        medium = b'B' * 300
+        f_med = bridge.encode_ws_binary_frame(medium)
+        self.assertEqual(f_med[0:2], b'\x82\x7e')
+        self.assertEqual(struct.unpack('!H', f_med[2:4])[0], 300)
+        self.assertEqual(f_med[4:], medium)
+
+        large = b'C' * 70000
+        f_large = bridge.encode_ws_binary_frame(large)
+        self.assertEqual(f_large[0:2], b'\x82\x7f')
+        self.assertEqual(struct.unpack('!Q', f_large[2:10])[0], 70000)
+        self.assertEqual(f_large[10:], large)
+
 
 if __name__ == '__main__':
     unittest.main()

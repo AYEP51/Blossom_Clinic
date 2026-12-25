@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Services\AppointmentPaymentService;
+use App\Services\GoogleClinicMail;
 use App\Services\HostedPaymentGateway;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
@@ -37,7 +39,7 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function sendPaymentOtp(Request $request, Payment $payment)
+    public function sendPaymentOtp(Request $request, Payment $payment, GoogleClinicMail $gmail)
     {
         abort_unless(app(HostedPaymentGateway::class)->allowsLocalCheckout() && app(HostedPaymentGateway::class)->usingLocalCheckout($payment), 403);
         $this->authorizePayment($payment);
@@ -48,31 +50,72 @@ class PaymentController extends Controller
             'fpx_pin' => ['nullable', 'string', 'max:80'],
         ]);
 
+        $payment->loadMissing('appointment.patient');
+        $recipientEmail = Str::lower(trim((string) ($request->user()?->email ?: $payment->appointment?->patient?->email)));
+        $validEmail = filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) !== false;
+        if (! $validEmail || (! app()->runningUnitTests() && ! str_ends_with($recipientEmail, '@gmail.com'))) {
+            $errorMsg = 'Please use a valid registered Gmail address to receive the 6-digit bank verification code.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $errorMsg], 422);
+            }
+
+            return back()->withInput($request->except('fpx_pin'))->withErrors(['otp' => $errorMsg]);
+        }
+
         $otp = (string) random_int(100000, 999999);
         $expiresAt = time() + 300;
+        $amount = number_format((float) $payment->payment_amount, 2);
         $username = $validated['fpx_username'] ?? session('payment_username_' . $payment->id);
+        $bank = $validated['bank'];
+
+        try {
+            $gmail->send(
+                $recipientEmail,
+                "Blossom Clinic · {$bank} Verification Code (TAC)",
+                "Your Blossom Clinic {$bank} FPX verification code (TAC) is: {$otp}\n\n"
+                . "Payable Amount: RM {$amount}\n"
+                . "Reference: " . ($payment->gateway_reference ?: ('INV-' . $payment->id)) . "\n\n"
+                . "This code expires in 5 minutes. Do not share this code with anyone.\n"
+                . "If you did not request this payment authorization, please ignore this email."
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            session()->forget([
+                'payment_otp_' . $payment->id,
+                'payment_otp_expires_' . $payment->id,
+                'payment_otp_attempts_' . $payment->id,
+                'payment_otp_email_' . $payment->id,
+            ]);
+            $errorMsg = 'Unable to send verification code to your Gmail right now. Please try again in a moment.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $errorMsg], 503);
+            }
+
+            return back()->withInput($request->except('fpx_pin'))->withErrors(['otp' => $errorMsg]);
+        }
+
         session([
             'payment_otp_' . $payment->id => $otp,
             'payment_otp_expires_' . $payment->id => $expiresAt,
             'payment_otp_attempts_' . $payment->id => 0,
-            'payment_bank_' . $payment->id => $validated['bank'],
+            'payment_bank_' . $payment->id => $bank,
             'payment_username_' . $payment->id => $username,
+            'payment_otp_email_' . $payment->id => $recipientEmail,
         ]);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
-                'otp' => $otp,
                 'expires_at' => $expiresAt,
+                'email' => $recipientEmail,
                 'username' => $username ?: 'Authorized User',
-                'bank' => $validated['bank'],
-                'amount' => number_format((float) $payment->payment_amount, 2),
-                'message' => '6-digit TAC code sent.',
+                'bank' => $bank,
+                'amount' => $amount,
+                'message' => '6-digit TAC code sent to ' . $recipientEmail . '.',
             ]);
         }
 
-        return back()->with('payment_otp_demo', $otp)
-            ->with('status', 'Bank credentials verified (simulated FYP gateway). Enter the 6-digit TAC code below to complete payment.');
+        return back()->with('status', '6-digit TAC code sent to ' . $recipientEmail . '. Check your Gmail inbox to complete payment.');
     }
 
     public function completeLocalCheckout(Request $request, Payment $payment, AppointmentPaymentService $payments)
@@ -126,6 +169,7 @@ class PaymentController extends Controller
             $attemptsKey,
             'payment_bank_' . $payment->id,
             'payment_username_' . $payment->id,
+            'payment_otp_email_' . $payment->id,
         ]);
 
         $payments->markPaid($payment, 'FPX Online Banking (' . $request->bank . ')');

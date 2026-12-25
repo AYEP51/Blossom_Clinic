@@ -193,6 +193,10 @@ class FullSystemStressAndLifecycleTest extends TestCase
             // 6. Patient completes FPX payment + 6-digit TAC
             $payment = $visit->fresh()->payment;
             $this->actingAs($pUser)->post(route('patient.payment.checkout.confirm', $payment), ['bank' => 'Maybank2u'])->assertOk();
+            $gmailMock = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+            $gmailMock->shouldReceive('send')->once();
+            $this->app->instance(\App\Services\GoogleClinicMail::class, $gmailMock);
+
             $this->actingAs($pUser)->post(route('patient.payment.checkout.sendOtp', $payment), [
                 'bank' => 'Maybank2u',
                 'fpx_username' => 'stress_m2u',

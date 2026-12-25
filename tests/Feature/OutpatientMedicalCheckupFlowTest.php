@@ -669,6 +669,10 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertSee('otp')
             ->assertDontSee('bank_password');
 
+        $gmailMock = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+        $gmailMock->shouldReceive('send')->once();
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $gmailMock);
+
         $this->actingAs($patientUser)
             ->post(route('patient.payment.checkout.sendOtp', $payment), [
                 'bank' => 'Maybank2u',

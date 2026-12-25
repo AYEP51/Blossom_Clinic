@@ -225,6 +225,9 @@ class PostConsultationFlowTest extends TestCase {
   $this->post(route('patient.payment.checkout.cancel',$a->payment))->assertRedirect();
   $this->assertSame('payment_required',$a->fresh()->appointment_status);$this->assertSame($number,$a->queue->fresh()->queue_number);
   $this->post(route('patient.payment.checkout.confirm',$a->payment),['bank'=>'Maybank2u'])->assertOk()->assertDontSee('bank_password');
+  $gmailMock = \Mockery::mock(\App\Services\GoogleClinicMail::class)->makePartial();
+  $gmailMock->shouldReceive('send')->once();
+  $this->app->instance(\App\Services\GoogleClinicMail::class, $gmailMock);
   $this->post(route('patient.payment.checkout.sendOtp',$a->payment),['bank'=>'Maybank2u'])->assertRedirect();
   $this->post(route('patient.payment.checkout.complete',$a->payment),['bank'=>'Maybank2u','otp'=>session('payment_otp_'.$a->payment->id)])->assertRedirect();
   $this->assertSame('paid',$a->payment->fresh()->payment_status);

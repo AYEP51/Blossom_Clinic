@@ -766,8 +766,102 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
         $staffPage = $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
         $staffPage->assertSee('screening-sensor-gate', false)
             ->assertSee('checkup-extra-vitals', false)
+            ->assertSee('camera-canvas', false)
             ->assertSee('<th>Temperature</th>', false);
         $this->assertSame(2, substr_count($staffPage->getContent(), '<th>Temperature</th>'));
+
+        $this->travelBack();
+    }
+
+    public function test_fpx_payment_tac_sends_via_gmail_and_never_leaks_code_in_json_or_html(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 11:00:00', ClinicHours::TIMEZONE));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'tac.patient@gmail.com', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'TAC Patient',
+            'ic_number' => '980101-10-1234',
+            'phone_number' => '012-3456789',
+            'email' => 'tac.patient@gmail.com',
+            'gender' => 'Female',
+        ]);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr TAC Test',
+            'specialization' => 'GP',
+            'phone_number' => '012-9998888',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'payment_required',
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $appointment->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Routine Consultation',
+            'treatment' => 'Rest and fluids',
+            'consultation_fee' => 55.00,
+            'record_date' => '2031-02-05',
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appointment->id,
+            'payment_amount' => 55.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-TAC-MAIL-01',
+            'payment_status' => 'pending',
+        ]);
+
+        $sentCode = null;
+        $gmailMock = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+        $gmailMock->shouldReceive('send')
+            ->once()
+            ->withArgs(function (string $to, string $subject, string $body) use (&$sentCode) {
+                if (preg_match('/\b(\d{6})\b/', $body, $matches)) {
+                    $sentCode = $matches[1];
+                }
+                return $to === 'tac.patient@gmail.com' && str_contains($subject, 'Maybank2u') && $sentCode !== null;
+            });
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $gmailMock);
+
+        $response = $this->actingAs($patientUser)->postJson(route('patient.payment.checkout.sendOtp', $payment), [
+            'bank' => 'Maybank2u',
+            'fpx_username' => 'tac_user',
+            'fpx_pin' => 'SecretPin123',
+        ])->assertOk();
+
+        $this->assertNotNull($sentCode);
+        $response->assertJsonPath('ok', true)
+            ->assertJsonPath('email', 'tac.patient@gmail.com')
+            ->assertJsonMissingPath('otp');
+        $this->assertStringNotContainsString($sentCode, $response->getContent());
+
+        // Confirm checkout page shows Gmail notice and NEVER renders the secret code or Auto-Fill button.
+        $confirmPage = $this->actingAs($patientUser)->post(route('patient.payment.checkout.confirm', $payment), [
+            'bank' => 'Maybank2u',
+        ])->assertOk();
+        $confirmPage->assertSee('Verification Code Sent to Gmail')
+            ->assertSee('tac.patient@gmail.com')
+            ->assertDontSee($sentCode)
+            ->assertDontSee('autofill-tac-btn', false);
+
+        // Completing payment with the emailed TAC succeeds and clears session email key.
+        $this->actingAs($patientUser)->post(route('patient.payment.checkout.complete', $payment), [
+            'bank' => 'Maybank2u',
+            'otp' => $sentCode,
+        ])->assertRedirect(route('patient.queue.status', $appointment));
+
+        $this->assertSame('paid', $payment->fresh()->payment_status);
+        $this->assertNull(session('payment_otp_email_' . $payment->id));
 
         $this->travelBack();
     }

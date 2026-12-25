@@ -24,8 +24,8 @@ class ClinicSecurityHeaders
         $scriptSrc = $isLocal ? "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*" : "script-src 'self' 'unsafe-inline'";
         $styleSrc = $isLocal ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com http://127.0.0.1:* http://localhost:*" : "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com";
         $connectSrc = $isLocal
-            ? "connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*"
-            : "connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:8765 http://localhost:8765";
+            ? "connect-src 'self' https://*.trycloudflare.com wss://*.trycloudflare.com http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*"
+            : "connect-src 'self' https://*.trycloudflare.com wss://*.trycloudflare.com http://127.0.0.1:8765 http://localhost:8765 ws://127.0.0.1:8765 ws://localhost:8765";
         $imgSrc = $isLocal
             ? "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*"
             : "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com https://*.trycloudflare.com http://127.0.0.1:8765 http://localhost:8765";
