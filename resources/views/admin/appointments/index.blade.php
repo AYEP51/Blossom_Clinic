@@ -51,7 +51,7 @@
                     @endforeach
                 </div>
             @endif
-            <form class="search-form search-unified" method="GET" action="{{ route('admin.appointments.index') }}">
+            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.appointments.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>

@@ -1297,4 +1297,110 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_heartbeat_rejects_reserved_trycloudflare_api_host_and_accepts_valid_quick_tunnel(): void
+    {
+        config(['services.clinic_scanner.token' => 'test-scanner-key']);
+        $headers = ['X-Clinic-Scanner-Key' => 'test-scanner-key'];
+
+        foreach ([
+            'https://api.trycloudflare.com/preview?key=secret',
+            'https://www.trycloudflare.com/preview?key=secret',
+            'https://single-dash.trycloudflare.com/preview?key=secret',
+        ] as $invalidUrl) {
+            $this->postJson('/api/clinic/station/heartbeat', [
+                'camera' => true,
+                'live_stream_url' => $invalidUrl,
+            ], $headers)->assertOk();
+            $this->assertNull(\Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('live_stream_url'));
+        }
+
+        $validUrl = 'https://calm-morning-breeze-123.trycloudflare.com/preview?key=secret';
+        $this->postJson('/api/clinic/station/heartbeat', [
+            'camera' => true,
+            'live_stream_url' => $validUrl,
+        ], $headers)->assertOk();
+        $this->assertSame($validUrl, \Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('live_stream_url'));
+    }
+
+    public function test_doctor_report_is_read_only_and_admin_report_uses_styled_kv_edit_mode(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'admin.repmode@gmail.com', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin Report', 'email' => $admin->email]);
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'email' => 'doc.repmode@gmail.com', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr. Read Only',
+            'specialization' => 'GP',
+            'phone_number' => '012-3005111',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pt.repmode@gmail.com', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient Report Mode',
+            'ic_number' => '940404-10-4455',
+            'phone_number' => '012-3005222',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+        $visit = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'completed',
+        ]);
+        \App\Models\MedicalRecord::create([
+            'appointment_id' => $visit->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Routine Check',
+            'treatment' => 'Rest',
+            'consultation_fee' => 80.00,
+            'record_date' => today(),
+        ]);
+
+        // Doctor generated report is view, print & download ONLY (no edit trigger or drawer).
+        $this->actingAs($doctorUser)->get(route('doctor.records.print', $visit))
+            ->assertOk()
+            ->assertDontSee('data-toggle-screening-edit', false)
+            ->assertDontSee('id="screening-edit-drawer"', false)
+            ->assertDontSee('aria-label="Edit"', false)
+            ->assertSee('aria-label="Download PDF"', false)
+            ->assertSee('aria-label="Print Report"', false);
+
+        // Admin report view has Edit drawer styled as kv-table and hides Edit/export controls while editing.
+        $this->actingAs($admin)->get(route('admin.reports.print-one', $visit))
+            ->assertOk()
+            ->assertSee('data-toggle-screening-edit', false)
+            ->assertSee('data-report-export-actions', false)
+            ->assertSee('kv-table', false)
+            ->assertSee('toggle.hidden = isOpen', false);
+    }
+
+    public function test_admin_filter_bars_have_single_row_layout_and_start_end_date_labels(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'admin.filters@gmail.com', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin Filters', 'email' => $admin->email]);
+
+        foreach ([
+            route('admin.reports.index'),
+            route('admin.payments.index'),
+            route('admin.expenses.index'),
+        ] as $url) {
+            $this->actingAs($admin)->get($url)
+                ->assertOk()
+                ->assertSee('search-inline-bar', false)
+                ->assertSee('filter-date-field', false)
+                ->assertSee('>Start<', false)
+                ->assertSee('>End<', false);
+        }
+    }
 }

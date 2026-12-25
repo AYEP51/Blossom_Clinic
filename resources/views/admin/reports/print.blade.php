@@ -13,16 +13,23 @@
         .print-toolbar .btn-compact { height: 32px; min-height: 32px; padding: 0 12px; font-size: 12.5px; gap: 5px; border-radius: 999px; display: inline-flex; align-items: center; white-space: nowrap; }
         .print-toolbar .btn-icon-only { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 0; }
         .print-toolbar .btn-icon-only svg { width: 15px; height: 15px; }
-        #screening-edit-drawer { margin-bottom: 10px; border: 1px solid #ead4df; border-radius: 12px; padding: 10px 12px; background: #fff; }
-        #screening-edit-drawer .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-        #screening-edit-drawer .drawer-head strong { font-size: 12px; color: #6d2649; }
-        #screening-edit-drawer .form-stack { gap: 8px; }
-        #screening-edit-drawer .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 9px; }
-        #screening-edit-drawer .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-        #screening-edit-drawer .field label { font-size: 10.5px; font-weight: 700; color: #5b2e46; margin: 0; line-height: 1.2; }
-        #screening-edit-drawer :is(input, select) { height: 30px; min-height: 30px; max-height: 30px; padding: 3px 8px; font-size: 11.5px; line-height: 1.2; border: 1px solid #e0bfd0; border-radius: 8px; background: #fff; color: #2b1824; width: 100%; box-sizing: border-box; }
-        #screening-edit-drawer .action-bar { margin-top: 6px; gap: 6px; }
-        #screening-edit-drawer .btn-compact { height: 30px; min-height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+        #screening-edit-drawer { margin-bottom: 12px; border: 1px solid #e4cad7; border-radius: 12px; padding: 12px 14px; background: #fff; }
+        #screening-edit-drawer .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f2dce7; }
+        #screening-edit-drawer .drawer-head strong { font-size: 13px; color: #7a214b; }
+        #screening-edit-drawer .kv-table-wrap { width: 100%; overflow: hidden; border: 1px solid #e4cad7; border-radius: 10px; background: #fff; }
+        #screening-edit-drawer .kv-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; }
+        #screening-edit-drawer .kv-table tr:last-child th,
+        #screening-edit-drawer .kv-table tr:last-child td { border-bottom: 0; }
+        #screening-edit-drawer .kv-table th { width: 18%; background: #fff6fa; color: #7a3556; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .035em; text-align: left; padding: 5px 9px; border-bottom: 1px solid #ecd4e0; border-right: 1px solid #f1dce6; vertical-align: middle; line-height: 1.25; }
+        #screening-edit-drawer .kv-table td { width: 32%; background: #fff; color: #2b1824; font-size: 12px; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid #ecd4e0; border-right: 1px solid #f3e2eb; vertical-align: middle; }
+        #screening-edit-drawer .kv-table td:last-child { border-right: 0; }
+        #screening-edit-drawer .kv-table tr.kv-section-row th { width: auto; background: #fdf1f6; color: #6d2649; font-size: 10.8px; font-weight: 800; letter-spacing: .04em; padding: 6px 10px; border-right: 0; border-top: 1px solid #e4cad7; border-bottom: 1px solid #e4cad7; }
+        #screening-edit-drawer .kv-table tr.kv-section-row:first-child th { border-top: 0; }
+        #screening-edit-drawer .kv-table :is(input, select) { width: 100%; height: 30px; min-height: 30px; max-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 600; color: #2b1824; border: 1px solid #e0bfd0; border-radius: 7px; background: #fffdfe; box-sizing: border-box; line-height: 1.2; }
+        #screening-edit-drawer .kv-table :is(input, select):focus { outline: none; border-color: #d81b70; box-shadow: 0 0 0 2px rgba(216,27,112,.14); background: #fff; }
+        #screening-edit-drawer .kv-table th label { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; cursor: pointer; }
+        #screening-edit-drawer .kv-action-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+        #screening-edit-drawer .btn-compact { height: 31px; min-height: 31px; padding: 0 13px; font-size: 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
         #screening-edit-drawer .btn-compact svg { width: 13px; height: 13px; }
         @media (max-width: 767px) {
             .print-page { padding: 8px; }
@@ -33,9 +40,16 @@
             .print-toolbar .btn svg,
             summary.btn svg { width: 14px; height: 14px; }
             #screening-edit-drawer { padding: 8px 9px !important; }
-            #screening-edit-drawer .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 5px 6px !important; }
-            #screening-edit-drawer .field label { font-size: 9.8px !important; }
-            #screening-edit-drawer :is(input, select) { height: 29px !important; min-height: 29px !important; max-height: 29px !important; font-size: 11px !important; padding: 2px 6px !important; }
+            #screening-edit-drawer .kv-table,
+            #screening-edit-drawer .kv-table tbody { display: block; width: 100%; }
+            #screening-edit-drawer .kv-table tr { display: grid; grid-template-columns: minmax(98px, 38%) minmax(0, 1fr); width: 100%; }
+            #screening-edit-drawer .kv-table tr.kv-section-row { grid-template-columns: 1fr; }
+            #screening-edit-drawer .kv-table th,
+            #screening-edit-drawer .kv-table td { display: flex; align-items: center; width: auto; padding: 4px 7px; font-size: 11px; border-right: 0; border-bottom: 1px solid #ecd4e0; }
+            #screening-edit-drawer .kv-table th { border-right: 1px solid #f1dce6; font-size: 9.8px; }
+            #screening-edit-drawer .kv-table tr.kv-section-row th { border-right: 0; font-size: 10px; }
+            #screening-edit-drawer .kv-table td[colspan="3"] { grid-column: 2; }
+            #screening-edit-drawer .kv-table :is(input, select) { height: 29px !important; min-height: 29px !important; max-height: 29px !important; font-size: 11px !important; padding: 2px 6px !important; }
         }
         @media print {
             body { background: #ffffff !important; }
@@ -69,7 +83,7 @@
                         <a class="btn btn-secondary btn-icon-only" href="{{ $editScreeningRoute }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                     @endif
                 </div>
-                <div class="print-toolbar-group">
+                <div class="print-toolbar-group" data-report-export-actions>
                     @if (!empty($downloadRoute))
                         <a class="btn btn-secondary btn-icon-only" href="{{ $downloadRoute }}" download data-no-loader title="Download PDF" aria-label="Download PDF"><i data-lucide="download" aria-hidden="true"></i></a>
                     @endif
@@ -102,21 +116,24 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.lucide && window.lucide.createIcons();
-            const drawer = document.getElementById('screening-edit-drawer');
-            const toggle = document.querySelector('[data-toggle-screening-edit]');
-            if (drawer && toggle) {
-                toggle.addEventListener('click', () => {
-                    const willOpen = drawer.hidden;
-                    drawer.hidden = !willOpen;
-                    toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-                });
-                drawer.querySelectorAll('[data-cancel-screening-edit]').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        drawer.hidden = true;
-                        toggle.setAttribute('aria-expanded', 'false');
+            @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+                const drawer = document.getElementById('screening-edit-drawer');
+                const toggle = document.querySelector('[data-toggle-screening-edit]');
+                const exportGroup = document.querySelector('[data-report-export-actions]');
+                if (drawer && toggle) {
+                    const setEditMode = (isOpen) => {
+                        drawer.hidden = !isOpen;
+                        toggle.hidden = isOpen;
+                        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                        if (exportGroup) exportGroup.hidden = isOpen;
+                    };
+                    setEditMode(!drawer.hidden);
+                    toggle.addEventListener('click', () => setEditMode(true));
+                    drawer.querySelectorAll('[data-cancel-screening-edit]').forEach((btn) => {
+                        btn.addEventListener('click', () => setEditMode(false));
                     });
-                });
-            }
+                }
+            @endif
         });
     </script>
 </body>

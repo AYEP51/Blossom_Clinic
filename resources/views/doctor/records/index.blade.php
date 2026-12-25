@@ -7,7 +7,7 @@
 @section('content')
     {{-- Doctor history report page: search, print, or download completed reports. --}}
     <div class="grid">
-        <section class="metric-grid">
+        <section class="metric-grid kpi-strip-slim">
             <div class="metric-card">
                 <span class="metric-icon"><i data-lucide="file-heart"></i></span>
                 <div>
@@ -38,7 +38,7 @@
             </div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Consultation History</h2>
                 <div class="action-bar">
@@ -63,7 +63,7 @@
                 </div>
             </form>
             <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Date</th>

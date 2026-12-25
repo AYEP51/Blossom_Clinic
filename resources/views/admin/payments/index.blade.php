@@ -68,7 +68,7 @@
                 </div>
             </div>
 
-            <form class="search-form search-unified" method="GET" action="{{ route('admin.payments.index') }}">
+            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.payments.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>
@@ -80,7 +80,7 @@
                     @endif
                 </div>
                 <div class="search-filters-row">
-                    <input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month">
+                    <label class="filter-date-field"><span>Month</span><input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month"></label>
                     <select name="status" aria-label="Filter status">
                         <option value="">All statuses</option>
                         <option value="pending" @selected(($statusFilter ?? '') === 'pending')>Pending</option>
@@ -89,8 +89,8 @@
                         <option value="failed" @selected(($statusFilter ?? '') === 'failed')>Failed</option>
                         <option value="refunded" @selected(($statusFilter ?? '') === 'refunded')>Refunded</option>
                     </select>
-                    <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
-                    <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                    <label class="filter-date-field"><span>Start</span><input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
+                    <label class="filter-date-field"><span>End</span><input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
                 </div>
             </form>
 

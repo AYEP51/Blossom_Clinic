@@ -18,7 +18,7 @@
                 <h2>Manage Patient Queue (A001+ Outpatient · B001+ Checkup)</h2>
                 <span class="status-pill pill-compact">{{ $queueRows->count() }} patients</span>
             </div>
-            <form class="search-form search-unified" method="GET" action="{{ route('admin.queue.index') }}">
+            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.queue.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>

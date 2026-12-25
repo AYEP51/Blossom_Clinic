@@ -11,6 +11,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections import deque
@@ -101,7 +102,41 @@ last_api_start = 0.0
 tunnel_public_base = ''
 tunnel_changed = threading.Event()
 tunnel_process = None
-TUNNEL_URL_PATTERN = re.compile(r'https://[a-z0-9\-]+\.trycloudflare\.com', re.IGNORECASE)
+TUNNEL_URL_PATTERN = re.compile(r'https://([a-z0-9\-]+)\.trycloudflare\.com', re.IGNORECASE)
+RESERVED_TRYCLOUDFLARE_SUBDOMAINS = frozenset({
+    'api', 'www', 'update', 'dash', 'developers', 'blog', 'support', 'status', 'cdn', 'argotunnel',
+})
+
+
+def extract_quick_tunnel_url(line):
+    """Return a genuine random Cloudflare quick-tunnel URL, ignoring reserved docs/API hosts."""
+    if not line:
+        return ''
+    for match in TUNNEL_URL_PATTERN.finditer(line):
+        sub = match.group(1).lower()
+        if sub in RESERVED_TRYCLOUDFLARE_SUBDOMAINS:
+            continue
+        if sub.count('-') < 2:
+            continue
+        return f'https://{sub}.trycloudflare.com'
+    return ''
+
+
+def verify_tunnel_reachable(base_url, attempts=1, delay_s=1.5):
+    """Verify the tunnel reaches this bridge's /sync-status endpoint before advertising it."""
+    if not base_url or not CAMERA_KEY:
+        return False
+    probe_url = f'{base_url.rstrip("/")}/sync-status?key={CAMERA_KEY}'
+    for idx in range(max(1, attempts)):
+        try:
+            resp = requests.get(probe_url, timeout=(3, 4))
+            if resp.status_code == 200 and isinstance(resp.json(), dict):
+                return True
+        except (requests.RequestException, ValueError, OSError):
+            pass
+        if idx + 1 < attempts:
+            time.sleep(delay_s)
+    return False
 
 
 def find_cloudflared():
@@ -112,39 +147,118 @@ def find_cloudflared():
 
 
 def tunnel_worker():
-    """Expose local MJPEG live video stream over HTTPS via Cloudflare quick tunnel for remote phones."""
+    """Expose local live video stream over HTTPS via a verified Cloudflare quick tunnel."""
     global tunnel_public_base, tunnel_process
     exe = find_cloudflared()
     if not exe:
         print('cloudflared not found; remote phones will use snapshot fallback.', flush=True)
         return
-    flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+    flags = (subprocess.CREATE_NO_WINDOW | 0x00000020) if os.name == 'nt' else 0
+    cf_log = Path(tempfile.gettempdir()) / 'blossom-cloudflared-tunnel.log'
+    cf_log.parent.mkdir(parents=True, exist_ok=True)
     while True:
         proc = None
+        stop_watchdog = threading.Event()
+        verified_state = {'url': ''}
+
+        def verify_and_watch(candidate_url, active_proc):
+            global tunnel_public_base
+            # Allow DNS propagation before the first HTTP probe so Windows DNS does not cache NXDOMAIN.
+            if stop_watchdog.wait(3.5) or active_proc.poll() is not None:
+                return
+            if not verify_tunnel_reachable(candidate_url, attempts=10, delay_s=2.0):
+                print(f'Video tunnel candidate unreachable, retrying: {candidate_url}', flush=True)
+                if active_proc.poll() is None:
+                    try:
+                        active_proc.terminate()
+                    except OSError:
+                        pass
+                return
+            if stop_watchdog.is_set() or active_proc.poll() is not None:
+                return
+            verified_state['url'] = candidate_url
+            with lock:
+                changed = candidate_url != tunnel_public_base
+                tunnel_public_base = candidate_url
+            if changed:
+                tunnel_changed.set()
+                print(f'Live HTTPS video tunnel verified & ready: {candidate_url}', flush=True)
+            failures = 0
+            while not stop_watchdog.is_set() and active_proc.poll() is None:
+                if stop_watchdog.wait(15.0):
+                    return
+                if verify_tunnel_reachable(candidate_url, attempts=1):
+                    failures = 0
+                else:
+                    failures += 1
+                    print(f'Video tunnel health check failed ({failures}/3): {candidate_url}', flush=True)
+                    if failures >= 3:
+                        with lock:
+                            if tunnel_public_base == candidate_url:
+                                tunnel_public_base = ''
+                                tunnel_changed.set()
+                        try:
+                            active_proc.terminate()
+                        except OSError:
+                            pass
+                        return
+
         try:
+            try:
+                if cf_log.exists():
+                    cf_log.unlink()
+            except OSError:
+                pass
             proc = subprocess.Popen(
-                [exe, 'tunnel', '--url', f'http://127.0.0.1:{PREVIEW_PORT}', '--no-autoupdate', '--protocol', 'http2'],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
+                [
+                    exe, 'tunnel', '--url', f'http://127.0.0.1:{PREVIEW_PORT}',
+                    '--no-autoupdate', '--protocol', 'http2', '--logfile', str(cf_log),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 creationflags=flags,
             )
             tunnel_process = proc
-            for line in proc.stdout:
-                match = TUNNEL_URL_PATTERN.search(line)
-                if match:
-                    found_url = match.group(0).rstrip('/')
-                    with lock:
-                        changed = found_url != tunnel_public_base
-                        tunnel_public_base = found_url
-                    if changed:
-                        tunnel_changed.set()
-                        print(f'Live HTTPS video tunnel ready: {found_url}', flush=True)
+            log_offset = 0
+            candidate_url = ''
+            candidate_at = 0.0
+            registered = False
+            verifier_started = False
+            while proc.poll() is None:
+                if cf_log.exists():
+                    try:
+                        with cf_log.open('r', encoding='utf-8', errors='replace') as fh:
+                            fh.seek(log_offset)
+                            chunk = fh.read()
+                            log_offset = fh.tell()
+                        for line in chunk.splitlines():
+                            if not candidate_url:
+                                found = extract_quick_tunnel_url(line)
+                                if found:
+                                    candidate_url = found
+                                    candidate_at = time.monotonic()
+                            if 'Registered tunnel connection' in line:
+                                registered = True
+                    except OSError:
+                        pass
+                if (
+                    candidate_url
+                    and not verifier_started
+                    and (registered or (time.monotonic() - candidate_at >= 5.0))
+                ):
+                    verifier_started = True
+                    print(f'Video tunnel candidate detected (registered={registered}): {candidate_url}', flush=True)
+                    threading.Thread(
+                        target=verify_and_watch,
+                        args=(candidate_url, proc),
+                        daemon=True,
+                        name='tunnel-watchdog',
+                    ).start()
+                time.sleep(0.4)
         except OSError as error:
             print(f'Video tunnel unavailable: {error}', flush=True)
         finally:
+            stop_watchdog.set()
             if proc is not None and proc.poll() is None:
                 try:
                     proc.terminate()
@@ -183,7 +297,7 @@ def set_scan_event(status, message, qr_code='', queue_number=None, patient_name=
 
 
 def enhance_live_frame(jpeg_bytes):
-    """Validate, deblock, upscale & sharpen ESP32-CAM JPEG into crisp HD + adaptive lite frames."""
+    """Validate and rapidly upscale/sharpen ESP32-CAM JPEG into crisp HD + lite frames."""
     if not jpeg_bytes or len(jpeg_bytes) < 400:
         return None, None, None
     if jpeg_bytes[:2] != b'\xff\xd8' or jpeg_bytes[-2:] != b'\xff\xd9' or b'\xff\xda' not in jpeg_bytes:
@@ -194,25 +308,21 @@ def enhance_live_frame(jpeg_bytes):
             return None, None, None
         h, w = img.shape[:2]
         if w < 560:
-            # Remove 8x8 JPEG blockiness ("pecah-pecah") while preserving edges/text.
-            clean = cv2.bilateralFilter(img, d=5, sigmaColor=22, sigmaSpace=22)
-            # Smooth 2x cubic upscale to crisp 640x480 HD preview.
-            hd_bgr = cv2.resize(clean, (w * 2, h * 2), interpolation=cv2.INTER_CUBIC)
-            blurred = cv2.GaussianBlur(hd_bgr, (0, 0), 1.0)
-            hd_bgr = cv2.addWeighted(hd_bgr, 1.22, blurred, -0.22, 0)
-            hd_ok, hd_enc = cv2.imencode('.jpg', hd_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 84])
-            lite_w = min(480, hd_bgr.shape[1])
-            lite_h = max(1, int(hd_bgr.shape[0] * (lite_w / hd_bgr.shape[1])))
-            lite_bgr = cv2.resize(hd_bgr, (lite_w, lite_h), interpolation=cv2.INTER_AREA)
-            lite_ok, lite_enc = cv2.imencode('.jpg', lite_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 68])
+            target_w = min(640, w * 2)
+            target_h = max(1, int(h * (target_w / w)))
+            upscaled = cv2.resize(img, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
+            blurred = cv2.GaussianBlur(upscaled, (0, 0), 0.9)
+            hd_bgr = cv2.addWeighted(upscaled, 1.18, blurred, -0.18, 0)
         else:
-            hd_bgr = cv2.bilateralFilter(img, d=3, sigmaColor=14, sigmaSpace=14)
-            hd_ok, hd_enc = cv2.imencode('.jpg', hd_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
-            lite_h = max(1, int(h * (480.0 / w)))
-            lite_bgr = cv2.resize(hd_bgr, (480, lite_h), interpolation=cv2.INTER_AREA)
-            lite_ok, lite_enc = cv2.imencode('.jpg', lite_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 68])
+            blurred = cv2.GaussianBlur(img, (0, 0), 0.8)
+            hd_bgr = cv2.addWeighted(img, 1.12, blurred, -0.12, 0)
+        hd_ok, hd_enc = cv2.imencode('.jpg', hd_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
         if not hd_ok:
             return None, None, None
+        lite_w = min(420, hd_bgr.shape[1])
+        lite_h = max(1, int(hd_bgr.shape[0] * (lite_w / hd_bgr.shape[1])))
+        lite_bgr = cv2.resize(hd_bgr, (lite_w, lite_h), interpolation=cv2.INTER_AREA)
+        lite_ok, lite_enc = cv2.imencode('.jpg', lite_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 62])
         return hd_enc.tobytes(), (lite_enc.tobytes() if lite_ok else hd_enc.tobytes()), hd_bgr
     except (cv2.error, ValueError):
         return None, None, None
@@ -378,6 +488,14 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
     request_queue_size = 64
+
+    def handle_error(self, request, client_address):
+        exc_type, _, _ = sys.exc_info()
+        if exc_type is not None and issubclass(
+            exc_type, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, TimeoutError)
+        ):
+            return
+        super().handle_error(request, client_address)
 
 
 class PreviewHandler(BaseHTTPRequestHandler):

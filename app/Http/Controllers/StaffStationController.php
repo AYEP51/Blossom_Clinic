@@ -623,7 +623,11 @@ class StaffStationController extends Controller
         if ($scheme !== 'https' || $path !== '/preview') {
             return null;
         }
-        if (! preg_match('/^[a-z0-9\-]+\.trycloudflare\.com$/i', $host)) {
+        if (! preg_match('/^([a-z0-9]+(?:-[a-z0-9]+){2,})\.trycloudflare\.com$/i', $host, $match)) {
+            return null;
+        }
+        $reserved = ['api', 'www', 'update', 'dash', 'developers', 'blog', 'support', 'status', 'cdn', 'argotunnel'];
+        if (in_array(strtolower($match[1]), $reserved, true)) {
             return null;
         }
 

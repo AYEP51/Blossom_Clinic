@@ -136,7 +136,7 @@
                     <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
                 </div>
 
-                <form class="search-form search-unified expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
+                <form class="search-form search-unified search-inline-bar expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
                     <div class="search-primary-row">
                         <div class="search-input-wrap">
                             <i data-lucide="search" aria-hidden="true"></i>
@@ -155,8 +155,8 @@
                                 <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
                             @endforeach
                         </select>
-                        <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
-                        <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                        <label class="filter-date-field"><span>Start</span><input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
+                        <label class="filter-date-field"><span>End</span><input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
                     </div>
                 </form>
 

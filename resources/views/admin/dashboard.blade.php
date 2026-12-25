@@ -76,8 +76,8 @@
         <section class="panel doc-slim-panel" style="padding:9px 14px!important;">
             <form method="GET" action="{{ route('admin.reports.print-overall') }}" class="print-range-inline">
                 <span class="print-range-label"><i data-lucide="printer" aria-hidden="true"></i> <strong>Print Detailed Overall Report:</strong></span>
-                <label class="print-range-field"><span>From</span><input type="date" name="date_from" value="{{ today()->startOfMonth()->toDateString() }}"></label>
-                <label class="print-range-field"><span>To</span><input type="date" name="date_to" value="{{ today()->toDateString() }}"></label>
+                <label class="print-range-field"><span>Start</span><input type="date" name="date_from" value="{{ today()->startOfMonth()->toDateString() }}" aria-label="Start date"></label>
+                <label class="print-range-field"><span>End</span><input type="date" name="date_to" value="{{ today()->toDateString() }}" aria-label="End date"></label>
                 <select name="service_type" aria-label="Visit type">
                     <option value="">All Visit Types</option>
                     <option value="outpatient">Outpatient (A)</option>

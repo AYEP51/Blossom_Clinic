@@ -5,7 +5,7 @@
 @section('page_title', 'Doctor Account')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div>
                 <h2>Manage Doctor Account</h2>
@@ -16,7 +16,7 @@
                 <a class="btn btn-primary btn-small" href="{{ route('admin.doctors.create') }}"><i data-lucide="user-plus"></i> Create Doctor</a>
             </div>
         </div>
-        <form class="search-form search-unified" method="GET" action="{{ route('admin.doctors.index') }}">
+        <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.doctors.index') }}">
             <div class="search-primary-row">
                 <div class="search-input-wrap">
                     <i data-lucide="search" aria-hidden="true"></i>

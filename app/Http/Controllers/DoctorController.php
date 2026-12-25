@@ -443,8 +443,6 @@ class DoctorController extends Controller
             'viewerRole' => 'doctor',
             'backRoute' => route('doctor.records.index'),
             'downloadRoute' => route('doctor.records.download', $appointment),
-            'editScreeningRoute' => $appointment->queue ? route('doctor.queue.show', $appointment->queue) : null,
-            'screeningUpdateRoute' => route('doctor.appointments.screening.update', $appointment),
         ]);
     }
 

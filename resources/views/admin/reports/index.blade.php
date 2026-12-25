@@ -13,18 +13,18 @@
             <div class="metric-card kpi-glow-violet"><span class="metric-icon"><i data-lucide="trending-up"></i></span><div><div class="metric-value">RM {{ number_format($incomeYear, 2) }}</div><span class="muted">Income This Year</span></div></div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <div>
                     <h2>Role &amp; Visit Filters</h2>
-                    <p class="muted">Filter reports by Role, User Name, Visit Type, or Date Range.</p>
+                    <p class="muted" style="margin:2px 0 0;font-size:.74rem;">Filter reports by Role, User Name, Visit Type, or Date Range.</p>
                 </div>
                 <div class="action-bar">
                     <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.reports.print-overall', request()->query()) }}" title="Print Overall Report (1 Page)" aria-label="Print Overall Report (1 Page)"><i data-lucide="printer" aria-hidden="true"></i></a>
                     <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.reports.print') }}" title="Print Individual Sheets" aria-label="Print Individual Sheets"><i data-lucide="files" aria-hidden="true"></i></a>
                 </div>
             </div>
-            <form class="search-form search-unified" method="GET" action="{{ route('admin.reports.index') }}">
+            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.reports.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>
@@ -47,20 +47,20 @@
                         <option value="outpatient" @selected(($serviceType ?? '') === 'outpatient')>Outpatient ({{ $outpatientCount ?? 0 }})</option>
                         <option value="medical_checkup" @selected(($serviceType ?? '') === 'medical_checkup')>Medical Checkup ({{ $medicalCheckupCount ?? 0 }})</option>
                     </select>
-                    <input name="date_from" type="date" value="{{ $dateFrom ?? '' }}" aria-label="From date">
-                    <input name="date_to" type="date" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                    <label class="filter-date-field"><span>Start</span><input name="date_from" type="date" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
+                    <label class="filter-date-field"><span>End</span><input name="date_to" type="date" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
                 </div>
             </form>
         </section>
 
         @if (in_array($roleFilter ?? 'all', ['all', 'doctor'], true))
-            <section class="panel">
+            <section class="panel panel-slim">
                 <div class="panel-title">
                     <h2>Payment For Each Doctor &amp; Clinical Performance</h2>
-                    <span class="status-pill">{{ $doctorReports->count() }} doctors</span>
+                    <span class="status-pill pill-compact">{{ $doctorReports->count() }} doctors</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table">
+                    <table class="data-table compact-table table-slim-aligned">
                         <thead>
                             <tr>
                                 <th>Doctor Name</th>
@@ -95,13 +95,13 @@
         @endif
 
         @if (in_array($roleFilter ?? 'all', ['all', 'staff'], true))
-            <section class="panel">
+            <section class="panel panel-slim">
                 <div class="panel-title">
                     <h2>Staff Clinical Screening Report (by Staff Name)</h2>
-                    <span class="status-pill">{{ $staffReports->count() }} staff</span>
+                    <span class="status-pill pill-compact">{{ $staffReports->count() }} staff</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table">
+                    <table class="data-table compact-table table-slim-aligned">
                         <thead>
                             <tr>
                                 <th>Staff Name</th>
@@ -132,13 +132,13 @@
         @endif
 
         @if (in_array($roleFilter ?? 'all', ['all', 'admin'], true))
-            <section class="panel">
+            <section class="panel panel-slim">
                 <div class="panel-title">
                     <h2>Admin Clinic Operations Overview (by Admin Name)</h2>
-                    <span class="status-pill">{{ $adminReports->count() }} admin</span>
+                    <span class="status-pill pill-compact">{{ $adminReports->count() }} admin</span>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table">
+                    <table class="data-table compact-table table-slim-aligned">
                         <thead>
                             <tr>
                                 <th>Admin Name</th>
@@ -170,13 +170,13 @@
             </section>
         @endif
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Full Consultation &amp; Screening Reports (Admin Full Access)</h2>
-                <span class="status-pill">{{ $completedReports->count() }} reports</span>
+                <span class="status-pill pill-compact">{{ $completedReports->count() }} reports</span>
             </div>
             <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table compact-table table-slim-aligned">
                     <thead>
                         <tr>
                             <th>Date</th>

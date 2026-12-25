@@ -37,7 +37,9 @@ def run():
         kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
         kernel.CreateMutexW.restype = wintypes.HANDLE
         kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-        mutex = kernel.CreateMutexW(None, False, 'Local\\BlossomClinicIoTService')
+        mutex = kernel.CreateMutexW(None, False, 'Global\\BlossomClinicIoTService')
+        if not mutex and ctypes.get_last_error() == 5:  # ERROR_ACCESS_DENIED
+            mutex = kernel.CreateMutexW(None, False, 'Local\\BlossomClinicIoTService')
         if not mutex:
             raise ctypes.WinError(ctypes.get_last_error())
         if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
@@ -65,15 +67,19 @@ def run():
             try:
                 # The Windows scheduled task launches pythonw, but the bridge
                 # needs a regular Python process for reliable redirected logs.
-                python = Path(sys.executable)
-                if python.name.lower() == 'pythonw.exe':
-                    python = python.with_name('python.exe')
+                venv_python = HERE / '.venv' / 'Scripts' / 'python.exe'
+                if venv_python.is_file():
+                    python = venv_python
+                else:
+                    python = Path(sys.executable)
+                    if python.name.lower() == 'pythonw.exe':
+                        python = python.with_name('python.exe')
                 result = subprocess.run(
                     [str(python), '-u', str(HERE / 'bridge.py')],
                     cwd=ROOT,
                     stdout=output,
                     stderr=subprocess.STDOUT,
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
+                    creationflags=(subprocess.CREATE_NO_WINDOW | 0x00000020) if os.name == 'nt' else 0,
                     check=False,
                 )
                 output.write(f'Camera bridge exited with code {result.returncode}; retrying.\n')

@@ -66,15 +66,17 @@
                     </a>
                 @endif
             </div>
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.outpatient') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search ?? '' }}" placeholder="Search outpatient visits by date, doctor, queue, or status...">
+            <form class="search-form search-unified" method="GET" action="{{ route('patient.outpatient') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search ?? '' }}" placeholder="Search outpatient visits by date, doctor, queue, or status...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if (! empty($search))
+                        <a class="text-link" href="{{ route('patient.outpatient') }}">Clear</a>
+                    @endif
                 </div>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-                @if (! empty($search))
-                    <a class="text-link" href="{{ route('patient.outpatient') }}">Clear</a>
-                @endif
             </form>
             <div class="table-wrap">
                 <table class="data-table table-slim-aligned">

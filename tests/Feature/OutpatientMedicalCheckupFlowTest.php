@@ -1445,10 +1445,10 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertDontSee('FBC-SECRET-LOW-HB')
             ->assertDontSee('SUGAR-SECRET-5.0');
 
-        // 3. Doctor sees edit panel directly on report view and flips blood_test_status to normal & urine_test_status to abnormal.
+        // 3. Doctor history report is view/print/download only (no edit panel), while direct screening update endpoint still works.
         $this->actingAs($doctorUser)->get(route('doctor.records.print', $checkup))
             ->assertOk()
-            ->assertSee('Edit Vital Signs &amp; Normal/Abnormal Status', false)
+            ->assertDontSee('Edit Vital Signs &amp; Normal/Abnormal Status', false)
             ->assertSee('FBC-SECRET-LOW-HB');
 
         $this->actingAs($doctorUser)->put(route('doctor.appointments.screening.update', $checkup), [

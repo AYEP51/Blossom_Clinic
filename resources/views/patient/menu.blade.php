@@ -52,12 +52,17 @@
                 <div class="panel-title">
                     <h2>Available Doctors</h2>
                 </div>
-                <form class="search-form" method="GET" action="{{ route('patient.menu') }}">
-                    <input name="search" value="{{ $search }}" placeholder="Search doctor, specialization, or room">
-                    <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
-                    @if ($search)
-                        <a class="text-link" href="{{ route('patient.menu') }}">Clear</a>
-                    @endif
+                <form class="search-form search-unified" method="GET" action="{{ route('patient.menu') }}">
+                    <div class="search-primary-row">
+                        <div class="search-input-wrap">
+                            <i data-lucide="search" aria-hidden="true"></i>
+                            <input name="search" value="{{ $search }}" placeholder="Search doctor, specialization, or room">
+                        </div>
+                        <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                        @if ($search)
+                            <a class="text-link" href="{{ route('patient.menu') }}">Clear</a>
+                        @endif
+                    </div>
                 </form>
                 <div class="table-wrap">
                     <table class="data-table">

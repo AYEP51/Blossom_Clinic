@@ -5,7 +5,7 @@
 @section('page_title', 'Staff & IoT Accounts')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div>
                 <h2>Manage Staff &amp; IoT Accounts</h2>
@@ -17,7 +17,7 @@
             </div>
         </div>
 
-        <form class="search-form search-unified" method="GET" action="{{ route('admin.staff.index') }}">
+        <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.staff.index') }}">
             <div class="search-primary-row">
                 <div class="search-input-wrap">
                     <i data-lucide="search" aria-hidden="true"></i>

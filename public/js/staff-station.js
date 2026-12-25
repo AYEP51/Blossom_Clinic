@@ -13,6 +13,20 @@ document.addEventListener('DOMContentLoaded', () => {
   let localBridgeReachable = localWebsite ? true : null, previewMode = null, cloudRelayTimer = null, cloudFrameAvailable = false;
   let liveStreamUrl = null, activeTunnelUrl = null, tunnelRetryCount = 0;
   let activeVideoWs = null, wsVideoFrames = [], wsDecodeBusy = false, wsGotFrame = false, wsFallbackTimer = null, wsGeneration = 0;
+  let mjpegFallbackTimer = null;
+  const RESERVED_TUNNEL_SUBS = new Set(['api', 'www', 'update', 'dash', 'developers', 'blog', 'support', 'status', 'cdn', 'argotunnel']);
+  function isValidTunnelUrl(raw) {
+    if (!raw || typeof raw !== 'string') return false;
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== 'https:' || u.pathname !== '/preview') return false;
+      const m = u.hostname.toLowerCase().match(/^([a-z0-9]+(?:-[a-z0-9]+){2,})\.trycloudflare\.com$/);
+      if (!m || RESERVED_TUNNEL_SUBS.has(m[1])) return false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   let bridgePendingCount = 0, isFlushingOffline = false;
   const OFFLINE_QUEUE_KEY = 'blossom_staff_offline_queue_v1';
   function readOfflineQueue() {
@@ -343,9 +357,13 @@ document.addEventListener('DOMContentLoaded', () => {
     url.searchParams.set('t', String(Date.now()));
     return url.href;
   }
+  function stopMjpegFallbackTimer() {
+    if (mjpegFallbackTimer) { clearTimeout(mjpegFallbackTimer); mjpegFallbackTimer = null; }
+  }
   function fallbackToMjpeg(httpBaseUrl, isTunnel) {
     if (!previewVisible) return;
     stopWebSocketVideo();
+    stopMjpegFallbackTimer();
     previewMode = isTunnel ? 'tunnel' : 'local';
     previewFailed = false;
     previewReady = false;
@@ -357,6 +375,13 @@ document.addEventListener('DOMContentLoaded', () => {
     el('camera-status').textContent = 'Connecting live video…';
     stream.src = isTunnel ? tunnelPreviewUrl(httpBaseUrl) : previewUrl();
     el('camera-label').textContent = 'Hide live view';
+    if (isTunnel) {
+      mjpegFallbackTimer = setTimeout(() => {
+        if (previewVisible && previewMode === 'tunnel' && !previewReady) {
+          startCloudRelay();
+        }
+      }, 5000);
+    }
   }
   function openWebSocketVideo(httpBaseUrl, isTunnel) {
     if (!httpBaseUrl) return;
@@ -366,6 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     stopCloudRelay();
     stopWebSocketVideo();
+    stopMjpegFallbackTimer();
     const myGen = wsGeneration;
     previewMode = isTunnel ? 'tunnel' : 'local';
     activeTunnelUrl = isTunnel ? httpBaseUrl : null;
@@ -525,6 +551,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function closePreview() {
     stopWebSocketVideo();
+    stopMjpegFallbackTimer();
     stopCloudRelay();
     previewMode = null;
     activeTunnelUrl = null;
@@ -542,6 +569,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   el('camera-stream').addEventListener('load', () => {
     if (previewMode === 'cloud') return;
+    stopMjpegFallbackTimer();
     previewFailed = false;
     previewReady = true;
     tunnelRetryCount = 0;
@@ -600,7 +628,19 @@ document.addEventListener('DOMContentLoaded', () => {
     retryTimer = setTimeout(() => { if (previewVisible && previewMode === 'local') { previewFailed = false; stream.src = previewUrl(); } }, 1500);
   });
   function watchPreview() {
-    if (previewVisible && previewMode === 'local' && !activeVideoWs) {
+    if (previewVisible && previewMode === 'tunnel' && activeVideoWs && wsGotFrame) {
+      if (Date.now() - lastPreviewChange > 12000) {
+        if (tunnelRetryCount < 2 && liveStreamUrl) {
+          tunnelRetryCount += 1;
+          lastPreviewChange = Date.now();
+          el('camera-status').textContent = 'Reconnecting live video…';
+          if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = false;
+          openWebSocketVideo(liveStreamUrl, true);
+        } else {
+          startCloudRelay();
+        }
+      }
+    } else if (previewVisible && previewMode === 'local' && !activeVideoWs) {
       const now = Date.now(), stream = el('camera-stream');
       if (stream.naturalWidth > 0 && !previewFailed) {
         previewReady = true;
@@ -638,7 +678,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentAppointmentKey = patient?.appointment_route_key ?? null;
       }
       cloudFrameAvailable = !!data.cloud_frame_available;
-      liveStreamUrl = data.live_stream_url || null;
+      liveStreamUrl = isValidTunnelUrl(data.live_stream_url) ? data.live_stream_url : null;
       currentStatus = data.status;
       scanActive = !!data.camera_active;
       if ((localWebsite || localBridgeReachable === true) && !previewVisible && !previewHiddenByStaff) {
