@@ -96,14 +96,18 @@ class StaffStationController extends Controller
             && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25));
         $cloudFrameAvailable = $localFileFresh || $cachedFresh || $dbFrameFresh;
 
+        $cameraSeenFresh = $station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90));
+        $liveStreamUrl = $cameraSeenFresh ? $this->sanitizeLiveStreamUrl($station->live_stream_url ?? null) : null;
+
         return response()->json([
             'status' => $station->status,
             'operations_open' => $operationsOpen,
             'grace_window' => $isGraceWindow,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $localFileFresh || $cachedFresh || ($station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90))),
+            'camera_online' => $localFileFresh || $cachedFresh || $cameraSeenFresh,
             'cloud_frame_available' => $cloudFrameAvailable,
+            'live_stream_url' => $liveStreamUrl,
             'sensor_online' => $station->last_sensor_seen_at && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50)),
             'height_calibrated' => (bool) $station->height_calibrated,
             'height_prototype_mode' => (bool) $station->height_prototype_mode,
@@ -597,6 +601,32 @@ class StaffStationController extends Controller
         ]);
     }
 
+    private function sanitizeLiveStreamUrl(?string $url): ?string
+    {
+        if (! is_string($url)) {
+            return null;
+        }
+        $trimmed = trim($url);
+        if ($trimmed === '' || strlen($trimmed) > 512) {
+            return null;
+        }
+        $parts = parse_url($trimmed);
+        if (! is_array($parts)) {
+            return null;
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        if ($scheme !== 'https' || $path !== '/preview') {
+            return null;
+        }
+        if (! preg_match('/^[a-z0-9\-]+\.trycloudflare\.com$/i', $host)) {
+            return null;
+        }
+
+        return $trimmed;
+    }
+
     public function heartbeat(Request $request)
     {
         $values = $request->validate([
@@ -608,10 +638,14 @@ class StaffStationController extends Controller
             'qr_visible' => ['sometimes', 'boolean'],
             'live_height_cm' => ['sometimes', 'nullable', 'numeric', 'between:2,230'],
             'live_weight_kg' => ['sometimes', 'nullable', 'numeric', 'between:0,350'],
+            'live_stream_url' => ['sometimes', 'nullable', 'string', 'max:512'],
         ]);
         $update = ['updated_at' => now()];
         if ($values['camera'] ?? false) $update['last_camera_seen_at'] = now();
         if (array_key_exists('qr_visible', $values)) $update['qr_visible'] = $values['qr_visible'];
+        if (array_key_exists('live_stream_url', $values)) {
+            $update['live_stream_url'] = $this->sanitizeLiveStreamUrl($values['live_stream_url']);
+        }
         if ($values['sensor'] ?? false) $update['last_sensor_seen_at'] = now();
         if ($values['sensor'] ?? false) {
             foreach (['height_calibrated', 'height_prototype_mode', 'weight_connected', 'weight_calibrated', 'live_height_cm', 'live_weight_kg'] as $key) {

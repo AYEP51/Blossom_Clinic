@@ -653,4 +653,54 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             @unlink($framePath);
         }
     }
+
+    public function test_heartbeat_validates_live_stream_tunnel_url_and_exempts_hardware_api_burst(): void
+    {
+        config(['services.clinic_scanner.token' => 'test-scanner-key-123']);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $headers = [
+            'X-Clinic-Scanner-Key' => 'test-scanner-key-123',
+            'Accept' => 'application/json',
+        ];
+
+        // Valid Cloudflare HTTPS quick tunnel /preview URL is stored and exposed when camera is fresh.
+        $validTunnel = 'https://blossom-demo-1234.trycloudflare.com/preview?key=secretcamkey';
+        $this->postJson('/api/clinic/station/heartbeat', [
+            'camera' => true,
+            'live_stream_url' => $validTunnel,
+        ], $headers)->assertOk();
+
+        $this->assertSame($validTunnel, \Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('live_stream_url'));
+        $this->actingAs($staff)->getJson(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonPath('live_stream_url', $validTunnel);
+
+        // Unsafe URLs (http, non-trycloudflare, wrong path) are sanitized to null.
+        foreach ([
+            'http://blossom-demo-1234.trycloudflare.com/preview?key=abc',
+            'https://evil.example.com/preview?key=abc',
+            'https://blossom-demo-1234.trycloudflare.com/admin',
+        ] as $unsafe) {
+            $this->postJson('/api/clinic/station/heartbeat', [
+                'camera' => true,
+                'live_stream_url' => $unsafe,
+            ], $headers)->assertOk();
+            $this->assertNull(\Illuminate\Support\Facades\DB::table('iot_stations')->where('id', 1)->value('live_stream_url'));
+        }
+
+        // Hardware preview-frame & heartbeat routes are exempted from global 60/min throttle:api cap.
+        $jpeg = "\xFF\xD8\xFF\xE0" . str_repeat('B', 500) . "\xFF\xD9";
+        $framePath = storage_path('framework/cache/iot_station_1_preview.jpg');
+        try {
+            for ($i = 0; $i < 25; $i++) {
+                $this->call('POST', '/api/clinic/station/preview-frame', [], [], [], [
+                    'HTTP_X_CLINIC_SCANNER_KEY' => 'test-scanner-key-123',
+                    'CONTENT_TYPE' => 'image/jpeg',
+                    'HTTP_ACCEPT' => 'application/json',
+                ], $jpeg)->assertOk();
+            }
+        } finally {
+            @unlink($framePath);
+        }
+    }
 }

@@ -4,6 +4,7 @@ import base64
 import hmac
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -89,6 +90,68 @@ scan_event = None
 scan_event_id = 0
 api_start_lock = threading.Lock()
 last_api_start = 0.0
+tunnel_public_base = ''
+tunnel_changed = threading.Event()
+tunnel_process = None
+TUNNEL_URL_PATTERN = re.compile(r'https://[a-z0-9\-]+\.trycloudflare\.com', re.IGNORECASE)
+
+
+def find_cloudflared():
+    bundled = ROOT / '.runtime' / 'cloudflared.exe'
+    if bundled.is_file():
+        return str(bundled)
+    return shutil.which('cloudflared')
+
+
+def tunnel_worker():
+    """Expose local MJPEG live video stream over HTTPS via Cloudflare quick tunnel for remote phones."""
+    global tunnel_public_base, tunnel_process
+    exe = find_cloudflared()
+    if not exe:
+        print('cloudflared not found; remote phones will use snapshot fallback.', flush=True)
+        return
+    flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+    while True:
+        proc = None
+        try:
+            proc = subprocess.Popen(
+                [exe, 'tunnel', '--url', f'http://127.0.0.1:{PREVIEW_PORT}', '--no-autoupdate', '--protocol', 'http2'],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                creationflags=flags,
+            )
+            tunnel_process = proc
+            for line in proc.stdout:
+                match = TUNNEL_URL_PATTERN.search(line)
+                if match:
+                    found_url = match.group(0).rstrip('/')
+                    with lock:
+                        changed = found_url != tunnel_public_base
+                        tunnel_public_base = found_url
+                    if changed:
+                        tunnel_changed.set()
+                        print(f'Live HTTPS video tunnel ready: {found_url}', flush=True)
+        except OSError as error:
+            print(f'Video tunnel unavailable: {error}', flush=True)
+        finally:
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=3)
+                except (OSError, subprocess.TimeoutExpired):
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+            tunnel_process = None
+            with lock:
+                if tunnel_public_base:
+                    tunnel_public_base = ''
+                    tunnel_changed.set()
+        time.sleep(4)
 
 
 def set_scan_event(status, message, qr_code='', queue_number=None, patient_name=None,
@@ -667,8 +730,14 @@ def cloud_preview_relay_worker():
         if not fresh or seq == last_captured_seq:
             continue
         elapsed = time.monotonic() - last_dispatch_at
-        if elapsed < 0.075:
-            time.sleep(0.075 - elapsed)
+        with lock:
+            tunnel_active = bool(tunnel_public_base)
+        # When direct HTTPS live video tunnel is active, keep only a gentle 6s backup frame
+        # so zero upload bandwidth or CPU competes with smooth live video streaming.
+        min_gap = 6.0 if tunnel_active else 0.12
+        if elapsed < min_gap:
+            time.sleep(min(0.25, min_gap - elapsed))
+            continue
         last_captured_seq = seq
         try:
             arr = np.frombuffer(jpeg, dtype=np.uint8)
@@ -768,6 +837,7 @@ def run():
         return
     threading.Thread(target=serial_worker, daemon=True).start()
     threading.Thread(target=preview_worker, args=(preview_server,), daemon=True).start()
+    threading.Thread(target=tunnel_worker, daemon=True).start()
     ensure_local_api()
     # The .local hostname can stall OpenCV on Windows. Prefer the camera IP
     # announced over USB before opening the first stream.
@@ -851,7 +921,7 @@ def run():
                 print('First live camera frame is available.', flush=True)
                 first_preview_sent = True
             if (decode_future is None and station.get('status') in ('ready', 'paused', 'done')
-                    and now - last_decode_at >= 0.25):
+                    and now - last_decode_at >= 0.20):
                 decode_cycle += 1
                 deep_scan = (decode_cycle % 3 == 0)
                 decode_future = qr_workers.submit(decode_qr_from_jpeg, detector, source_jpeg, deep_scan)
@@ -1031,8 +1101,18 @@ def run():
             heartbeat_future = None
             last_heartbeat = now
         heartbeat_interval = 3 if (sensor_recent or station.get('sensor_active')) else 8
-        if heartbeat_future is None and now - last_heartbeat > heartbeat_interval:
-            heartbeat = {'camera': now - last_frame_at < 10, 'sensor': sensor_recent, 'qr_visible': blossom_qr_visible}
+        force_tunnel_sync = tunnel_changed.is_set()
+        if heartbeat_future is None and (force_tunnel_sync or now - last_heartbeat > heartbeat_interval):
+            tunnel_changed.clear()
+            with lock:
+                active_tunnel = tunnel_public_base
+            live_stream_url = f'{active_tunnel}/preview?key={CAMERA_KEY}' if (active_tunnel and CAMERA_KEY) else None
+            heartbeat = {
+                'camera': now - last_frame_at < 10,
+                'sensor': sensor_recent,
+                'qr_visible': blossom_qr_visible,
+                'live_stream_url': live_stream_url,
+            }
             if sensor_recent and reading:
                 heartbeat.update({
                     'height_calibrated': bool(reading.get('height_calibrated')),

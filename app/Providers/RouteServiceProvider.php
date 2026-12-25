@@ -98,6 +98,15 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(180)->by('station-status:'.($request->user()?->id ?: $request->ip()));
         });
         RateLimiter::for('api', function (Request $request) {
+            if ($request->is(
+                'api/clinic/station/preview-frame',
+                'api/clinic/station/heartbeat',
+                'api/clinic/station/status',
+                'api/clinic/check-in'
+            )) {
+                return Limit::none();
+            }
+
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
     }

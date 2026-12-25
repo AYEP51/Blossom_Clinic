@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, currentAppointmentKey = null, loadedFormAppointment = null;
   let audioCtx = null, soundEnabled = true, lastHandledScanEventId = null, previewAlive = null, toastTimer = null;
   let localBridgeReachable = localWebsite ? true : null, previewMode = null, cloudRelayTimer = null, cloudFrameAvailable = false;
+  let liveStreamUrl = null, activeTunnelUrl = null, tunnelRetryCount = 0;
   let bridgePendingCount = 0, isFlushingOffline = false;
   const OFFLINE_QUEUE_KEY = 'blossom_staff_offline_queue_v1';
   function readOfflineQueue() {
@@ -314,10 +315,35 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
   }
+  function tunnelPreviewUrl(baseUrl) {
+    const url = new URL(baseUrl);
+    url.searchParams.set('retry', String(Date.now()));
+    return url.href;
+  }
+  function openTunnelPreview(url) {
+    if (!url) return;
+    stopCloudRelay();
+    previewMode = 'tunnel';
+    activeTunnelUrl = url;
+    previewVisible = true;
+    previewFailed = false;
+    previewReady = false;
+    lastPreviewSignature = null;
+    lastPreviewChange = Date.now();
+    const stream = el('camera-stream');
+    stream.hidden = false;
+    el('camera-placeholder').hidden = true;
+    if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
+    el('scan-corners').hidden = false;
+    el('camera-status').textContent = 'Connecting live video…';
+    stream.src = tunnelPreviewUrl(url);
+    el('camera-label').textContent = 'Hide live view';
+  }
   function openDirectPreview() {
     if (!el('camera-toggle').dataset.previewUrl) return;
     stopCloudRelay();
     previewMode = 'local';
+    activeTunnelUrl = null;
     previewVisible = true;
     previewFailed = false;
     previewReady = false;
@@ -330,25 +356,33 @@ document.addEventListener('DOMContentLoaded', () => {
     el('camera-label').textContent = 'Hide live view';
   }
   async function openPreview() {
-    if (!el('camera-toggle').dataset.previewUrl && !root.dataset.cameraFrameUrl) return;
+    if (!el('camera-toggle').dataset.previewUrl && !root.dataset.cameraFrameUrl && !liveStreamUrl) return;
     if (previewVisible) return;
     if (localWebsite || localBridgeReachable === true) {
       openDirectPreview();
+      return;
+    }
+    if (liveStreamUrl) {
+      tunnelRetryCount = 0;
+      openTunnelPreview(liveStreamUrl);
       return;
     }
     if (isMobileDevice || cloudFrameAvailable || localBridgeReachable === false) {
       startCloudRelay();
       return;
     }
-    el('camera-status').textContent = 'Connecting camera…';
+    el('camera-status').textContent = 'Connecting live video…';
     const isLocal = await probeLocalBridgeQuick();
     if (previewHiddenByStaff) return;
     if (isLocal) openDirectPreview();
+    else if (liveStreamUrl) openTunnelPreview(liveStreamUrl);
     else startCloudRelay();
   }
   function closePreview() {
     stopCloudRelay();
     previewMode = null;
+    activeTunnelUrl = null;
+    tunnelRetryCount = 0;
     previewVisible = false;
     previewReady = false;
     clearTimeout(retryTimer);
@@ -363,22 +397,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (previewMode === 'cloud') return;
     previewFailed = false;
     previewReady = true;
+    tunnelRetryCount = 0;
     clearTimeout(retryTimer);
     if (previewVisible) {
       el('camera-stream').hidden = false;
       el('camera-placeholder').hidden = true;
       if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
-      if (el('camera-fps-pill')) el('camera-fps-pill').hidden = false;
-      el('camera-status').textContent = 'Camera online';
-      el('scan-status').textContent = scanActive ? 'Scanning booking QR live' : 'Live view · QR scan paused';
+      if (el('camera-fps-pill')) {
+        el('camera-fps-pill').hidden = false;
+        if (previewMode === 'tunnel' && !el('camera-fps-pill').textContent.includes('FPS')) {
+          el('camera-fps-pill').textContent = 'LIVE VIDEO';
+        }
+      }
+      el('camera-status').textContent = previewMode === 'tunnel' ? 'Live Video · Online' : 'Camera online';
+      el('scan-status').textContent = previewMode === 'tunnel'
+        ? 'Live ESP32-CAM video · Auto-detecting Blossom Clinic QRs'
+        : (scanActive ? 'Scanning booking QR live' : 'Live view · QR scan paused');
     }
   });
   el('camera-stream').addEventListener('error', () => {
     if (!previewVisible || previewMode === 'cloud') return;
     previewFailed = true;
     previewReady = false;
-    if (!localWebsite) {
+    if (previewMode === 'tunnel') {
+      if (tunnelRetryCount < 2 && liveStreamUrl) {
+        tunnelRetryCount += 1;
+        el('camera-status').textContent = 'Reconnecting live video…';
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          if (previewVisible && previewMode === 'tunnel' && liveStreamUrl) {
+            previewFailed = false;
+            el('camera-stream').src = tunnelPreviewUrl(liveStreamUrl);
+          }
+        }, 1500);
+        return;
+      }
       startCloudRelay();
+      return;
+    }
+    if (!localWebsite) {
+      if (liveStreamUrl) openTunnelPreview(liveStreamUrl);
+      else startCloudRelay();
       return;
     }
     const stream = el('camera-stream');
@@ -427,14 +486,26 @@ document.addEventListener('DOMContentLoaded', () => {
         currentAppointmentKey = patient?.appointment_route_key ?? null;
       }
       cloudFrameAvailable = !!data.cloud_frame_available;
+      liveStreamUrl = data.live_stream_url || null;
       currentStatus = data.status;
       scanActive = !!data.camera_active;
-      if ((localWebsite || localBridgeReachable === true) && !previewVisible && !previewHiddenByStaff) openPreview();
+      if ((localWebsite || localBridgeReachable === true) && !previewVisible && !previewHiddenByStaff) {
+        openPreview();
+      } else if (previewVisible && previewMode === 'cloud' && liveStreamUrl && !previewHiddenByStaff) {
+        // Automatically upgrade fallback preview into TRUE live MJPEG video stream!
+        tunnelRetryCount = 0;
+        openTunnelPreview(liveStreamUrl);
+      } else if (previewVisible && previewMode === 'tunnel' && liveStreamUrl && liveStreamUrl !== activeTunnelUrl) {
+        tunnelRetryCount = 0;
+        openTunnelPreview(liveStreamUrl);
+      }
       const scanningLive = ['ready', 'paused', 'done'].includes(data.status) && (previewReady || !!data.camera_online);
-      if (previewMode === 'cloud') {
-        el('camera-status').textContent = previewReady ? 'Live via Cloud Relay' : (cloudFrameAvailable ? 'Loading cloud view…' : 'Waiting for PC camera');
+      if (previewMode === 'tunnel') {
+        el('camera-status').textContent = previewReady ? 'Live Video · Online' : 'Connecting live video…';
+      } else if (previewMode === 'cloud') {
+        el('camera-status').textContent = previewReady ? 'Backup Live Preview' : (liveStreamUrl ? 'Upgrading to live video…' : (cloudFrameAvailable ? 'Loading backup view…' : 'Waiting for PC camera'));
       } else {
-        el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : (localBridgeReachable === false ? (cloudFrameAvailable ? 'Cloud snapshot ready' : 'Reception PC offline') : 'Camera reconnecting…');
+        el('camera-status').textContent = previewReady || (!previewVisible && data.camera_online) ? 'Camera online' : (liveStreamUrl ? 'Live video ready' : (localBridgeReachable === false ? (cloudFrameAvailable ? 'Backup view ready' : 'Reception PC offline') : 'Camera reconnecting…'));
       }
       el('camera-idle').hidden = true;
       el('scan-corners').hidden = !previewVisible;
@@ -907,16 +978,23 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(poll, 5000);
   }
   async function pollLocalStation() {
-    if (!localWebsite && isMobileDevice) return;
-    const source = el('camera-toggle').dataset.previewUrl;
-    if (!source) return;
+    const usingTunnel = !localWebsite && previewMode === 'tunnel' && !!activeTunnelUrl;
+    if (!localWebsite && !usingTunnel && isMobileDevice) {
+      setTimeout(pollLocalStation, 2500);
+      return;
+    }
+    const source = usingTunnel ? activeTunnelUrl : el('camera-toggle').dataset.previewUrl;
+    if (!source) {
+      setTimeout(pollLocalStation, 2500);
+      return;
+    }
     if (!document.hidden) {
       try {
         const url = new URL(source);
         url.pathname = '/sync-status';
-        const result = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+        const result = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(1800) });
         if (result.ok) {
-          localBridgeReachable = true;
+          if (!usingTunnel) localBridgeReachable = true;
           const state = await result.json();
           previewAlive = typeof state.preview_alive === 'boolean' ? state.preview_alive : null;
           if (state.pending_sync && typeof state.pending_sync.total === 'number') {
@@ -926,7 +1004,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const fpsPill = el('camera-fps-pill');
           if (fpsPill && previewVisible) {
             const fps = Number(state.preview_fps || 0);
-            const srcTag = state.preview_source === 'usb' ? 'USB LIVE' : 'LIVE';
+            const srcTag = state.preview_source === 'usb' ? 'USB LIVE VIDEO' : 'LIVE VIDEO';
             fpsPill.hidden = !previewAlive;
             fpsPill.textContent = fps > 0 ? `${srcTag} · ${fps.toFixed(0)} FPS` : srcTag;
           }
@@ -972,10 +1050,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!localWebsite) localBridgeReachable = false;
         el('sync-status').textContent = localWebsite
           ? 'Waiting for the reception computer to report its sync status.'
-          : (cloudFrameAvailable ? 'Remote mode · live view uses Cloud Relay from Reception PC.' : 'Remote mode · waiting for Reception PC bridge.');
+          : (liveStreamUrl ? 'Live video tunnel active · connecting sync status…' : 'Remote mode · waiting for Reception PC live video tunnel.');
       }
     }
-    setTimeout(pollLocalStation, localBridgeReachable === false ? 3500 : 1000);
+    setTimeout(pollLocalStation, usingTunnel ? 2500 : (localBridgeReachable === false ? 3500 : 1000));
   }
   pollLocalStation();
   if (localWebsite) openPreview();
