@@ -1403,4 +1403,222 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
                 ->assertSee('>End<', false);
         }
     }
+
+    public function test_patient_booking_hides_symptoms_for_medical_checkup_and_enforces_auto_date_rules(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pt.checkuprule@gmail.com', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Checkup Rule Patient',
+            'ic_number' => '970707-10-7788',
+            'phone_number' => '012-3007788',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // 1. Before 10:00 PM (Wed 2031-02-05 10:30): strictly today only; Medical Checkup hides symptoms & accepts reason only.
+        $this->travelTo(Carbon::parse('2031-02-05 10:30:00', ClinicHours::TIMEZONE));
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('min="2031-02-05" max="2031-02-05"', false)
+            ->assertSee('Auto · Today', false);
+
+        $this->actingAs($patientUser)->get(route('patient.appointments.create', ['service_type' => 'medical_checkup']))
+            ->assertOk()
+            ->assertSee('id="symptom-selection-wrap" hidden', false);
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-06',
+            'slot_window' => '12:00-14:00',
+            'reason' => 'Annual screening',
+        ])->assertSessionHasErrors('appointment_date');
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'outpatient',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '12:00-14:00',
+            'reason' => 'No symptoms selected',
+        ])->assertSessionHasErrors('symptom_details');
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '12:00-14:00',
+            'reason' => 'Pre-employment screening',
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        $todayCheckup = Appointment::where('patient_id', $patient->id)->latest('id')->firstOrFail();
+        $this->assertSame([], $todayCheckup->symptom_details);
+        $this->assertSame('Pre-employment screening', $todayCheckup->reason);
+
+        // 2. After 10:00 PM (Wed 2031-02-05 22:15): auto-selects medical_checkup, hides symptoms, strictly 1 day ahead (2031-02-06).
+        $this->travelTo(Carbon::parse('2031-02-05 22:15:00', ClinicHours::TIMEZONE));
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('min="2031-02-06" max="2031-02-06"', false)
+            ->assertSee('Auto · Next Clinic Day', false)
+            ->assertSee('id="symptom-selection-wrap" hidden', false);
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-07',
+            'slot_window' => '08:00-10:00',
+            'reason' => 'Too far ahead',
+        ])->assertSessionHasErrors('appointment_date');
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-06',
+            'slot_window' => '08:00-10:00',
+            'reason' => 'University registration checkup',
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        $nextCheckup = Appointment::where('patient_id', $patient->id)->latest('id')->firstOrFail();
+        $this->assertSame([], $nextCheckup->symptom_details);
+        $this->assertSame('University registration checkup', $nextCheckup->reason);
+        $this->assertSame('2031-02-06', $nextCheckup->appointment_date->toDateString());
+
+        $this->travelBack();
+    }
+
+    public function test_admin_can_edit_complete_clinical_report_details_and_reflected_in_view_and_pdf(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'admin.fullrep@gmail.com', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin FullRep', 'email' => $admin->email]);
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'email' => 'doc.fullrep@gmail.com', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr. Full Report',
+            'specialization' => 'Family Medicine',
+            'phone_number' => '012-3008111',
+            'email' => $doctorUser->email,
+            'room' => 'Room 3',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pt.fullrep@gmail.com', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Initial Patient Name',
+            'ic_number' => '930303-10-3344',
+            'phone_number' => '012-3008222',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+        $visit = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'medical_checkup',
+            'appointment_status' => 'completed',
+            'height_cm' => 170,
+            'weight_kg' => 70,
+            'bmi' => 24.22,
+        ]);
+        $visit->queue()->create([
+            'queue_number' => 'B010',
+            'queue_status' => 'completed',
+            'room' => 'Room 3',
+            'check_in_time' => now(),
+        ]);
+        \App\Models\MedicalRecord::create([
+            'appointment_id' => $visit->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Initial Diagnosis',
+            'treatment' => 'Initial Treatment',
+            'consultation_fee' => 150.00,
+            'record_date' => '2031-02-05',
+        ]);
+        Payment::create([
+            'appointment_id' => $visit->id,
+            'payment_amount' => 150.00,
+            'payment_method' => 'FPX Online Banking',
+            'payment_status' => 'pending',
+        ]);
+
+        // Admin report view renders the full table-styled edit form.
+        $this->actingAs($admin)->get(route('admin.reports.print-one', $visit))
+            ->assertOk()
+            ->assertSee('Edit Complete Clinical Report &amp; Invoice', false)
+            ->assertSee('admin-full-report-edit-form', false)
+            ->assertSee('rep_patient_name', false)
+            ->assertSee('rep_diagnosis', false)
+            ->assertSee('rep_fee', false);
+
+        // Admin updates every section of the clinical report.
+        $this->actingAs($admin)->put(route('admin.reports.update', $visit), [
+            'patient_name' => 'Updated Patient Name',
+            'ic_number' => '930303-10-3344',
+            'phone_number' => '019-8887766',
+            'patient_email' => 'pt.fullrep@gmail.com',
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '10:00-12:00',
+            'doctor_id' => $doctor->id,
+            'queue_number' => 'B010',
+            'queue_room' => 'Room 3',
+            'symptoms_text' => '',
+            'reason' => 'Executive checkup updated',
+            'follow_up_date' => '2031-02-20',
+            'record_date' => '2031-02-05',
+            'height_cm' => 180,
+            'weight_kg' => 81,
+            'temperature_c' => 37.9,
+            'temperature_status' => 'abnormal',
+            'blood_pressure_systolic' => 122,
+            'blood_pressure_diastolic' => 78,
+            'vital_signs_status' => 'normal',
+            'spo2_percent' => 98,
+            'heart_rate_bpm' => 75,
+            'pulse_bpm' => 74,
+            'pain_score' => 1,
+            'blood_fbc_result' => 'FBC Optimal',
+            'blood_sugar_result' => 'Sugar Normal 4.9',
+            'blood_lipid_result' => 'Lipid Good',
+            'blood_test_status' => 'normal',
+            'urine_test_result' => 'Clear Urine',
+            'urine_test_status' => 'normal',
+            'eyes_test_left' => '6/6',
+            'eyes_test_right' => '6/6',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Vision',
+            'colour_blindness_status' => 'normal',
+            'diagnosis' => 'Updated Complete Diagnosis',
+            'treatment' => 'Updated Hydration & Monitoring',
+            'medicine' => 'Vitamin D3 1000IU Daily',
+            'prescription_record' => 'Take after breakfast',
+            'notes' => 'Admin reviewed full statement',
+            'consultation_fee' => 210.50,
+            'payment_method' => 'FPX Online Banking',
+            'payment_status' => 'paid',
+            'gateway_reference' => 'FPX-ADM-9988',
+        ])->assertRedirect(route('admin.reports.print-one', $visit));
+
+        $visit->refresh()->load(['patient', 'medicalRecord', 'payment', 'screening']);
+        $this->assertSame('Updated Patient Name', $visit->patient->patient_name);
+        $this->assertSame(25.00, (float) $visit->bmi);
+        $this->assertSame('Updated Complete Diagnosis', $visit->medicalRecord->diagnosis);
+        $this->assertSame('paid', $visit->payment->payment_status);
+        $this->assertSame(210.50, (float) $visit->payment->payment_amount);
+
+        // Updated details appear on both View/Print and PDF download.
+        $this->actingAs($admin)->get(route('admin.reports.print-one', $visit))
+            ->assertOk()
+            ->assertSee('Updated Patient Name')
+            ->assertSee('Updated Complete Diagnosis')
+            ->assertSee('Vitamin D3 1000IU Daily')
+            ->assertSee('210.50')
+            ->assertSee('FBC Optimal')
+            ->assertSee('20 Feb 2031')
+            ->assertSee('37.9 °C');
+
+        $pdf = $this->actingAs($admin)->get(route('admin.reports.download-one', $visit))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+    }
 }

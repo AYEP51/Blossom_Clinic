@@ -15,13 +15,16 @@
             </div>
         </section>
     @endif
+    @php
+        $isInitiallyCheckup = ($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false);
+    @endphp
     <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
         <section class="panel panel-slim booking-vertical-panel">
             <div class="panel-title">
                 <div>
-                    <h2>Book Appointment &amp; Symptom Pre-Check</h2>
+                    <h2 id="booking-panel-heading">{{ $isInitiallyCheckup ? 'Book Medical Checkup' : 'Book Appointment & Symptom Pre-Check' }}</h2>
                     <span class="muted">Monday to Saturday · 8:00 AM – 10:00 PM · Independent 2-hour windows</span>
                 </div>
                 <span class="status-pill pill-compact">{{ count($availableWindows ?? []) }} / {{ count($slotWindows ?? []) }} time windows open</span>
@@ -29,7 +32,7 @@
             <div class="stepper booking-stepper-slim" style="--steps:3">
                 <div class="step active">1. Visit Type &amp; Date</div>
                 <div class="step active">2. 2-Hour Slot (10 Max)</div>
-                <div class="step">3. Symptoms &amp; QR</div>
+                <div class="step" id="booking-stepper-step3">{{ $isInitiallyCheckup ? '3. Reason & QR' : '3. Symptoms & QR' }}</div>
             </div>
 
             <div class="kv-table-wrap booking-section-block">
@@ -45,12 +48,15 @@
                                     @if ($outpatientBookingOpen ?? true)
                                         <option value="outpatient" @selected(($selectedServiceType ?? 'outpatient') === 'outpatient')>Outpatient Consultation</option>
                                     @endif
-                                    <option value="medical_checkup" @selected(($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false))>Medical Checkup (Full Screening)</option>
+                                    <option value="medical_checkup" @selected($isInitiallyCheckup)>Medical Checkup (Full Screening)</option>
                                 </select>
                             </td>
                             <th><label for="appointment_date">Visit Date</label></th>
                             <td>
-                                <input id="appointment_date" name="appointment_date" type="date" value="{{ old('appointment_date', $selectedDate ?? $today) }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" required>
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <input id="appointment_date" name="appointment_date" type="date" value="{{ $selectedDate ?? $today }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" readonly required style="flex:1 1 auto;min-width:0;background:#fff7fb;">
+                                    <span class="status-pill pill-compact {{ ($afterHoursCheckupOnly ?? false) ? 'warning' : 'success' }}" style="flex:0 0 auto;white-space:nowrap;">{{ ($afterHoursCheckupOnly ?? false) ? 'Auto · Next Clinic Day' : 'Auto · Today' }}</span>
+                                </div>
                             </td>
                         </tr>
                         <tr>
@@ -137,24 +143,26 @@
 
             <div class="booking-section-block">
                 <div class="booking-section-head">
-                    <h3>3. Symptom / Visit Selection</h3>
-                    <span class="muted" style="font-size:.7rem;">Select at least 1 symptom or checkup reason</span>
+                    <h3 id="booking-step3-title">{{ $isInitiallyCheckup ? '3. Medical Checkup Reason' : '3. Symptom / Visit Selection' }}</h3>
+                    <span class="muted" id="booking-step3-hint" style="font-size:.7rem;">{{ $isInitiallyCheckup ? 'Briefly state the purpose of your medical checkup' : 'Select at least 1 symptom' }}</span>
                 </div>
-                <div class="symptom-grid booking-symptom-grid-slim">
-                    @foreach ($symptoms as $symptom)
-                        <label class="symptom-option">
-                            <input type="checkbox" name="symptom_details[]" value="{{ $symptom }}" @checked(in_array($symptom, old('symptom_details', ['Fever'])))>
-                            <span>{{ $symptom }}</span>
-                        </label>
-                    @endforeach
+                <div id="symptom-selection-wrap"{{ $isInitiallyCheckup ? ' hidden' : '' }}>
+                    <div class="symptom-grid booking-symptom-grid-slim">
+                        @foreach ($symptoms as $symptom)
+                            <label class="symptom-option">
+                                <input type="checkbox" name="symptom_details[]" value="{{ $symptom }}" @checked(in_array($symptom, old('symptom_details', ['Fever']))) @disabled($isInitiallyCheckup)>
+                                <span>{{ $symptom }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
-                <div class="kv-table-wrap" style="margin-top:8px;">
+                <div class="kv-table-wrap" @if(!$isInitiallyCheckup) style="margin-top:8px;" @endif id="booking-reason-wrap">
                     <table class="kv-table">
                         <tbody>
                             <tr>
-                                <th><label for="reason">Reason / Notes</label></th>
+                                <th><label for="reason" id="booking-reason-label">{{ $isInitiallyCheckup ? 'Reason' : 'Reason / Notes' }}</label></th>
                                 <td colspan="3">
-                                    <textarea id="reason" name="reason" rows="2" placeholder="Consultation or checkup purpose (optional)">{{ old('reason') }}</textarea>
+                                    <textarea id="reason" name="reason" rows="2" placeholder="{{ $isInitiallyCheckup ? 'e.g. Pre-employment, university registration, annual health screening...' : 'Consultation purpose or notes (optional)' }}">{{ old('reason') }}</textarea>
                                 </td>
                             </tr>
                         </tbody>
@@ -174,27 +182,44 @@
         const serviceTypeSelect = document.getElementById('service_type');
         const serviceFlowPreview = document.getElementById('serviceFlowPreview');
         const dateInput = document.getElementById('appointment_date');
+        const symptomWrap = document.getElementById('symptom-selection-wrap');
+        const symptomCheckboxes = Array.from(document.querySelectorAll('input[name="symptom_details[]"]'));
+        const reasonWrap = document.getElementById('booking-reason-wrap');
+        const reasonInput = document.getElementById('reason');
+        const reasonLabel = document.getElementById('booking-reason-label');
+        const step3Title = document.getElementById('booking-step3-title');
+        const step3Hint = document.getElementById('booking-step3-hint');
+        const step3Pill = document.getElementById('booking-stepper-step3');
+        const panelHeading = document.getElementById('booking-panel-heading');
         const flowDescriptions = {
             outpatient: 'Outpatient Flow: Booking -> QR Check-In -> Measurement -> Vital Signs -> Consultation -> Medication -> Payment -> Complete',
             medical_checkup: 'Medical Checkup Flow: Booking -> QR Check-In -> Measurement -> Vital Signs -> Blood Test -> Urine Test -> Eye Test -> Consultation -> Medication -> Payment -> Complete',
         };
-        const updateFlowPreview = () => {
-            if (serviceTypeSelect && serviceFlowPreview) {
-                serviceFlowPreview.textContent = flowDescriptions[serviceTypeSelect.value] || flowDescriptions.outpatient;
+        const updateServiceUi = () => {
+            const type = serviceTypeSelect?.value || 'outpatient';
+            const isCheckup = type === 'medical_checkup';
+            if (serviceFlowPreview) {
+                serviceFlowPreview.textContent = flowDescriptions[type] || flowDescriptions.outpatient;
+            }
+            if (symptomWrap) symptomWrap.hidden = isCheckup;
+            symptomCheckboxes.forEach((cb) => { cb.disabled = isCheckup; });
+            if (reasonWrap) reasonWrap.style.marginTop = isCheckup ? '0' : '8px';
+            if (step3Pill) step3Pill.textContent = isCheckup ? '3. Reason & QR' : '3. Symptoms & QR';
+            if (step3Title) step3Title.textContent = isCheckup ? '3. Medical Checkup Reason' : '3. Symptom / Visit Selection';
+            if (step3Hint) step3Hint.textContent = isCheckup ? 'Briefly state the purpose of your medical checkup' : 'Select at least 1 symptom';
+            if (reasonLabel) reasonLabel.textContent = isCheckup ? 'Reason' : 'Reason / Notes';
+            if (reasonInput) {
+                reasonInput.placeholder = isCheckup
+                    ? 'e.g. Pre-employment, university registration, annual health screening...'
+                    : 'Consultation purpose or notes (optional)';
+            }
+            if (panelHeading) {
+                panelHeading.textContent = isCheckup ? 'Book Medical Checkup' : 'Book Appointment & Symptom Pre-Check';
             }
         };
         if (serviceTypeSelect) {
-            serviceTypeSelect.addEventListener('change', updateFlowPreview);
-            updateFlowPreview();
-        }
-        if (dateInput) {
-            dateInput.addEventListener('change', () => {
-                if (!dateInput.value) return;
-                const nextUrl = new URL(window.location.href);
-                nextUrl.searchParams.set('date', dateInput.value);
-                if (serviceTypeSelect?.value) nextUrl.searchParams.set('service_type', serviceTypeSelect.value);
-                window.location.href = nextUrl.toString();
-            });
+            serviceTypeSelect.addEventListener('change', updateServiceUi);
+            updateServiceUi();
         }
 
         const windowSelect = document.getElementById('slot_window');

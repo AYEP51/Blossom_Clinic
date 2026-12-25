@@ -142,6 +142,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/reports/print', [AdminController::class, 'printReports'])->name('reports.print');
     Route::get('/reports/print-overall', [AdminController::class, 'printOverallReport'])->name('reports.print-overall');
     Route::get('/reports/{appointment}/print', [AdminController::class, 'printReport'])->name('reports.print-one');
+    Route::put('/reports/{appointment}', [AdminController::class, 'updateReport'])->name('reports.update');
     Route::get('/reports/{appointment}/download', [AdminController::class, 'downloadReport'])->name('reports.download-one');
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::put('/profile', [AdminController::class, 'updateProfile'])->middleware('throttle:10,1')->name('profile.update');

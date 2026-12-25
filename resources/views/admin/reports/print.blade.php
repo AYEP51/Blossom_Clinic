@@ -26,7 +26,8 @@
         #screening-edit-drawer .kv-table tr.kv-section-row th { width: auto; background: #fdf1f6; color: #6d2649; font-size: 10.8px; font-weight: 800; letter-spacing: .04em; padding: 6px 10px; border-right: 0; border-top: 1px solid #e4cad7; border-bottom: 1px solid #e4cad7; }
         #screening-edit-drawer .kv-table tr.kv-section-row:first-child th { border-top: 0; }
         #screening-edit-drawer .kv-table :is(input, select) { width: 100%; height: 30px; min-height: 30px; max-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 600; color: #2b1824; border: 1px solid #e0bfd0; border-radius: 7px; background: #fffdfe; box-sizing: border-box; line-height: 1.2; }
-        #screening-edit-drawer .kv-table :is(input, select):focus { outline: none; border-color: #d81b70; box-shadow: 0 0 0 2px rgba(216,27,112,.14); background: #fff; }
+        #screening-edit-drawer .kv-table textarea { width: 100%; min-height: 46px; padding: 4px 8px; font-size: 12px; font-weight: 500; color: #2b1824; border: 1px solid #e0bfd0; border-radius: 7px; background: #fffdfe; box-sizing: border-box; line-height: 1.32; resize: vertical; }
+        #screening-edit-drawer .kv-table :is(input, select, textarea):focus { outline: none; border-color: #d81b70; box-shadow: 0 0 0 2px rgba(216,27,112,.14); background: #fff; }
         #screening-edit-drawer .kv-table th label { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; cursor: pointer; }
         #screening-edit-drawer .kv-action-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
         #screening-edit-drawer .btn-compact { height: 31px; min-height: 31px; padding: 0 13px; font-size: 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
@@ -77,7 +78,7 @@
             <div class="print-toolbar no-print">
                 <div class="print-toolbar-group">
                     <a class="btn btn-secondary btn-compact" href="{{ $backRoute ?? route('admin.reports.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
-                    @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+                    @if (!empty($single) && empty($download) && (!empty($reportUpdateRoute) || !empty($screeningUpdateRoute)) && $appointments->isNotEmpty())
                         <button class="btn btn-secondary btn-icon-only" type="button" data-toggle-screening-edit aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></button>
                     @elseif (!empty($editScreeningRoute))
                         <a class="btn btn-secondary btn-icon-only" href="{{ $editScreeningRoute }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
@@ -91,15 +92,24 @@
                 </div>
             </div>
 
-            @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+            @if (!empty($single) && empty($download) && (!empty($reportUpdateRoute) || !empty($screeningUpdateRoute)) && $appointments->isNotEmpty())
                 <section id="screening-edit-drawer" class="no-print" @if(!$errors->any()) hidden @endif>
                     <div class="drawer-head">
-                        <strong>Edit Vital Signs &amp; Normal/Abnormal Status</strong>
+                        <strong>{{ !empty($reportUpdateRoute) ? 'Edit Complete Clinical Report & Invoice' : 'Edit Vital Signs & Normal/Abnormal Status' }}</strong>
                     </div>
-                    @include('partials.screening-edit-form', [
-                        'appointment' => $appointments->first(),
-                        'actionUrl' => $screeningUpdateRoute,
-                    ])
+                    @if (!empty($reportUpdateRoute))
+                        @include('admin.reports.partials.report-edit-form', [
+                            'appointment' => $appointments->first(),
+                            'actionUrl' => $reportUpdateRoute,
+                            'doctors' => $doctors ?? collect(),
+                            'slotWindows' => $slotWindows ?? \App\Support\ClinicHours::SLOT_WINDOWS,
+                        ])
+                    @else
+                        @include('partials.screening-edit-form', [
+                            'appointment' => $appointments->first(),
+                            'actionUrl' => $screeningUpdateRoute,
+                        ])
+                    @endif
                 </section>
             @endif
         @endempty
@@ -116,16 +126,18 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.lucide && window.lucide.createIcons();
-            @if (!empty($single) && empty($download) && !empty($screeningUpdateRoute) && $appointments->isNotEmpty())
+            @if (!empty($single) && empty($download) && (!empty($reportUpdateRoute) || !empty($screeningUpdateRoute)) && $appointments->isNotEmpty())
                 const drawer = document.getElementById('screening-edit-drawer');
                 const toggle = document.querySelector('[data-toggle-screening-edit]');
                 const exportGroup = document.querySelector('[data-report-export-actions]');
+                const reportSheets = Array.from(document.querySelectorAll('.report-sheet.print-report'));
                 if (drawer && toggle) {
                     const setEditMode = (isOpen) => {
                         drawer.hidden = !isOpen;
                         toggle.hidden = isOpen;
                         toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                         if (exportGroup) exportGroup.hidden = isOpen;
+                        reportSheets.forEach((sheet) => { sheet.hidden = isOpen; });
                     };
                     setEditMode(!drawer.hidden);
                     toggle.addEventListener('click', () => setEditMode(true));

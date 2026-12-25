@@ -939,7 +939,236 @@ class AdminController extends Controller
             'downloadRoute' => route('admin.reports.download-one', $appointment),
             'editScreeningRoute' => route('admin.appointments.show', $appointment),
             'screeningUpdateRoute' => route('admin.appointments.screening.update', $appointment),
+            'reportUpdateRoute' => route('admin.reports.update', $appointment),
+            'doctors' => Doctor::orderBy('doctor_name')->get(),
+            'slotWindows' => \App\Support\ClinicHours::SLOT_WINDOWS,
         ]);
+    }
+
+    public function updateReport(Request $request, Appointment $appointment)
+    {
+        $appointment->load(['patient.user', 'doctor', 'payment', 'medicalRecord', 'screening', 'queue']);
+        $patient = $appointment->patient;
+        $userId = $patient?->user_id;
+
+        $validated = $request->validate([
+            'patient_name' => ['required', 'string', 'max:120'],
+            'ic_number' => ['required', 'string', 'max:30'],
+            'phone_number' => ['required', 'string', 'max:30'],
+            'patient_email' => [
+                'required', 'email', 'max:255',
+                Rule::unique('patients', 'email')->ignore($patient?->id),
+                $userId ? Rule::unique('users', 'email')->ignore($userId) : 'nullable',
+            ],
+            'service_type' => ['required', Rule::in(['outpatient', 'medical_checkup'])],
+            'appointment_date' => ['required', 'date'],
+            'slot_window' => ['nullable', Rule::in(array_keys(\App\Support\ClinicHours::SLOT_WINDOWS))],
+            'doctor_id' => ['nullable', 'exists:doctors,id'],
+            'queue_number' => ['nullable', 'string', 'max:20'],
+            'queue_room' => ['nullable', 'string', 'max:60'],
+            'symptoms_text' => ['nullable', 'string', 'max:500'],
+            'reason' => ['nullable', 'string', 'max:255'],
+            'follow_up_date' => ['nullable', 'date'],
+            'record_date' => ['nullable', 'date'],
+            'height_cm' => ['nullable', 'numeric', 'between:40,250'],
+            'weight_kg' => ['nullable', 'numeric', 'between:2,350'],
+            'temperature_c' => ['nullable', 'numeric', 'between:30,45'],
+            'temperature_status' => ['nullable', 'in:normal,abnormal'],
+            'blood_pressure_systolic' => ['nullable', 'integer', 'between:50,260'],
+            'blood_pressure_diastolic' => ['nullable', 'integer', 'between:30,180'],
+            'vital_signs_status' => ['nullable', 'in:normal,abnormal'],
+            'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
+            'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
+            'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
+            'pain_score' => ['nullable', 'integer', 'between:0,10'],
+            'bp_notes' => ['nullable', 'string', 'max:255'],
+            'blood_fbc_result' => ['nullable', 'string', 'max:120'],
+            'blood_sugar_result' => ['nullable', 'string', 'max:120'],
+            'blood_lipid_result' => ['nullable', 'string', 'max:120'],
+            'blood_test_status' => ['nullable', 'in:normal,abnormal'],
+            'blood_test_notes' => ['nullable', 'string', 'max:255'],
+            'urine_test_result' => ['nullable', 'string', 'max:120'],
+            'urine_test_status' => ['nullable', 'in:normal,abnormal'],
+            'urine_test_notes' => ['nullable', 'string', 'max:255'],
+            'eyes_test_left' => ['nullable', 'string', 'max:60'],
+            'eyes_test_right' => ['nullable', 'string', 'max:60'],
+            'eyes_test_status' => ['nullable', 'in:normal,abnormal'],
+            'eyes_test_notes' => ['nullable', 'string', 'max:255'],
+            'colour_blindness_result' => ['nullable', 'string', 'max:120'],
+            'colour_blindness_status' => ['nullable', 'in:normal,abnormal'],
+            'colour_blindness_notes' => ['nullable', 'string', 'max:255'],
+            'diagnosis' => ['required', 'string', 'max:255'],
+            'treatment' => ['required', 'string', 'max:2000'],
+            'medicine' => ['nullable', 'string', 'max:2000'],
+            'prescription_record' => ['nullable', 'string', 'max:4000'],
+            'notes' => ['nullable', 'string', 'max:4000'],
+            'consultation_fee' => ['required', 'numeric', 'min:0', 'max:10000'],
+            'payment_method' => ['nullable', 'string', 'max:80'],
+            'payment_status' => ['nullable', Rule::in(['pending', 'paid', 'failed', 'refunded', 'cancelled'])],
+            'gateway_reference' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        DB::transaction(function () use ($request, $appointment, $patient, $validated) {
+            if ($patient) {
+                $patient->update([
+                    'patient_name' => $validated['patient_name'],
+                    'ic_number' => $validated['ic_number'],
+                    'phone_number' => $validated['phone_number'],
+                    'email' => $validated['patient_email'],
+                ]);
+                if ($patient->user) {
+                    $patient->user->update([
+                        'name' => $validated['patient_name'],
+                        'email' => $validated['patient_email'],
+                    ]);
+                }
+            }
+
+            $height = isset($validated['height_cm']) && $validated['height_cm'] !== '' ? (float) $validated['height_cm'] : null;
+            $weight = isset($validated['weight_kg']) && $validated['weight_kg'] !== '' ? (float) $validated['weight_kg'] : null;
+            $bmi = ($height && $weight && $height > 0) ? round($weight / pow($height / 100, 2), 2) : null;
+
+            $symptomsArray = array_values(array_filter(array_map('trim', explode(',', (string) ($validated['symptoms_text'] ?? ''))), fn ($s) => $s !== ''));
+            $slotWindow = $validated['slot_window'] ?: $appointment->slot_window;
+            $appointmentTime = ($slotWindow && isset(\App\Support\ClinicHours::SLOT_WINDOWS[$slotWindow]))
+                ? \App\Support\ClinicHours::SLOT_WINDOWS[$slotWindow]['start'] . ':00'
+                : $appointment->appointment_time;
+
+            $apptUpdate = [
+                'service_type' => $validated['service_type'],
+                'appointment_date' => $validated['appointment_date'],
+                'slot_window' => $slotWindow,
+                'appointment_time' => $appointmentTime,
+                'doctor_id' => $validated['doctor_id'] ?: null,
+                'symptom_details' => $symptomsArray,
+                'reason' => $validated['reason'] ?? null,
+                'height_cm' => $height,
+                'weight_kg' => $weight,
+                'bmi' => $bmi,
+            ];
+            if ($height !== null && $appointment->height_source === 'prototype_scaled' && (float) $appointment->height_cm !== $height) {
+                $apptUpdate['height_source'] = 'manual';
+            }
+            $appointment->update($apptUpdate);
+
+            if ($appointment->queue) {
+                $queueUpdate = [];
+                if (array_key_exists('queue_number', $validated)) {
+                    $queueUpdate['queue_number'] = $validated['queue_number'] ?: $appointment->queue->queue_number;
+                }
+                if (array_key_exists('queue_room', $validated)) {
+                    $queueUpdate['room'] = $validated['queue_room'] ?: $appointment->queue->room;
+                }
+                if ($queueUpdate) {
+                    $appointment->queue->update($queueUpdate);
+                }
+            }
+
+            $screeningFields = [
+                'temperature_c' => 'temperature_c',
+                'temperature_status' => 'temperature_status',
+                'blood_pressure_systolic' => 'bp_systolic',
+                'blood_pressure_diastolic' => 'bp_diastolic',
+                'vital_signs_status' => 'vital_signs_status',
+                'spo2_percent' => 'spo2_percent',
+                'heart_rate_bpm' => 'heart_rate_bpm',
+                'pulse_bpm' => 'pulse_bpm',
+                'pain_score' => 'pain_score',
+                'bp_notes' => 'bp_notes',
+                'blood_fbc_result' => 'blood_fbc_result',
+                'blood_sugar_result' => 'blood_sugar_result',
+                'blood_lipid_result' => 'blood_lipid_result',
+                'blood_test_status' => 'blood_test_status',
+                'blood_test_notes' => 'blood_test_notes',
+                'urine_test_result' => 'urine_result',
+                'urine_test_status' => 'urine_test_status',
+                'urine_test_notes' => 'urine_notes',
+                'eyes_test_left' => 'eyes_left',
+                'eyes_test_right' => 'eyes_right',
+                'eyes_test_status' => 'eyes_test_status',
+                'eyes_test_notes' => 'eyes_notes',
+                'colour_blindness_result' => 'colour_blindness_result',
+                'colour_blindness_status' => 'colour_blindness_status',
+                'colour_blindness_notes' => 'colour_blindness_notes',
+            ];
+            $screeningPayload = [];
+            $hasAnyScreening = false;
+            foreach ($screeningFields as $inputKey => $dbKey) {
+                if (array_key_exists($inputKey, $validated)) {
+                    $val = $validated[$inputKey];
+                    $val = ($val === '' || $val === null) ? null : $val;
+                    $screeningPayload[$dbKey] = $val;
+                    if ($val !== null) {
+                        $hasAnyScreening = true;
+                    }
+                }
+            }
+            if ($hasAnyScreening || $appointment->screening) {
+                $now = now();
+                $screeningPayload['recorded_by'] = $appointment->screening?->recorded_by ?? $request->user()->id;
+                if (($screeningPayload['temperature_c'] ?? null) !== null && ! $appointment->screening?->temperature_recorded_at) {
+                    $screeningPayload['temperature_recorded_at'] = $now;
+                }
+                if (($screeningPayload['bp_systolic'] ?? null) !== null && ! $appointment->screening?->bp_recorded_at) {
+                    $screeningPayload['bp_recorded_at'] = $now;
+                }
+                if (($screeningPayload['blood_fbc_result'] ?? null) !== null && ! $appointment->screening?->blood_test_recorded_at) {
+                    $screeningPayload['blood_test_recorded_at'] = $now;
+                }
+                if (($screeningPayload['urine_result'] ?? null) !== null && ! $appointment->screening?->urine_recorded_at) {
+                    $screeningPayload['urine_recorded_at'] = $now;
+                }
+                if (($screeningPayload['eyes_left'] ?? null) !== null && ! $appointment->screening?->eyes_recorded_at) {
+                    $screeningPayload['eyes_recorded_at'] = $now;
+                }
+                if (($screeningPayload['colour_blindness_result'] ?? null) !== null && ! $appointment->screening?->colour_blindness_recorded_at) {
+                    $screeningPayload['colour_blindness_recorded_at'] = $now;
+                }
+                \App\Models\AppointmentScreening::updateOrCreate(
+                    ['appointment_id' => $appointment->id],
+                    $screeningPayload
+                );
+            }
+
+            \App\Models\MedicalRecord::updateOrCreate(
+                ['appointment_id' => $appointment->id],
+                [
+                    'patient_id' => $appointment->patient_id,
+                    'doctor_id' => $validated['doctor_id'] ?: ($appointment->medicalRecord?->doctor_id ?? $appointment->doctor_id),
+                    'diagnosis' => $validated['diagnosis'],
+                    'treatment' => $validated['treatment'],
+                    'medicine' => $validated['medicine'] ?? null,
+                    'prescription_record' => $validated['prescription_record'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
+                    'consultation_fee' => $validated['consultation_fee'],
+                    'follow_up_date' => $validated['follow_up_date'] ?? null,
+                    'record_date' => $validated['record_date'] ?? ($appointment->medicalRecord?->record_date?->toDateString() ?? $validated['appointment_date']),
+                ]
+            );
+
+            $payStatus = $validated['payment_status'] ?? ($appointment->payment?->payment_status ?? 'pending');
+            $payMethod = $validated['payment_method'] ?? ($appointment->payment?->payment_method ?? 'FPX Online Banking');
+            $payPayload = [
+                'payment_amount' => $validated['consultation_fee'],
+                'payment_method' => $payMethod,
+                'payment_status' => $payStatus,
+            ];
+            if (array_key_exists('gateway_reference', $validated) && $validated['gateway_reference'] !== null) {
+                $payPayload['gateway_reference'] = $validated['gateway_reference'];
+            }
+            if ($payStatus === 'paid' && ! $appointment->payment?->payment_date) {
+                $payPayload['payment_date'] = now();
+            }
+            if ($appointment->payment || isset($validated['payment_status'])) {
+                Payment::updateOrCreate(
+                    ['appointment_id' => $appointment->id],
+                    $payPayload
+                );
+            }
+        });
+
+        return redirect()->route('admin.reports.print-one', $appointment)
+            ->with('status', 'Clinical report updated successfully.');
     }
 
     public function downloadReport(Appointment $appointment, ClinicalReportPdfService $pdf)

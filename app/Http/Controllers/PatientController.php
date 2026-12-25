@@ -94,11 +94,8 @@ class PatientController extends Controller
         $afterHoursCheckupOnly = ! $outpatientOpen;
         $nextOpenDate = ClinicHours::nextOpenDate();
         $minDate = $afterHoursCheckupOnly ? $nextOpenDate : $today;
-        $maxDate = today()->addDays(30)->toDateString();
-        $rawDate = trim((string) $request->query('date', ''));
-        $selectedDate = (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) && $rawDate >= $minDate && $rawDate <= $maxDate)
-            ? $rawDate
-            : $minDate;
+        $maxDate = $minDate;
+        $selectedDate = $minDate;
 
         $bookedSlots = Appointment::whereNotNull('active_slot_key')
             ->whereDate('appointment_date', today())
@@ -182,13 +179,18 @@ class PatientController extends Controller
         $today = today()->toDateString();
         $nextOpenDate = ClinicHours::nextOpenDate();
         $minAllowedDate = $outpatientOpen ? $today : $nextOpenDate;
-        $maxDate = today()->addDays(30)->toDateString();
+        $maxDate = $minAllowedDate;
         $hasSlotWindow = $request->filled('slot_window');
+        $effectiveServiceType = $outpatientOpen
+            ? ($request->input('service_type') ?: 'outpatient')
+            : 'medical_checkup';
 
         $rules = [
             'service_type' => ['nullable', Rule::in(['outpatient', 'medical_checkup'])],
             'appointment_date' => ['nullable', 'date', "after_or_equal:{$minAllowedDate}", "before_or_equal:{$maxDate}"],
-            'symptom_details' => ['required', 'array', 'min:1'],
+            'symptom_details' => $effectiveServiceType === 'medical_checkup'
+                ? ['nullable', 'array']
+                : ['required', 'array', 'min:1'],
             'symptom_details.*' => ['string', 'max:80'],
             'reason' => ['nullable', 'string', 'max:255'],
         ];
@@ -259,8 +261,10 @@ class PatientController extends Controller
                     'slot_window' => $hasSlotWindow ? $slotWindow : null,
                     'service_type' => $serviceType,
                     'active_slot_key' => $activeSlotKey,
-                    'symptom_details' => $validated['symptom_details'],
-                    'reason' => $validated['reason'] ?? ($serviceType === 'medical_checkup' ? 'Medical checkup screening' : 'Consultation for selected symptoms'),
+                    'symptom_details' => $serviceType === 'medical_checkup' ? ($validated['symptom_details'] ?? []) : $validated['symptom_details'],
+                    'reason' => filled(trim((string) ($validated['reason'] ?? '')))
+                        ? trim((string) $validated['reason'])
+                        : ($serviceType === 'medical_checkup' ? 'Medical checkup screening' : 'Consultation for selected symptoms'),
                     'appointment_status' => 'awaiting_qr_scan',
                 ]);
 
