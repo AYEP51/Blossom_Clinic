@@ -18,23 +18,27 @@
                 <h2>Manage Patient Queue (A001+ Outpatient · B001+ Checkup)</h2>
                 <span class="status-pill pill-compact">{{ $queueRows->count() }} patients</span>
             </div>
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.queue.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, doctor, queue (A001/B001), room, or status">
+            <form class="search-form search-unified" method="GET" action="{{ route('admin.queue.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, doctor, queue (A001/B001), or room...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search || request('status'))
+                        <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
+                    @endif
                 </div>
-                <select name="status" aria-label="Filter status">
-                    <option value="">All statuses</option>
-                    <option value="awaiting_scan" @selected(request('status') === 'awaiting_scan')>Awaiting Scan</option>
-                    <option value="waiting" @selected(request('status') === 'waiting')>Waiting</option>
-                    <option value="called" @selected(request('status') === 'called')>Called</option>
-                    <option value="in_consultation" @selected(request('status') === 'in_consultation')>In Consultation</option>
-                    <option value="completed" @selected(request('status') === 'completed')>Completed</option>
-                </select>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
-                @if ($search || request('status'))
-                    <a class="text-link" href="{{ route('admin.queue.index') }}">Clear</a>
-                @endif
+                <div class="search-filters-row">
+                    <select name="status" aria-label="Filter status">
+                        <option value="">All statuses</option>
+                        <option value="awaiting_scan" @selected(request('status') === 'awaiting_scan')>Awaiting Scan</option>
+                        <option value="waiting" @selected(request('status') === 'waiting')>Waiting</option>
+                        <option value="called" @selected(request('status') === 'called')>Called</option>
+                        <option value="in_consultation" @selected(request('status') === 'in_consultation')>In Consultation</option>
+                        <option value="completed" @selected(request('status') === 'completed')>Completed</option>
+                    </select>
+                </div>
             </form>
             <div class="table-wrap">
                 <table class="data-table compact-table table-slim-aligned">
@@ -76,12 +80,12 @@
                                 </td>
                                 <td>{{ $row['totalQueues'] }} records<br><span class="muted">{{ $row['completedQueues'] }} done</span></td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}">Details</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('admin.queue.edit', $queue) }}">Update</a>
+                                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.patients.show', $patient) }}" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.queue.edit', $queue) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.queue.destroy', $queue) }}" onsubmit="return confirm('Are you sure you want to permanently delete this queue detail?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                                        <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                     </form>
                                 </td>
                             </tr>

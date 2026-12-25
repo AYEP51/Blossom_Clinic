@@ -50,6 +50,7 @@
         .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .nowrap { white-space: nowrap; }
         .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0; page-break-inside: avoid; }
+        .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
         @media screen and (max-width: 767px) {
             body { font-size: 7.6px; }
             .toolbar { padding: 6px 8px; gap: 5px; font-size: 10px; }
@@ -61,12 +62,14 @@
             .kpi-box span { font-size: 6.2px; }
             .kpi-box strong { font-size: 8.6px; }
             .split-2 { grid-template-columns: 1fr; gap: 5px; }
-            table { table-layout: fixed; }
-            th, td { font-size: 6.8px; padding: 2px 2.5px; word-break: break-word; overflow-wrap: anywhere; }
-            .nowrap { white-space: normal; }
+            .table-scroll table { min-width: 760px; table-layout: auto; }
+            th, td { font-size: 7.2px; padding: 3px 4px; word-break: normal; }
+            .nowrap { white-space: nowrap; }
         }
         @media print {
             .toolbar { display: none !important; }
+            .table-scroll { overflow: visible !important; }
+            .table-scroll table { min-width: 0 !important; width: 100% !important; table-layout: auto !important; }
             html, body { width: 100%; margin: 0; padding: 0; font-size: 7.6px; line-height: 1.24; }
             .sheet { width: 100%; max-width: 100%; margin: 0; padding: 0; }
             .kpi-strip { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 5px !important; }
@@ -192,6 +195,7 @@
 
         <section>
             <h2>Complete Patient Payment Register ({{ $payments->count() }} rows)</h2>
+            <div class="table-scroll">
             <table>
                 <thead>
                     <tr>
@@ -235,6 +239,7 @@
                     <tr class="summary-total-row"><td colspan="12" class="num">NET {{ $periodNetProfit < 0 ? 'LOSS' : 'PROFIT' }} ({{ $periodMarginPct !== null ? number_format($periodMarginPct, 1).'% margin' : 'N/A' }})</td><td class="num">RM {{ number_format($periodNetProfit, 2) }}</td></tr>
                 </tbody>
             </table>
+            </div>
         </section>
 
         <footer class="footer">

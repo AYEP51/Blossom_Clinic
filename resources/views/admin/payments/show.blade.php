@@ -5,11 +5,11 @@
 @section('page_title', 'Payment Detail')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div class="panel-title-lead">
                 <a class="btn btn-secondary btn-compact" href="{{ route('admin.payments.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
-                <a class="btn btn-primary btn-compact" href="{{ route('admin.payments.edit', $payment) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
+                <a class="btn btn-primary btn-icon-only" href="{{ route('admin.payments.edit', $payment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                 <h2 style="margin:0;">Payment Detail</h2>
             </div>
         </div>

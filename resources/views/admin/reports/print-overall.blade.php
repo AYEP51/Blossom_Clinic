@@ -84,6 +84,14 @@
             margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0;
             page-break-inside: avoid;
         }
+        .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .master-table td.scr-cell { min-width: 190px; max-width: 310px; white-space: normal; line-height: 1.28; }
+        .master-table .scr-line { display: block; margin-bottom: 1.5px; }
+        .master-table .scr-line b { color: #6d2649; font-weight: 700; }
+        .master-table .meta-sub { display: block; color: #6f5563; font-size: 7.4px; line-height: 1.22; }
+        .master-table .pay-pill { display: inline-block; padding: 1px 5px; border-radius: 999px; font-size: 6.8px; font-weight: 800; border: 1px solid #d9b2c5; background: #fff4f9; color: #7a214b; }
+        .master-table .pay-pill.is-paid { background: #ecfdf5; border-color: #86efac; color: #166534; }
+        .master-table .pay-pill.is-pending { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
         @media screen and (max-width: 767px) {
             body { font-size: 7.6px; }
             .toolbar { padding: 6px 8px; gap: 5px; font-size: 10px; }
@@ -95,20 +103,23 @@
             .kpi-box span { font-size: 6.2px; }
             .kpi-box strong { font-size: 8.6px; }
             .split-grid { grid-template-columns: 1fr; gap: 5px; }
-            table { table-layout: fixed; }
-            th, td { font-size: 6.8px; padding: 2px 2.5px; word-break: break-word; overflow-wrap: anywhere; }
-            td.nowrap, th.nowrap { white-space: normal; }
+            .table-scroll table { min-width: 560px; table-layout: auto; }
+            .table-scroll .master-table { min-width: 820px; table-layout: auto; }
+            th, td { font-size: 7.2px; padding: 3px 4px; word-break: normal; overflow-wrap: break-word; }
+            td.nowrap, th.nowrap { white-space: nowrap; }
         }
         @media print {
             .toolbar { display: none !important; }
-            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.4px; line-height: 1.24; }
+            .table-scroll { overflow: visible !important; }
+            .table-scroll table, .table-scroll .master-table { min-width: 0 !important; width: 100% !important; table-layout: auto !important; }
+            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.2px; line-height: 1.24; }
             .sheet { width: 100%; max-width: 100%; margin: 0; padding: 0; }
             .kpi-strip { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; gap: 4px !important; }
             .split-grid { grid-template-columns: 1.25fr 1fr 1fr !important; gap: 6px !important; }
-            table { width: 100% !important; table-layout: auto !important; }
-            th, td { padding: 2px 3.5px !important; font-size: 7px !important; }
-            th { font-size: 6.8px !important; }
-            td.wrap { max-width: 155px !important; }
+            th, td { padding: 2px 3.5px !important; font-size: 6.8px !important; }
+            th { font-size: 6.7px !important; }
+            .master-table td.scr-cell { min-width: 0 !important; max-width: 240px !important; }
+            .master-table .meta-sub { font-size: 6.4px !important; }
             tr { break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
@@ -291,73 +302,73 @@
 
         <section>
             <h2>Full Patient Consultation, Clinical Screening &amp; Invoice Master Table ({{ $completedReports->count() }} records)</h2>
-            <table>
+            <div class="table-scroll">
+            <table class="master-table">
                 <thead>
                     <tr>
-                        <th class="nowrap">#Appt</th>
-                        <th class="nowrap">#Pt</th>
-                        <th class="nowrap">Date / Slot</th>
-                        <th class="nowrap">Queue</th>
-                        <th class="nowrap">Type</th>
+                        <th class="nowrap">IDs</th>
+                        <th class="nowrap">Date &amp; Slot</th>
+                        <th class="nowrap">Queue / Type</th>
                         <th>Patient &amp; IC</th>
-                        <th>Doctor</th>
-                        <th>Staff</th>
-                        <th>Vitals (H/W/BMI/T)</th>
-                        <th>Screening (BP · SpO2 · Blood · Kidney · Eye)</th>
-                        <th>Diagnosis &amp; Medication</th>
-                        <th class="nowrap">Follow-Up</th>
-                        <th class="nowrap">Method</th>
-                        <th class="nowrap">Pay</th>
-                        <th class="num">Fee (RM)</th>
+                        <th>Clinicians</th>
+                        <th class="nowrap">Vitals (H/W/BMI/T)</th>
+                        <th>Clinical Screening (BP · SpO2 · Blood · Kidney · Eye)</th>
+                        <th>Diagnosis, Medication &amp; Follow-Up</th>
+                        <th class="num">Payment &amp; Fee (RM)</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($completedReports as $appt)
                         @php($scr = $appt->screening)
                         @php($rec = $appt->medicalRecord)
+                        @php($payStatus = strtolower($appt->payment?->payment_status ?? 'pending'))
                         <tr>
-                            <td class="nowrap">#{{ $appt->id }}</td>
-                            <td class="nowrap">#{{ $appt->patient_id }}</td>
-                            <td class="nowrap">{{ $appt->appointment_date->format('d/m/Y') }}<br><span class="muted">{{ $appt->slotWindowLabel() }}</span></td>
-                            <td class="nowrap"><strong>{{ $appt->queue?->queue_number ?? '—' }}</strong></td>
-                            <td class="nowrap">{{ $appt->isMedicalCheckup() ? 'Checkup B' : 'Outp. A' }}</td>
-                            <td class="wrap"><strong>{{ $appt->patient->patient_name }}</strong><br><span class="muted">{{ $appt->patient->ic_number }}</span></td>
-                            <td class="nowrap">{{ $appt->doctor?->doctor_name ?? '—' }}</td>
-                            <td class="nowrap">{{ $scr?->recorder?->name ?? '—' }}</td>
-                            <td class="nowrap">{{ $appt->height_cm ? round((float)$appt->height_cm).'cm' : '—' }} / {{ $appt->weight_kg ? round((float)$appt->weight_kg,1).'kg' : '—' }} / {{ $appt->bmi ?? '—' }} / {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</td>
-                            <td class="wrap">
+                            <td class="nowrap"><strong>#{{ $appt->id }}</strong><span class="meta-sub">Pt #{{ $appt->patient_id }}</span></td>
+                            <td class="nowrap"><strong>{{ $appt->appointment_date->format('d/m/Y') }}</strong><span class="meta-sub">{{ $appt->slotWindowLabel() }}</span></td>
+                            <td class="nowrap"><strong>{{ $appt->queue?->queue_number ?? '—' }}</strong><span class="meta-sub">{{ $appt->isMedicalCheckup() ? 'Checkup B' : 'Outp. A' }}</span></td>
+                            <td><strong>{{ $appt->patient->patient_name }}</strong><span class="meta-sub">{{ $appt->patient->ic_number }}</span></td>
+                            <td class="nowrap">{{ $appt->doctor?->doctor_name ?? '—' }}<span class="meta-sub">Staff: {{ $scr?->recorder?->name ?? '—' }}</span></td>
+                            <td class="nowrap">
+                                {{ $appt->height_cm ? round((float)$appt->height_cm).'cm' : '—' }} / {{ $appt->weight_kg ? round((float)$appt->weight_kg,1).'kg' : '—' }}
+                                <span class="meta-sub">BMI {{ $appt->bmi ?? '—' }} · {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</span>
+                            </td>
+                            <td class="scr-cell">
                                 @if ($appt->isMedicalCheckup() && $scr)
-                                    BP {{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic : '—' }}@if($scr->spo2_percent !== null) · SpO2 {{ $scr->spo2_percent }}%@endif ·
-                                    FBC {{ $scr->blood_fbc_result ?? '—' }} · Sugar {{ $scr->blood_sugar_result ?? '—' }} · Lipid {{ $scr->blood_lipid_result ?? '—' }} ·
-                                    Kidney {{ $scr->urine_result ?? '—' }} ·
-                                    Eye {{ $scr->hasEyesTest() ? $scr->eyes_left.'/'.$scr->eyes_right : '—' }} ({{ $scr->colour_blindness_result ?? '—' }})
+                                    <span class="scr-line"><b>BP/SpO2:</b> {{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic : '—' }}@if($scr->spo2_percent !== null) · {{ $scr->spo2_percent }}%@endif</span>
+                                    <span class="scr-line"><b>Blood:</b> FBC {{ $scr->blood_fbc_result ?? '—' }} · Sugar {{ $scr->blood_sugar_result ?? '—' }} · Lipid {{ $scr->blood_lipid_result ?? '—' }}</span>
+                                    <span class="scr-line"><b>Kidney:</b> {{ $scr->urine_result ?? '—' }} · <b>Eye:</b> {{ $scr->hasEyesTest() ? $scr->eyes_left.'/'.$scr->eyes_right : '—' }} ({{ $scr->colour_blindness_result ?? '—' }})</span>
                                 @else
-                                    Outpatient (Temp {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }})
+                                    <span class="scr-line">Outpatient · Temp {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</span>
                                 @endif
                             </td>
-                            <td class="wrap"><strong>{{ $rec?->diagnosis ?? '—' }}</strong>@if($rec?->medicine)<br><span class="muted">Rx: {{ $rec->medicine }}</span>@endif</td>
-                            <td class="nowrap">{{ $rec?->follow_up_date?->format('d/m/Y') ?? $rec?->follow_up_at?->format('d/m/Y') ?? '—' }}</td>
-                            <td class="wrap">{{ $appt->payment?->payment_method ?? '—' }}</td>
-                            <td class="nowrap">{{ strtoupper($appt->payment?->payment_status ?? 'PENDING') }}</td>
-                            <td class="num">{{ number_format((float) ($rec?->consultation_fee ?? $appt->payment?->payment_amount ?? 0), 2) }}</td>
+                            <td class="wrap">
+                                <strong>{{ $rec?->diagnosis ?? '—' }}</strong>
+                                @if($rec?->medicine)<span class="meta-sub">Rx: {{ $rec->medicine }}</span>@endif
+                                @if($rec?->follow_up_date || $rec?->follow_up_at)<span class="meta-sub">FU: {{ ($rec->follow_up_date ?? $rec->follow_up_at)->format('d/m/Y') }}</span>@endif
+                            </td>
+                            <td class="num">
+                                <strong>{{ number_format((float) ($rec?->consultation_fee ?? $appt->payment?->payment_amount ?? 0), 2) }}</strong>
+                                <span class="meta-sub"><span class="pay-pill {{ $payStatus === 'paid' ? 'is-paid' : 'is-pending' }}">{{ strtoupper($payStatus) }}</span> {{ $appt->payment?->payment_method ?? '—' }}</span>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="15">No consultation records matched the selected date range and filter.</td></tr>
+                        <tr><td colspan="9">No consultation records matched the selected date range and filter.</td></tr>
                     @endforelse
                     <tr class="summary-total-row">
-                        <td colspan="14" class="num">TOTAL PAID REVENUE (COLLECTED)</td>
+                        <td colspan="8" class="num">TOTAL PAID REVENUE (COLLECTED)</td>
                         <td class="num">RM {{ number_format($paidTotal, 2) }}</td>
                     </tr>
                     <tr class="summary-total-row">
-                        <td colspan="14" class="num">LESS: TOTAL RECORDED EXPENSES</td>
+                        <td colspan="8" class="num">LESS: TOTAL RECORDED EXPENSES</td>
                         <td class="num">- RM {{ number_format($expensesTotal, 2) }}</td>
                     </tr>
                     <tr class="summary-total-row">
-                        <td colspan="14" class="num">NET CLINIC {{ $netProfitTotal < 0 ? 'LOSS' : 'PROFIT' }} ({{ $profitMarginPct !== null ? number_format($profitMarginPct, 1).'% margin' : 'N/A' }})</td>
+                        <td colspan="8" class="num">NET CLINIC {{ $netProfitTotal < 0 ? 'LOSS' : 'PROFIT' }} ({{ $profitMarginPct !== null ? number_format($profitMarginPct, 1).'% margin' : 'N/A' }})</td>
                         <td class="num">RM {{ number_format($netProfitTotal, 2) }}</td>
                     </tr>
                 </tbody>
             </table>
+            </div>
         </section>
 
         <footer class="footer">

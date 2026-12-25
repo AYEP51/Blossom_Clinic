@@ -10,15 +10,17 @@
             <h2>Consultation Records</h2>
             <span class="status-pill pill-compact">{{ $records->count() }} records</span>
         </div>
-        <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.records.index') }}">
-            <div class="search-input-wrap">
-                <i data-lucide="search" aria-hidden="true"></i>
-                <input name="search" value="{{ $search }}" placeholder="Search diagnosis, treatment, medicine, doctor, date, payment, queue, or notes...">
+        <form class="search-form search-unified" method="GET" action="{{ route('patient.records.index') }}">
+            <div class="search-primary-row">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search diagnosis, treatment, medication, doctor, or date...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('patient.records.index') }}">Clear</a>
+                @endif
             </div>
-            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
-            @if ($search)
-                <a class="text-link" href="{{ route('patient.records.index') }}">Clear</a>
-            @endif
         </form>
         <div class="table-wrap">
             <table class="data-table table-slim-aligned">
@@ -43,8 +45,8 @@
                             <td class="nowrap-cell">{{ $record->appointment?->displayHeight() ?? '—' }} · {{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}<br><span class="muted">BMI {{ $record->appointment?->displayBmi() ?? '—' }}</span></td>
                             <td class="nowrap-cell">{{ $record->follow_up_date?->format('d M Y') ?? $record->follow_up_at?->format('d M Y') ?? '—' }}</td>
                             <td class="action-bar nowrap-cell">
-                                <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $record) }}"><i data-lucide="eye"></i> View Report</a>
-                                <a class="btn btn-primary btn-small" href="{{ route('patient.records.download', $record) }}" download data-no-loader><i data-lucide="file-down"></i> PDF</a>
+                                <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.records.report', $record) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('patient.records.download', $record) }}" download data-no-loader title="Download PDF" aria-label="Download PDF"><i data-lucide="download" aria-hidden="true"></i></a>
                             </td>
                         </tr>
                     @empty

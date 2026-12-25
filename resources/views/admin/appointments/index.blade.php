@@ -51,36 +51,40 @@
                     @endforeach
                 </div>
             @endif
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.appointments.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient, doctor, symptoms, date, queue, status, or reason">
+            <form class="search-form search-unified" method="GET" action="{{ route('admin.appointments.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, doctor, queue, or status...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search || request("status") || ($serviceType ?? null) || ($slotWindow ?? null))
+                        <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
+                    @endif
                 </div>
-                <select name="service_type" aria-label="Filter visit type">
-                    <option value="">All visit types</option>
-                    <option value="outpatient" @selected(($serviceType ?? null) === 'outpatient')>Outpatient</option>
-                    <option value="medical_checkup" @selected(($serviceType ?? null) === 'medical_checkup')>Medical Checkup</option>
-                </select>
-                <select name="slot_window" aria-label="Filter 2-hour slot window">
-                    <option value="">All 2-hour slots</option>
-                    @foreach (($slotWindows ?? []) as $win)
-                        <option value="{{ $win['key'] }}" @selected(($slotWindow ?? null) === $win['key'])>{{ $win['label'] }} ({{ $win['booked'] }}/{{ $win['capacity'] }})</option>
-                    @endforeach
-                </select>
-                <select name="status" aria-label="Filter status">
-                    <option value="">All statuses</option>
-                    <option value="booked" @selected(request("status") === "booked")>Booked</option>
-                    <option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option>
-                    <option value="waiting" @selected(request("status") === "waiting")>Waiting</option>
-                    <option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option>
-                    <option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option>
-                    <option value="completed" @selected(request("status") === "completed")>Completed</option>
-                    <option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option>
-                </select>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search / Filter</button>
-                @if ($search || request("status") || ($serviceType ?? null) || ($slotWindow ?? null))
-                    <a class="text-link" href="{{ route('admin.appointments.index') }}">Clear</a>
-                @endif
+                <div class="search-filters-row">
+                    <select name="service_type" aria-label="Filter visit type">
+                        <option value="">All visit types</option>
+                        <option value="outpatient" @selected(($serviceType ?? null) === 'outpatient')>Outpatient</option>
+                        <option value="medical_checkup" @selected(($serviceType ?? null) === 'medical_checkup')>Medical Checkup</option>
+                    </select>
+                    <select name="slot_window" aria-label="Filter 2-hour slot window">
+                        <option value="">All 2-hour slots</option>
+                        @foreach (($slotWindows ?? []) as $win)
+                            <option value="{{ $win['key'] }}" @selected(($slotWindow ?? null) === $win['key'])>{{ $win['label'] }} ({{ $win['booked'] }}/{{ $win['capacity'] }})</option>
+                        @endforeach
+                    </select>
+                    <select name="status" aria-label="Filter status">
+                        <option value="">All statuses</option>
+                        <option value="booked" @selected(request("status") === "booked")>Booked</option>
+                        <option value="awaiting_qr_scan" @selected(request("status") === "awaiting_qr_scan")>Awaiting Qr Scan</option>
+                        <option value="waiting" @selected(request("status") === "waiting")>Waiting</option>
+                        <option value="in_consultation" @selected(request("status") === "in_consultation")>In Consultation</option>
+                        <option value="payment_required" @selected(request("status") === "payment_required")>Payment Required</option>
+                        <option value="completed" @selected(request("status") === "completed")>Completed</option>
+                        <option value="cancelled" @selected(request("status") === "cancelled")>Cancelled</option>
+                    </select>
+                </div>
             </form>
         </section>
 
@@ -123,7 +127,7 @@
                                     <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $latest->careStatus() }}</span></td>
                                     <td>
                                         <details class="row-details">
-                                            <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
+                                            <summary class="btn btn-secondary btn-small btn-icon-only" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></summary>
                                             <div class="row-details-panel wide-details">
                                                 <div class="table-wrap">
                                                     <table class="data-table compact-table table-slim-aligned">
@@ -157,12 +161,12 @@
                                                                     <td>{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : '—' }} / {{ $appointment->displayBmi() }}<br><span class="muted">Temp: {{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</span></td>
                                                                     <td><span class="status-pill pill-compact">{{ $appointment->careStatus() }}</span></td>
                                                                     <td class="action-bar">
-                                                                        <a class="btn btn-secondary btn-small" href="{{ route('admin.appointments.show', $appointment) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>
-                                                                        <a class="btn btn-primary btn-small" href="{{ route('admin.appointments.edit', $appointment) }}"><i data-lucide="save" aria-hidden="true"></i> Update</a>
+                                                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.appointments.show', $appointment) }}" title="View" aria-label="View"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                                                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.appointments.edit', $appointment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                                                         <form class="delete-form" method="POST" action="{{ route('admin.appointments.destroy', $appointment) }}" onsubmit="return confirm('Are you sure you want to permanently delete this appointment detail?')">
                                                                             @csrf
                                                                             @method('DELETE')
-                                                                            <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
+                                                                            <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                                                         </form>
                                                                     </td>
                                                                 </tr>

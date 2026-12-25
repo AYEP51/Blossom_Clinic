@@ -43,15 +43,17 @@
                 <h2>Queue Timeline</h2>
                 <span class="status-pill pill-compact">{{ $appointments->count() }} entries</span>
             </div>
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.queue.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search queue number, doctor, date, or status...">
+            <form class="search-form search-unified" method="GET" action="{{ route('patient.queue.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search queue number, doctor, date, or status...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search)
+                        <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>
+                    @endif
                 </div>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-                @if ($search)
-                    <a class="text-link" href="{{ route('patient.queue.index') }}">Clear</a>
-                @endif
             </form>
             <div class="timeline timeline-slim">
                 @forelse ($appointments as $appointment)

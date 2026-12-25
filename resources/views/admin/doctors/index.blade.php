@@ -16,19 +16,23 @@
                 <a class="btn btn-primary btn-small" href="{{ route('admin.doctors.create') }}"><i data-lucide="user-plus"></i> Create Doctor</a>
             </div>
         </div>
-        <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.doctors.index') }}">
-            <div class="search-input-wrap">
-                <i data-lucide="search" aria-hidden="true"></i>
-                <input name="search" value="{{ $search }}" placeholder="Search doctor ID (#1), name, specialization, room, phone, or email">
+        <form class="search-form search-unified" method="GET" action="{{ route('admin.doctors.index') }}">
+            <div class="search-primary-row">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search #ID, name, specialization, room, or email...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('admin.doctors.index') }}">Clear</a>
+                @endif
             </div>
-            <select name="sort" aria-label="Sort order">
-                <option value="id">ID / Newest</option>
-                <option value="name" @selected(request('sort') === 'name')>Name: A &rarr; Z</option>
-            </select>
-            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-            @if ($search)
-                <a class="text-link" href="{{ route('admin.doctors.index') }}">Clear</a>
-            @endif
+            <div class="search-filters-row">
+                <select name="sort" aria-label="Sort order">
+                    <option value="id">ID / Newest</option>
+                    <option value="name" @selected(request('sort') === 'name')>Name: A &rarr; Z</option>
+                </select>
+            </div>
         </form>
         <div class="table-wrap">
             <table class="data-table compact-table table-slim-aligned">
@@ -55,12 +59,12 @@
                             <td>{{ $doctor->medical_records_count }}</td>
                             <td><strong>RM {{ number_format((float) ($doctor->total_paid ?? 0), 2) }}</strong></td>
                             <td class="action-bar">
-                                <a class="btn btn-secondary btn-small" href="{{ route('admin.doctors.show', $doctor) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>
-                                <a class="btn btn-primary btn-small" href="{{ route('admin.doctors.edit', $doctor) }}"><i data-lucide="pencil" aria-hidden="true"></i> Update</a>
+                                <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.doctors.show', $doctor) }}" title="View" aria-label="View"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.doctors.edit', $doctor) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                 <form class="delete-form" method="POST" action="{{ route('admin.doctors.destroy', $doctor) }}" onsubmit="return confirm('Are you sure you want to permanently delete this doctor account?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
+                                    <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                 </form>
                             </td>
                         </tr>

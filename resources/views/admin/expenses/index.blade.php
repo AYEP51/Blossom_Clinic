@@ -65,8 +65,8 @@
                     <h2>Annual Revenue, Expenses &amp; Ready-Subtracted Net Profit</h2>
                 </div>
                 <div class="action-bar no-print-ledger">
-                    <button type="button" class="btn btn-primary btn-small" onclick="window.print()"><i data-lucide="printer" aria-hidden="true"></i> Print Ledger</button>
-                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.print') }}"><i data-lucide="file-spreadsheet" aria-hidden="true"></i> Payment &amp; Profit Sheet</a>
+                    <button type="button" class="btn btn-primary btn-small btn-icon-only" onclick="window.print()" title="Print Ledger" aria-label="Print Ledger"><i data-lucide="printer" aria-hidden="true"></i></button>
+                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.print') }}" title="Payment & Profit Sheet" aria-label="Payment & Profit Sheet"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></a>
                 </div>
             </div>
             <div class="table-wrap">
@@ -136,21 +136,28 @@
                     <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
                 </div>
 
-                <form class="search-form expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
-                    <label class="sr-only" for="expense-search">Search expenses</label>
-                    <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, title, category, amount, or notes">
-                    <select name="category" aria-label="Filter category">
-                        <option value="">All categories</option>
-                        @foreach ($categories as $cat)
-                            <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
-                        @endforeach
-                    </select>
-                    <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
-                    <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
-                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
-                    @if($search || ($selectedCategory ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
-                        <a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>
-                    @endif
+                <form class="search-form search-unified expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
+                    <div class="search-primary-row">
+                        <div class="search-input-wrap">
+                            <i data-lucide="search" aria-hidden="true"></i>
+                            <label class="sr-only" for="expense-search">Search expenses</label>
+                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, title, category, amount, or notes...">
+                        </div>
+                        <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
+                        @if($search || ($selectedCategory ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
+                            <a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>
+                        @endif
+                    </div>
+                    <div class="search-filters-row">
+                        <select name="category" aria-label="Filter category">
+                            <option value="">All categories</option>
+                            @foreach ($categories as $cat)
+                                <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
+                            @endforeach
+                        </select>
+                        <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
+                        <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                    </div>
                 </form>
 
                 <div class="expense-ledger-groups" data-live-results>

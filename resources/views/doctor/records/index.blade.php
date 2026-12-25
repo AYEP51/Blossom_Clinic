@@ -47,12 +47,20 @@
                     <a class="btn {{ $serviceType === 'medical_checkup' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('doctor.records.index', ['service_type' => 'medical_checkup', 'search' => $search]) }}">Medical Checkup</a>
                 </div>
             </div>
-            <form class="search-form" method="GET" action="{{ route('doctor.records.index') }}">
-                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, diagnosis, treatment, medicine, notes, payment, date, or queue">
-                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search)
-                    <a class="text-link" href="{{ route('doctor.records.index') }}">Clear</a>
+            <form class="search-form search-unified" method="GET" action="{{ route('doctor.records.index') }}">
+                @if ($serviceType)
+                    <input type="hidden" name="service_type" value="{{ $serviceType }}">
                 @endif
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, diagnosis, medication, date, or queue...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search)
+                        <a class="text-link" href="{{ route('doctor.records.index') }}">Clear</a>
+                    @endif
+                </div>
             </form>
             <div class="table-wrap">
                 <table class="data-table">
@@ -86,8 +94,8 @@
                                 <td>RM {{ number_format((float) ($record->consultation_fee ?? $record->appointment?->payment?->payment_amount ?? 80), 2) }}</td>
                                 <td>{{ $record->follow_up_date?->format('M d, Y') ?? $record->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('doctor.records.print', $record->appointment) }}"><i data-lucide="eye"></i> View Report</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('doctor.records.download', $record->appointment) }}" download data-no-loader><i data-lucide="file-down"></i> Download PDF</a>
+                                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.records.print', $record->appointment) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.records.download', $record->appointment) }}" download data-no-loader title="Download PDF" aria-label="Download PDF"><i data-lucide="download" aria-hidden="true"></i></a>
                                 </td>
                             </tr>
                         @empty

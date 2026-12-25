@@ -17,13 +17,13 @@
             <section class="slim-alert-ribbon is-emerald" role="status">
                 <span class="slim-alert-icon"><i data-lucide="badge-check" aria-hidden="true"></i></span>
                 <div class="slim-alert-copy">
-                    <span class="status-pill pill-compact success">Payment Confirmed · {{ $appointment->payment->payment_method }}</span>
-                    <strong>Receipt &amp; Flower-Seal Report Ready</strong>
+                    <span class="status-pill pill-compact success">Paid · {{ $appointment->payment->payment_method }}</span>
+                    <strong>Receipt &amp; Report Ready</strong>
                 </div>
-                <div class="action-bar">
-                    <a class="btn btn-primary btn-small" href="{{ route('patient.payments.receipt', $appointment->payment) }}"><i data-lucide="printer" aria-hidden="true"></i> Print Receipt</a>
+                <div class="action-bar" style="gap:5px;flex-wrap:nowrap;">
+                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('patient.payments.receipt', $appointment->payment) }}" title="Print Receipt" aria-label="Print Receipt"><i data-lucide="printer" aria-hidden="true"></i></a>
                     @if ($appointment->medicalRecord)
-                        <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}"><i data-lucide="file-text" aria-hidden="true"></i> View Report</a>
+                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.records.report', $appointment->medicalRecord) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a>
                     @endif
                 </div>
             </section>

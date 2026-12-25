@@ -16,19 +16,23 @@
                 <a class="btn btn-primary btn-small" href="{{ route('admin.patients.create') }}"><i data-lucide="user-plus"></i> Create Patient</a>
             </div>
         </div>
-        <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.patients.index') }}">
-            <div class="search-input-wrap">
-                <i data-lucide="search" aria-hidden="true"></i>
-                <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), name, IC, phone, email, gender, address, or status">
+        <form class="search-form search-unified" method="GET" action="{{ route('admin.patients.index') }}">
+            <div class="search-primary-row">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search }}" placeholder="Search #ID, name, IC, phone, email, or status...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                @if ($search)
+                    <a class="text-link" href="{{ route('admin.patients.index') }}">Clear</a>
+                @endif
             </div>
-            <select name="sort" aria-label="Sort order">
-                <option value="id">ID / Newest</option>
-                <option value="name" @selected(request('sort') === 'name')>Name: A &rarr; Z</option>
-            </select>
-            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-            @if ($search)
-                <a class="text-link" href="{{ route('admin.patients.index') }}">Clear</a>
-            @endif
+            <div class="search-filters-row">
+                <select name="sort" aria-label="Sort order">
+                    <option value="id">ID / Newest</option>
+                    <option value="name" @selected(request('sort') === 'name')>Name: A &rarr; Z</option>
+                </select>
+            </div>
         </form>
         <div class="table-wrap">
             <table class="data-table compact-table table-slim-aligned">
@@ -55,12 +59,12 @@
                             <td>{{ $patient->latest_visit_date ? \Carbon\Carbon::parse($patient->latest_visit_date)->format('d M Y') : '—' }}</td>
                             <td><strong>RM {{ number_format((float) ($patient->total_paid ?? 0), 2) }}</strong></td>
                             <td class="action-bar">
-                                <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="eye" aria-hidden="true"></i> View</a>
-                                <a class="btn btn-primary btn-small" href="{{ route('admin.patients.edit', $patient) }}"><i data-lucide="pencil" aria-hidden="true"></i> Update</a>
+                                <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.patients.show', $patient) }}" title="View" aria-label="View"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.patients.edit', $patient) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                 <form class="delete-form" method="POST" action="{{ route('admin.patients.destroy', $patient) }}" onsubmit="return confirm('Are you sure you want to permanently delete this patient account?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
+                                    <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                 </form>
                             </td>
                         </tr>

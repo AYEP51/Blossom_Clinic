@@ -64,30 +64,34 @@
                 </div>
                 <div class="action-bar">
                     <span class="status-pill pill-compact">{{ $payments->count() }} transactions</span>
-                    <a class="btn btn-primary btn-small" href="{{ route('admin.payments.print', request()->query()) }}"><i data-lucide="printer" aria-hidden="true"></i> Print Payment &amp; Profit Report</a>
+                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.payments.print', request()->query()) }}" title="Print Payment &amp; Profit Report" aria-label="Print Payment &amp; Profit Report"><i data-lucide="printer" aria-hidden="true"></i></a>
                 </div>
             </div>
 
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.payments.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, IC, doctor, bank/method, queue, amount, or status">
+            <form class="search-form search-unified" method="GET" action="{{ route('admin.payments.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, IC, bank, queue, or amount...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Apply</button>
+                    @if ($search || ($statusFilter ?? '') || ($dateFrom ?? null) || ($dateTo ?? null) || ($selectedMonth ?? ''))
+                        <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
+                    @endif
                 </div>
-                <input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month">
-                <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
-                <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
-                <select name="status" aria-label="Filter status">
-                    <option value="">All statuses</option>
-                    <option value="pending" @selected(($statusFilter ?? '') === 'pending')>Pending</option>
-                    <option value="paid" @selected(($statusFilter ?? '') === 'paid')>Paid</option>
-                    <option value="cancelled" @selected(($statusFilter ?? '') === 'cancelled')>Cancelled</option>
-                    <option value="failed" @selected(($statusFilter ?? '') === 'failed')>Failed</option>
-                    <option value="refunded" @selected(($statusFilter ?? '') === 'refunded')>Refunded</option>
-                </select>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="filter" aria-hidden="true"></i> Apply</button>
-                @if ($search || ($statusFilter ?? '') || ($dateFrom ?? null) || ($dateTo ?? null) || ($selectedMonth ?? ''))
-                    <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
-                @endif
+                <div class="search-filters-row">
+                    <input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month">
+                    <select name="status" aria-label="Filter status">
+                        <option value="">All statuses</option>
+                        <option value="pending" @selected(($statusFilter ?? '') === 'pending')>Pending</option>
+                        <option value="paid" @selected(($statusFilter ?? '') === 'paid')>Paid</option>
+                        <option value="cancelled" @selected(($statusFilter ?? '') === 'cancelled')>Cancelled</option>
+                        <option value="failed" @selected(($statusFilter ?? '') === 'failed')>Failed</option>
+                        <option value="refunded" @selected(($statusFilter ?? '') === 'refunded')>Refunded</option>
+                    </select>
+                    <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="From date">
+                    <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="To date">
+                </div>
             </form>
 
             <div class="table-wrap">
@@ -127,12 +131,12 @@
                                 <td><strong>RM {{ number_format($payment->payment_amount, 2) }}</strong></td>
                                 <td><span class="status-pill pill-compact {{ $payment->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $payment->payment_status }}</span></td>
                                 <td class="action-bar">
-                                    <a class="btn btn-secondary btn-small" href="{{ route('admin.payments.show', $payment) }}">Details</a>
-                                    <a class="btn btn-primary btn-small" href="{{ route('admin.payments.edit', $payment) }}">Update</a>
+                                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.show', $payment) }}" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></a>
+                                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.payments.edit', $payment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                     <form class="delete-form" method="POST" action="{{ route('admin.payments.destroy', $payment) }}" onsubmit="return confirm('Delete this payment record permanently?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                                        <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                     </form>
                                 </td>
                             </tr>

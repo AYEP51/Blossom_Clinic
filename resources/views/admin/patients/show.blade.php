@@ -7,11 +7,11 @@
 @section('content')
     {{-- Patient detail page: admin reviews selected patient profile and appointment history. --}}
     <div class="grid">
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <div class="panel-title-lead">
                     <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
-                    <a class="btn btn-primary btn-compact" href="{{ route('admin.patients.edit', $patient) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
+                    <a class="btn btn-primary btn-icon-only" href="{{ route('admin.patients.edit', $patient) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                     <h2 style="margin:0;">Patient Detail</h2>
                 </div>
             </div>
@@ -25,7 +25,7 @@
             </div>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Appointment History</h2>
             </div>

@@ -43,6 +43,8 @@ button svg { width: 1em; height: 1em; vertical-align: -.12em; }
 .screening-done-btn{border:0;border-radius:10px;background:#8f305d;color:#fff;padding:.55rem .95rem;font:inherit;font-size:.86rem;font-weight:700;cursor:pointer;justify-self:start}
 .screening-done-btn:hover{background:#702347}
 .screening-done-btn.saved{background:#16803d}
+.screening-cancel-btn{display:inline-flex;align-items:center;gap:.32rem;border:1px solid #d5a9be;border-radius:10px;background:#fff;color:#8c154a;padding:.45rem .85rem;height:34px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;line-height:1}
+.screening-cancel-btn:hover{background:#fff0f6;border-color:#b52f67}
 .staff-slot-strip{display:flex;flex-wrap:wrap;gap:6px;margin:.6rem 0 1rem}
 .staff-slot-pill{border:1px solid #efd2e0;border-radius:999px;background:#fff8fb;color:#6c344f;padding:.34rem .72rem;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .15s ease}
 .staff-slot-pill:hover{background:#ffeaf2;border-color:#d41c6b}
@@ -200,7 +202,8 @@ html,body.clinic-station{max-width:100%;overflow-x:clip}
     .clinic-station .intro{flex-direction:column;gap:4px}
     .clinic-station .camera-actions{flex-wrap:wrap;gap:.45rem}
     .clinic-station .camera-actions button{flex:1 1 auto;justify-content:center;padding:.62rem .8rem;font-size:.82rem}
-    .clinic-station .camera-frame{max-width:100%!important;border-radius:12px!important}
+    .clinic-station .camera-frame{width:100%!important;max-width:310px!important;aspect-ratio:4/3!important;margin:0 auto!important;border-radius:12px!important}
+    .clinic-station .camera-frame img{object-fit:contain!important;image-rendering:auto!important}
     .clinic-station .screening-row-2{grid-template-columns:1fr!important}
     .clinic-station .measure-grid{gap:.35rem}
     .clinic-station .actions button{flex:1 1 auto;justify-content:center}

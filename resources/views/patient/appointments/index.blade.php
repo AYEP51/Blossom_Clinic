@@ -50,15 +50,17 @@
                 <h2>Search &amp; Book Appointments</h2>
                 <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus"></i> Book Appointment</a>
             </div>
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.appointments.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search doctor, date, slot, queue, or status...">
+            <form class="search-form search-unified" method="GET" action="{{ route('patient.appointments.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search doctor, date, slot, queue, or status...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search)
+                        <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
+                    @endif
                 </div>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search)
-                    <a class="text-link" href="{{ route('patient.appointments.index') }}">Clear</a>
-                @endif
             </form>
         </section>
 
@@ -110,7 +112,7 @@
                                         @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                             <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">QR &amp; Status</a>
                                         @elseif ($appointment->medicalRecord && $appointment->payment?->payment_status === 'paid')
-                                            <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">View Report</a>
+                                            <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.records.report', $appointment->medicalRecord) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a>
                                         @elseif ($appointment->qrCode?->status === 'revoked')
                                             <span class="status-pill pill-compact warning">{{ $appointment->missed_check_in_at ? 'Missed · Rebook' : 'QR revoked' }}</span>
                                         @else

@@ -6,7 +6,7 @@
 
 @section('content')
     {{-- Edit patient page: admin updates existing patient account information. --}}
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div class="panel-title-lead">
                 <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>

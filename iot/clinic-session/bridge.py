@@ -622,37 +622,48 @@ def serial_worker():
         time.sleep(1.5)
 
 def cloud_preview_relay_worker():
-    """Upload lightweight snapshots to shared backend so phone/tablet staff can see live video quickly."""
+    """Upload lightweight snapshots to shared backend so phone/tablet staff can see live video smoothly."""
     last_sent_seq = -1
+    last_upload_at = 0.0
     session = requests.Session()
     session.headers.update(HEADERS)
     while True:
-        time.sleep(0.7)
         with preview_condition:
+            if preview_sequence == last_sent_seq:
+                preview_condition.wait(timeout=0.35)
             seq = preview_sequence
             jpeg = preview_frame
             fresh = bool(jpeg) and (time.monotonic() - preview_at <= 5.0)
         if not fresh or seq == last_sent_seq:
             continue
+        elapsed = time.monotonic() - last_upload_at
+        if elapsed < 0.22:
+            time.sleep(0.22 - elapsed)
         try:
             arr = np.frombuffer(jpeg, dtype=np.uint8)
             frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
             if frame is None:
                 continue
             h, w = frame.shape[:2]
-            if w > 320:
-                new_h = max(1, int(h * (320.0 / w)))
-                frame = cv2.resize(frame, (320, new_h), interpolation=cv2.INTER_AREA)
-            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 52])
+            if w > 480:
+                new_h = max(1, int(h * (480.0 / w)))
+                frame = cv2.resize(frame, (480, new_h), interpolation=cv2.INTER_AREA)
+            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 62])
             if not ok:
                 continue
             raw_bytes = encoded.tobytes()
             if len(raw_bytes) > 85000:
-                continue
+                ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 50])
+                if not ok:
+                    continue
+                raw_bytes = encoded.tobytes()
+                if len(raw_bytes) > 85000:
+                    continue
             b64 = base64.b64encode(raw_bytes).decode('ascii')
-            res = session.post(API + '/station/preview-frame', json={'frame': b64}, timeout=(3, 6))
+            res = session.post(API + '/station/preview-frame', json={'frame': b64}, timeout=(3, 5))
             if res.ok:
                 last_sent_seq = seq
+                last_upload_at = time.monotonic()
         except (requests.RequestException, cv2.error, ValueError, OSError):
             pass
 

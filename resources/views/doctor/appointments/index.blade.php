@@ -46,21 +46,23 @@
                 </div>
             </div>
 
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('doctor.appointments.index') }}">
+            <form class="search-form search-unified" method="GET" action="{{ route('doctor.appointments.index') }}">
                 @if ($serviceType)
                     <input type="hidden" name="service_type" value="{{ $serviceType }}">
                 @endif
                 @if ($slotWindow ?? null)
                     <input type="hidden" name="slot_window" value="{{ $slotWindow }}">
                 @endif
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search patient ID (#1), patient name, IC, phone, symptoms, status, date, payment, queue, or room">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, IC, phone, symptoms, queue, or status...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search || ($slotWindow ?? null))
+                        <a class="text-link" href="{{ route('doctor.appointments.index', ['service_type' => $serviceType]) }}">Clear</a>
+                    @endif
                 </div>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search || ($slotWindow ?? null))
-                    <a class="text-link" href="{{ route('doctor.appointments.index', ['service_type' => $serviceType]) }}">Clear</a>
-                @endif
             </form>
             @if (!empty($slotWindows))
                 <div class="slot-capacity-strip" aria-label="Today's 7 independent 2-hour slots">
@@ -115,7 +117,7 @@
                                     <td class="nowrap-cell"><span class="status-pill pill-compact">{{ $latest->careStatus() }}</span></td>
                                     <td>
                                         <details class="row-details">
-                                            <summary class="btn btn-secondary btn-small"><i data-lucide="eye"></i> View Details</summary>
+                                            <summary class="btn btn-secondary btn-small btn-icon-only" title="View Details" aria-label="View Details"><i data-lucide="eye" aria-hidden="true"></i></summary>
                                             <div class="row-details-panel wide-details">
                                                 <div class="table-wrap">
                                                     <table class="data-table compact-table table-slim-aligned">
@@ -149,7 +151,7 @@
                                                                     </td>
                                                                     <td>
                                                                         @if ($appointment->queue)
-                                                                            <a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $appointment->queue) }}"><i data-lucide="file-pen-line"></i> Queue / Edit</a>
+                                                                            <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $appointment->queue) }}" title="Queue / Edit" aria-label="Queue / Edit"><i data-lucide="file-pen-line" aria-hidden="true"></i></a>
                                                                         @else
                                                                             <span class="muted">No queue</span>
                                                                         @endif

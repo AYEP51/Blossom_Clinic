@@ -5,7 +5,7 @@
 @section('page_title', 'Update Staff Account')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div>
                 <h2>{{ $staff->name }} <span class="muted">(#{{ $staff->id }})</span></h2>

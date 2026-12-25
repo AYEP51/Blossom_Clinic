@@ -44,15 +44,17 @@
                 <h2>Payment Record</h2>
                 <span class="status-pill pill-compact">{{ $payments->count() }} records</span>
             </div>
-            <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.payments.index') }}">
-                <div class="search-input-wrap">
-                    <i data-lucide="search" aria-hidden="true"></i>
-                    <input name="search" value="{{ $search }}" placeholder="Search bank, method, amount, status, or doctor...">
+            <form class="search-form search-unified" method="GET" action="{{ route('patient.payments.index') }}">
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search bank, method, amount, status, or doctor...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search)
+                        <a class="text-link" href="{{ route('patient.payments.index') }}">Clear</a>
+                    @endif
                 </div>
-                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search)
-                    <a class="text-link" href="{{ route('patient.payments.index') }}">Clear</a>
-                @endif
             </form>
             <div class="table-wrap">
                 <table class="data-table table-slim-aligned">
@@ -80,7 +82,7 @@
                                     @if ($payment->payment_status === 'pending')
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $payment->appointment) }}"><i data-lucide="external-link"></i> Pay Now</a>
                                     @elseif ($payment->payment_status === 'paid')
-                                        <a class="btn btn-secondary btn-small" href="{{ route('patient.payments.receipt', $payment) }}"><i data-lucide="printer"></i> Print Receipt</a>
+                                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('patient.payments.receipt', $payment) }}" title="Print Receipt" aria-label="Print Receipt"><i data-lucide="printer" aria-hidden="true"></i></a>
                                     @else
                                         <span class="status-pill pill-compact warning">{{ ucfirst($payment->payment_status) }}</span>
                                     @endif

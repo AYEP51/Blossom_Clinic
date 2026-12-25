@@ -5,11 +5,11 @@
 @section('page_title', 'Appointment Detail')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div class="panel-title-lead">
                 <a class="btn btn-secondary btn-compact" href="{{ route('admin.appointments.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
-                <a class="btn btn-primary btn-compact" href="{{ route('admin.appointments.edit', $appointment) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
+                <a class="btn btn-primary btn-icon-only" href="{{ route('admin.appointments.edit', $appointment) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                 <h2 style="margin:0;">{{ $appointment->patient->patient_name }} Appointment</h2>
             </div>
         </div>

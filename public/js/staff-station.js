@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
         previewFailed = false;
         previewReady = true;
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 650);
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 120);
     };
     loader.onerror = () => {
       if (!previewVisible || previewMode !== 'cloud') return;
@@ -228,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (small) small.textContent = 'Waiting for Reception PC camera to publish a live snapshot…';
         el('camera-status').textContent = 'Waiting for PC camera';
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 1000);
+      cloudRelayTimer = setTimeout(fetchCloudFrame, 600);
     };
     loader.src = `${frameBase}?t=${Date.now()}`;
   }
@@ -740,6 +740,15 @@ document.addEventListener('DOMContentLoaded', () => {
       loadedFormAppointment = null;
       await refresh();
     }
+  });
+  el('cancel-vital-signs-btn')?.addEventListener('click', () => {
+    const wrap = el('screening-forms-wrap');
+    if (wrap) wrap.hidden = true;
+    loadedFormAppointment = null;
+    if (el('screening-guidance')) {
+      el('screening-guidance').textContent = 'Edit cancelled. Select any patient below to view or edit screening data.';
+    }
+    message('Screening edit cancelled.');
   });
   async function action(url, body = null, options = {}) {
     if (options.queueOffline && !navigator.onLine) {

@@ -17,20 +17,24 @@
             </div>
         </div>
 
-        <form class="search-form search-bar-wide" method="GET" action="{{ route('admin.staff.index') }}">
-            <div class="search-input-wrap">
-                <i data-lucide="search" aria-hidden="true"></i>
-                <input name="search" value="{{ $search ?? '' }}" placeholder="Search staff ID (#1), name, or email (live as you type)">
+        <form class="search-form search-unified" method="GET" action="{{ route('admin.staff.index') }}">
+            <div class="search-primary-row">
+                <div class="search-input-wrap">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <input name="search" value="{{ $search ?? '' }}" placeholder="Search staff ID (#1), name, or email...">
+                </div>
+                <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                @if (!empty($search))
+                    <a class="text-link" href="{{ route('admin.staff.index') }}">Clear</a>
+                @endif
             </div>
-            <select name="sort" aria-label="Sort order">
-                <option value="id" @selected(($sort ?? 'id') === 'id')>ID: 1 &rarr; 10</option>
-                <option value="name" @selected(($sort ?? '') === 'name')>Name: A &rarr; Z</option>
-                <option value="latest" @selected(($sort ?? '') === 'latest')>Newest First</option>
-            </select>
-            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
-            @if (!empty($search))
-                <a class="text-link" href="{{ route('admin.staff.index') }}">Clear</a>
-            @endif
+            <div class="search-filters-row">
+                <select name="sort" aria-label="Sort order">
+                    <option value="id" @selected(($sort ?? 'id') === 'id')>ID: 1 &rarr; 10</option>
+                    <option value="name" @selected(($sort ?? '') === 'name')>Name: A &rarr; Z</option>
+                    <option value="latest" @selected(($sort ?? '') === 'latest')>Newest First</option>
+                </select>
+            </div>
         </form>
 
         <div class="table-wrap">
@@ -70,11 +74,11 @@
                             <td>{{ $member->last_screening_at ? \Carbon\Carbon::parse($member->last_screening_at)->format('d M Y, h:i A') : '—' }}</td>
                             <td>{{ $member->created_at?->format('d M Y') ?? '—' }}</td>
                             <td class="action-bar">
-                                <a class="btn btn-primary btn-small" href="{{ route('admin.staff.edit', $member) }}"><i data-lucide="pencil" aria-hidden="true"></i> Edit</a>
+                                <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.staff.edit', $member) }}" title="Edit" aria-label="Edit"><i data-lucide="pencil" aria-hidden="true"></i></a>
                                 <form class="delete-form" method="POST" action="{{ route('admin.staff.destroy', $member) }}" onsubmit="return confirm('Delete this staff login permanently?')">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-danger btn-small" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Delete</button>
+                                    <button class="btn btn-danger btn-small btn-icon-only" type="submit" title="Delete" aria-label="Delete"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                                 </form>
                             </td>
                         </tr>

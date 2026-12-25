@@ -5,7 +5,7 @@
 @section('page_title', 'Update Queue Detail')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
             <div class="panel-title-lead">
                 <a class="btn btn-secondary btn-compact" href="{{ route('admin.queue.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>

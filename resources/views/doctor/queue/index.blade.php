@@ -53,18 +53,23 @@
                     </form>
                 </div>
             </div>
-            <form class="search-form" method="GET" action="{{ route('doctor.queue.index') }}">
+            <form class="search-form search-unified" method="GET" action="{{ route('doctor.queue.index') }}">
                 @if ($serviceType)
                     <input type="hidden" name="service_type" value="{{ $serviceType }}">
                 @endif
                 @if ($slotWindow ?? null)
                     <input type="hidden" name="slot_window" value="{{ $slotWindow }}">
                 @endif
-                <input name="search" value="{{ $search }}" placeholder="Search patient ID, patient, appointment, payment, queue, status, date, room, or amount">
-                <button class="btn btn-secondary" type="submit"><i data-lucide="search"></i> Search</button>
-                @if ($search || ($slotWindow ?? null))
-                    <a class="text-link" href="{{ route('doctor.queue.index', ['service_type' => $serviceType]) }}">Clear</a>
-                @endif
+                <div class="search-primary-row">
+                    <div class="search-input-wrap">
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <input name="search" value="{{ $search }}" placeholder="Search #ID, patient, queue, status, date, or room...">
+                    </div>
+                    <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search</button>
+                    @if ($search || ($slotWindow ?? null))
+                        <a class="text-link" href="{{ route('doctor.queue.index', ['service_type' => $serviceType]) }}">Clear</a>
+                    @endif
+                </div>
             </form>
             @if (!empty($slotWindows))
                 <div class="slot-capacity-strip" aria-label="Filter queue by 2-hour slot window">
@@ -109,7 +114,7 @@
                                 <td>{{ $queue->appointment->payment?->payment_status ?? 'pending' }}</td>
                                 <td>{{ $queue->check_in_time?->format('h:i A') ?? '-' }}</td>
                                 <td><span class="status-pill {{ $queue->queue_status === 'called' ? 'warning' : 'success' }}">{{ str_replace('_', ' ', $queue->queue_status) }}</span></td>
-                                <td><a class="btn btn-primary btn-small" href="{{ route('doctor.queue.show', $queue) }}"><i data-lucide="file-pen-line"></i> Open Area</a></td>
+                                <td><a class="btn btn-primary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="Open Consultation Area" aria-label="Open Consultation Area"><i data-lucide="file-pen-line" aria-hidden="true"></i></a></td>
                             </tr>
                         @empty
                             <tr>
@@ -144,7 +149,7 @@
                                 <td><strong>#{{ $queue->appointment->patient->id }}</strong></td>
                                 <td>{{ $queue->appointment->patient->patient_name }}</td>
                                 <td>{{ $queue->completed_at?->format('h:i A') ?? '-' }}</td>
-                                <td><a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.show', $queue) }}"><i data-lucide="eye"></i> View</a></td>
+                                <td><a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('doctor.queue.show', $queue) }}" title="View Report" aria-label="View Report"><i data-lucide="eye" aria-hidden="true"></i></a></td>
                             </tr>
                         @empty
                             <tr>

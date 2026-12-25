@@ -11,6 +11,7 @@ use App\Support\ClinicHours;
 use App\Support\LocalCameraBridge;
 use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -81,9 +82,15 @@ class StaffStationController extends Controller
             && filled($visit->queue->queue_number))
             ->sortByDesc(fn ($visit) => $visit->queue->check_in_time)->first()?->queue?->queue_number;
 
-        $cloudFrameAvailable = ! empty($station->preview_frame_base64)
+        $cachedFrame = Cache::get('iot_station_1_preview_frame');
+        $cachedFresh = is_array($cachedFrame)
+            && ! empty($cachedFrame['b64'])
+            && isset($cachedFrame['at'])
+            && (now()->timestamp - (int) $cachedFrame['at']) < 25;
+        $dbFrameFresh = ! empty($station->preview_frame_base64)
             && ! empty($station->preview_frame_at)
             && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25));
+        $cloudFrameAvailable = $cachedFresh || $dbFrameFresh;
 
         return response()->json([
             'status' => $station->status,
@@ -91,7 +98,7 @@ class StaffStationController extends Controller
             'grace_window' => $isGraceWindow,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90)),
+            'camera_online' => $cachedFresh || ($station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90))),
             'cloud_frame_available' => $cloudFrameAvailable,
             'sensor_online' => $station->last_sensor_seen_at && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50)),
             'height_calibrated' => (bool) $station->height_calibrated,
@@ -675,12 +682,19 @@ class StaffStationController extends Controller
         abort_unless($decoded !== false && strlen($decoded) >= 400 && strlen($decoded) <= 90000
             && substr($decoded, 0, 2) === "\xFF\xD8", 422, 'Invalid JPEG preview frame.');
 
-        DB::table('iot_stations')->where('id', 1)->update([
-            'preview_frame_base64' => $rawBase64,
-            'preview_frame_at' => now(),
-            'last_camera_seen_at' => now(),
-            'updated_at' => now(),
-        ]);
+        Cache::put('iot_station_1_preview_frame', [
+            'b64' => $rawBase64,
+            'at' => now()->timestamp,
+        ], 30);
+
+        if (app()->runningUnitTests() || Cache::add('iot_station_1_preview_db_sync', 1, 3)) {
+            DB::table('iot_stations')->where('id', 1)->update([
+                'preview_frame_base64' => $rawBase64,
+                'preview_frame_at' => now(),
+                'last_camera_seen_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -688,13 +702,24 @@ class StaffStationController extends Controller
     public function cameraFrame(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
-        $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
-        if (! $station || empty($station->preview_frame_base64) || empty($station->preview_frame_at)
-            || \Carbon\Carbon::parse($station->preview_frame_at)->lte(now()->subSeconds(25))) {
+        $cached = Cache::get('iot_station_1_preview_frame');
+        $rawBase64 = null;
+        if (is_array($cached) && ! empty($cached['b64']) && isset($cached['at'])
+            && (now()->timestamp - (int) $cached['at']) < 25) {
+            $rawBase64 = $cached['b64'];
+        } else {
+            $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
+            if ($station && ! empty($station->preview_frame_base64) && ! empty($station->preview_frame_at)
+                && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25))) {
+                $rawBase64 = $station->preview_frame_base64;
+            }
+        }
+
+        if (! $rawBase64) {
             return response('', 204)->header('Cache-Control', 'no-store, no-cache');
         }
 
-        $bytes = base64_decode($station->preview_frame_base64, true);
+        $bytes = base64_decode($rawBase64, true);
         if ($bytes === false || $bytes === '') {
             return response('', 204)->header('Cache-Control', 'no-store, no-cache');
         }

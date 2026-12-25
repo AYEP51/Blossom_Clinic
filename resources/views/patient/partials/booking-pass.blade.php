@@ -19,7 +19,7 @@
             @if ($appointment->qrCode->status === 'active')
             <div class="booking-pass-actions">
                 <button class="btn btn-primary" type="button" data-qr-open aria-haspopup="dialog"><i data-lucide="scan-qr-code"></i> Show clinic QR</button>
-                <button class="btn btn-secondary" type="button" onclick="window.print()"><i data-lucide="printer"></i> Print or save</button>
+                <button class="btn btn-secondary btn-icon-only" type="button" onclick="window.print()" title="Print or save" aria-label="Print or save"><i data-lucide="printer" aria-hidden="true"></i></button>
             </div>
             @endif
         </div>

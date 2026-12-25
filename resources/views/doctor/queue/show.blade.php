@@ -19,7 +19,7 @@
             </section>
         @endif
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <h2 style="margin:0;">{{ $appointment->patient->patient_name }}</h2>
@@ -169,7 +169,7 @@
             </details>
         </section>
 
-        <section class="panel">
+        <section class="panel panel-slim">
             <div class="panel-title">
                 <h2>Medicine & Consultation Record</h2>
                 @if ($record)
@@ -186,7 +186,7 @@
                             <input name="diagnosis" value="{{ old('diagnosis', $record->diagnosis ?? 'Acute post-viral fatigue') }}" required>
                         </div>
                         <div class="field">
-                            <label>Medicine</label>
+                            <label>Medication</label>
                             <input name="medicine" value="{{ old('medicine', $record->medicine ?? 'Medication A 500mg, Medication B 100mg') }}">
                         </div>
                         <div class="field full">

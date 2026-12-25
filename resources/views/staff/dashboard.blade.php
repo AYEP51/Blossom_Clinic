@@ -283,7 +283,8 @@
                         </div>
                     </div>
 
-                    <div style="display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;">
+                    <div style="display:flex;justify-content:flex-end;align-items:center;gap:.55rem;flex-wrap:wrap;">
+                        <button class="btn btn-secondary screening-cancel-btn" type="button" id="cancel-vital-signs-btn"><i data-lucide="x" aria-hidden="true"></i> Cancel</button>
                         <button class="screening-done-btn" type="submit" id="save-vital-signs-btn">Save Vital Signs &amp; Screening</button>
                     </div>
                 </form>

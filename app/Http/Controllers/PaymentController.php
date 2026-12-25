@@ -49,13 +49,27 @@ class PaymentController extends Controller
         ]);
 
         $otp = (string) random_int(100000, 999999);
+        $expiresAt = time() + 300;
+        $username = $validated['fpx_username'] ?? session('payment_username_' . $payment->id);
         session([
             'payment_otp_' . $payment->id => $otp,
-            'payment_otp_expires_' . $payment->id => time() + 300,
+            'payment_otp_expires_' . $payment->id => $expiresAt,
             'payment_otp_attempts_' . $payment->id => 0,
             'payment_bank_' . $payment->id => $validated['bank'],
-            'payment_username_' . $payment->id => $validated['fpx_username'] ?? session('payment_username_' . $payment->id),
+            'payment_username_' . $payment->id => $username,
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'otp' => $otp,
+                'expires_at' => $expiresAt,
+                'username' => $username ?: 'Authorized User',
+                'bank' => $validated['bank'],
+                'amount' => number_format((float) $payment->payment_amount, 2),
+                'message' => '6-digit TAC code sent.',
+            ]);
+        }
 
         return back()->with('payment_otp_demo', $otp)
             ->with('status', 'Bank credentials verified (simulated FYP gateway). Enter the 6-digit TAC code below to complete payment.');
