@@ -1058,4 +1058,95 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             'temperature_c' => 37.0,
         ])->assertStatus(409);
     }
+
+    public function test_unified_kv_table_renders_across_all_role_view_and_edit_pages(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create([
+            'admin_name' => 'Admin Table Check',
+            'email' => $admin->email,
+            'phone_number' => '012-1002003',
+        ]);
+        $staff = User::factory()->create(['role' => 'staff', 'name' => 'Staff Table Check', 'password' => 'Test-login@123']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Table Check',
+            'specialization' => 'GP',
+            'phone_number' => '012-2003004',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient Table Check',
+            'ic_number' => '950505-10-5566',
+            'phone_number' => '012-3004005',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+        ]);
+        $queue = ClinicQueue::create([
+            'appointment_id' => $appointment->id,
+            'queue_number' => 'A001',
+            'queue_status' => 'called',
+            'room' => 'Room 1',
+            'check_in_time' => now(),
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appointment->id,
+            'payment_amount' => 80.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-KV-01',
+            'payment_status' => 'pending',
+        ]);
+
+        // Patient View
+        $this->actingAs($patientUser)->get(route('patient.appointments.show', $appointment))
+            ->assertOk()->assertSee('kv-table', false);
+
+        // Staff View & Edit & Dashboard screening form
+        $this->actingAs($staff)->get(route('staff.appointments.show', $appointment))
+            ->assertOk()->assertSee('kv-table', false);
+        $this->actingAs($staff)->get(route('staff.appointments.edit', $appointment))
+            ->assertOk()->assertSee('kv-table', false);
+        $this->actingAs($staff)->get(route('staff.dashboard'))
+            ->assertOk()->assertSee('kv-table', false);
+
+        // Doctor View, Edit, Queue Detail
+        $this->actingAs($doctorUser)->get(route('doctor.appointments.show', $appointment))
+            ->assertOk()->assertSee('kv-table', false);
+        $this->actingAs($doctorUser)->get(route('doctor.appointments.screening.edit', $appointment))
+            ->assertOk()->assertSee('kv-table', false);
+        $this->actingAs($doctorUser)->get(route('doctor.queue.show', $queue))
+            ->assertOk()->assertSee('kv-table', false);
+
+        // Admin View & Edit pairs
+        foreach ([
+            route('admin.patients.show', $patient),
+            route('admin.patients.edit', $patient),
+            route('admin.doctors.show', $doctor),
+            route('admin.doctors.edit', $doctor),
+            route('admin.staff.show', $staff),
+            route('admin.staff.edit', $staff),
+            route('admin.appointments.show', $appointment),
+            route('admin.appointments.edit', $appointment),
+            route('admin.queue.show', $queue),
+            route('admin.queue.edit', $queue),
+            route('admin.payments.show', $payment),
+            route('admin.payments.edit', $payment),
+        ] as $url) {
+            $this->actingAs($admin)->get($url)->assertOk()->assertSee('kv-table', false);
+        }
+    }
 }

@@ -15,13 +15,29 @@
                 </div>
                 <span class="status-pill pill-compact success">QR &amp; Screening Station</span>
             </div>
-            <div class="detail-grid">
-                <div class="detail-item"><span>Staff ID</span><strong>#{{ $staff->id }}</strong></div>
-                <div class="detail-item"><span>Full Name</span><strong>{{ $staff->name }}</strong></div>
-                <div class="detail-item"><span>Email</span><strong>{{ $staff->email }}</strong></div>
-                <div class="detail-item"><span>Joined</span><strong>{{ $staff->created_at?->format('d M Y') ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Screenings Saved</span><strong>{{ $screenings->count() }}</strong></div>
-                <div class="detail-item"><span>Temperatures</span><strong>{{ $screenings->filter(fn ($s) => $s->hasTemperature())->count() }}</strong></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Staff ID</th>
+                            <td>#{{ $staff->id }}</td>
+                            <th>Full Name</th>
+                            <td>{{ $staff->name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email</th>
+                            <td>{{ $staff->email }}</td>
+                            <th>Joined</th>
+                            <td>{{ $staff->created_at?->format('d M Y') ?? '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Screenings Saved</th>
+                            <td>{{ $screenings->count() }}</td>
+                            <th>Temperatures</th>
+                            <td>{{ $screenings->filter(fn ($s) => $s->hasTemperature())->count() }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 

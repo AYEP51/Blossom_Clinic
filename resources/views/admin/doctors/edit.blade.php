@@ -16,17 +16,32 @@
         <form class="form-stack" method="POST" action="{{ route('admin.doctors.update', $doctor) }}" onsubmit="return confirm('Do you want to update this doctor information?')">
             @csrf
             @method('PUT')
-            <div class="form-grid">
-                <div class="field"><label>Name</label><input name="doctor_name" value="{{ old('doctor_name', $doctor->doctor_name) }}" required></div>
-                <div class="field"><label>Specialization</label><input name="specialization" value="{{ old('specialization', $doctor->specialization) }}" required></div>
-                <div class="field"><label>Phone</label><input name="phone_number" value="{{ old('phone_number', $doctor->phone_number) }}" required></div>
-                <div class="field"><label>Email</label><input name="email" type="email" value="{{ old('email', $doctor->email) }}" required></div>
-                <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th><label for="dr_name">Name</label></th>
+                            <td><input id="dr_name" name="doctor_name" value="{{ old('doctor_name', $doctor->doctor_name) }}" required></td>
+                            <th><label for="dr_spec">Specialization</label></th>
+                            <td><input id="dr_spec" name="specialization" value="{{ old('specialization', $doctor->specialization) }}" required></td>
+                        </tr>
+                        <tr>
+                            <th><label for="dr_phone">Phone</label></th>
+                            <td><input id="dr_phone" name="phone_number" value="{{ old('phone_number', $doctor->phone_number) }}" required></td>
+                            <th><label for="dr_email">Email</label></th>
+                            <td><input id="dr_email" name="email" type="email" value="{{ old('email', $doctor->email) }}" required></td>
+                        </tr>
+                        <tr>
+                            <th><label for="dr_room">Room</label></th>
+                            <td colspan="3"><input id="dr_room" name="room" value="{{ old('room', $doctor->room) }}" required></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <p class="muted" role="note">Password management is restricted: admins cannot edit or reset a doctor's password.</p>
-            <div class="action-bar">
-                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Doctor Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.doctors.show', $doctor) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+            <p class="kv-inline-note" role="note"><strong>Password restricted:</strong> Admins cannot edit or reset a doctor's password.</p>
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.doctors.show', $doctor) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

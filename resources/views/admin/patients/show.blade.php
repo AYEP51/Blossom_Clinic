@@ -15,13 +15,33 @@
                     <h2 style="margin:0;">Patient Detail</h2>
                 </div>
             </div>
-            <div class="detail-grid">
-                <div class="detail-item"><span>Name</span><strong>{{ $patient->patient_name }}</strong></div>
-                <div class="detail-item"><span>IC Number</span><strong>{{ $patient->ic_number }}</strong></div>
-                <div class="detail-item"><span>Phone</span><strong>{{ $patient->phone_number }}</strong></div>
-                <div class="detail-item"><span>Email</span><strong>{{ $patient->email }}</strong></div>
-                <div class="detail-item"><span>Gender</span><strong>{{ $patient->gender }}</strong></div>
-                <div class="detail-item"><span>Date of Birth</span><strong>{{ $patient->date_of_birth?->format('Y-m-d') ?? '-' }}</strong></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Name</th>
+                            <td>{{ $patient->patient_name }}</td>
+                            <th>IC Number</th>
+                            <td>{{ $patient->ic_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>Phone</th>
+                            <td>{{ $patient->phone_number }}</td>
+                            <th>Email</th>
+                            <td>{{ $patient->email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Gender</th>
+                            <td>{{ $patient->gender }}</td>
+                            <th>Date of Birth</th>
+                            <td>{{ $patient->date_of_birth?->format('Y-m-d') ?? '-' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Address</th>
+                            <td colspan="3">{{ $patient->address ?: '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 

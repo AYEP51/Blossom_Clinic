@@ -15,17 +15,41 @@
                 </div>
                 <span class="status-pill pill-compact">{{ str_replace('_', ' ', $queue->queue_status) }}</span>
             </div>
-            <div class="detail-grid">
-                <div class="detail-item"><span>Queue Number</span><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></div>
-                <div class="detail-item"><span>Patient</span><strong>{{ $queue->appointment?->patient?->patient_name ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Visit Type</span><strong>{{ $queue->appointment?->serviceTypeLabel() ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Doctor</span><strong>{{ $queue->appointment?->doctor?->doctor_name ?? 'Waiting pool' }}</strong></div>
-                <div class="detail-item"><span>Room</span><strong>{{ $queue->room ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $queue->queue_status) }}</strong></div>
-                <div class="detail-item"><span>Check-In</span><strong>{{ $queue->check_in_time?->format('d M Y, h:i A') ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Called At</span><strong>{{ $queue->called_at?->format('d M Y, h:i A') ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Completed At</span><strong>{{ $queue->completed_at?->format('d M Y, h:i A') ?? '—' }}</strong></div>
-                <div class="detail-item"><span>Payment</span><strong>{{ $queue->appointment?->payment ? ucfirst($queue->appointment->payment->payment_status) . ' · RM ' . number_format((float) $queue->appointment->payment->payment_amount, 2) : 'Pending' }}</strong></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Queue Number</th>
+                            <td>{{ $queue->queue_number ?? 'Pending' }}</td>
+                            <th>Patient</th>
+                            <td>{{ $queue->appointment?->patient?->patient_name ?? '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Visit Type</th>
+                            <td>{{ $queue->appointment?->serviceTypeLabel() ?? '—' }}</td>
+                            <th>Doctor</th>
+                            <td>{{ $queue->appointment?->doctor?->doctor_name ?? 'Waiting pool' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Room</th>
+                            <td>{{ $queue->room ?? '—' }}</td>
+                            <th>Status</th>
+                            <td>{{ str_replace('_', ' ', $queue->queue_status) }}</td>
+                        </tr>
+                        <tr>
+                            <th>Check-In</th>
+                            <td>{{ $queue->check_in_time?->format('d M Y, h:i A') ?? '—' }}</td>
+                            <th>Called At</th>
+                            <td>{{ $queue->called_at?->format('d M Y, h:i A') ?? '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Completed At</th>
+                            <td>{{ $queue->completed_at?->format('d M Y, h:i A') ?? '—' }}</td>
+                            <th>Payment</th>
+                            <td>{{ $queue->appointment?->payment ? ucfirst($queue->appointment->payment->payment_status) . ' · RM ' . number_format((float) $queue->appointment->payment->payment_amount, 2) : 'Pending' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </div>

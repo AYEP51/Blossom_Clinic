@@ -15,13 +15,29 @@
                     <h2 style="margin:0;">Doctor Detail</h2>
                 </div>
             </div>
-            <div class="detail-grid">
-                <div class="detail-item"><span>Name</span><strong>{{ $doctor->doctor_name }}</strong></div>
-                <div class="detail-item"><span>Specialization</span><strong>{{ $doctor->specialization }}</strong></div>
-                <div class="detail-item"><span>Room</span><strong>{{ $doctor->room }}</strong></div>
-                <div class="detail-item"><span>Phone</span><strong>{{ $doctor->phone_number }}</strong></div>
-                <div class="detail-item"><span>Email</span><strong>{{ $doctor->email }}</strong></div>
-                <div class="detail-item"><span>Income Handled</span><strong>RM {{ number_format($incomeTotal, 2) }}</strong></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Name</th>
+                            <td>{{ $doctor->doctor_name }}</td>
+                            <th>Specialization</th>
+                            <td>{{ $doctor->specialization }}</td>
+                        </tr>
+                        <tr>
+                            <th>Phone</th>
+                            <td>{{ $doctor->phone_number }}</td>
+                            <th>Email</th>
+                            <td>{{ $doctor->email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Room</th>
+                            <td>{{ $doctor->room }}</td>
+                            <th>Income Handled</th>
+                            <td>RM {{ number_format($incomeTotal, 2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 

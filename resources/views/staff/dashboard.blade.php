@@ -102,192 +102,186 @@
             </div>
 
             <div id="screening-forms-wrap" hidden>
-                <form class="screening-step-box" id="form-vital-signs" style="display:grid;gap:.85rem;">
-                    <div class="screening-step-head">
+                <form class="screening-step-box" id="form-vital-signs" style="display:grid;gap:.65rem;">
+                    <div class="screening-step-head" style="margin-bottom:0;">
                         <strong id="vital-signs-form-title">Vital Signs · Temp, BP, SpO2, HR, Pulse &amp; Pain Score</strong>
                         <span class="badge" id="badge-vital-signs">Pending</span>
                     </div>
 
-                    <div class="screening-grid">
-                        <div class="screening-fields">
-                            <div class="screening-row-2" id="temp-primary-row">
-                                <div>
-                                    <label for="input-temperature-c">Body Temperature (°C)</label>
-                                    <input id="input-temperature-c" name="temperature_c" type="number" step="0.1" min="30" max="45" placeholder="e.g. 36.8" required>
-                                </div>
-                                <div>
-                                    <label for="input-temperature-status">Temperature Status (Patient View)</label>
-                                    <select id="input-temperature-status" name="temperature_status">
-                                        <option value="normal">Normal</option>
-                                        <option value="abnormal">Abnormal</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div id="checkup-extra-vitals" class="screening-fields">
-                                <div class="screening-row-2">
-                                    <div>
-                                        <label for="input-spo2">SpO2 (%)</label>
-                                        <input id="input-spo2" name="spo2_percent" type="number" min="50" max="100" placeholder="98">
-                                    </div>
-                                    <div>
-                                        <label for="input-pain-score">Pain Score (0–10)</label>
-                                        <input id="input-pain-score" name="pain_score" type="number" min="0" max="10" placeholder="0">
-                                    </div>
-                                </div>
-                                <div class="screening-row-2">
-                                    <div>
-                                        <label for="input-bp-sys">BP Systolic (mmHg)</label>
-                                        <input id="input-bp-sys" name="blood_pressure_systolic" type="number" min="50" max="260" placeholder="120">
-                                    </div>
-                                    <div>
-                                        <label for="input-bp-dia">BP Diastolic (mmHg)</label>
-                                        <input id="input-bp-dia" name="blood_pressure_diastolic" type="number" min="30" max="180" placeholder="80">
-                                    </div>
-                                </div>
-                                <div class="screening-row-2">
-                                    <div>
-                                        <label for="input-heart-rate">Heart Rate (bpm)</label>
-                                        <input id="input-heart-rate" name="heart_rate_bpm" type="number" min="30" max="220" placeholder="76">
-                                    </div>
-                                    <div>
-                                        <label for="input-pulse-bpm">Pulse Rate (bpm)</label>
-                                        <input id="input-pulse-bpm" name="pulse_bpm" type="number" min="30" max="220" placeholder="74">
-                                    </div>
-                                </div>
-                                <div class="screening-row-2">
-                                    <div>
-                                        <label for="input-bp-notes">Vital Signs Notes (optional)</label>
-                                        <input id="input-bp-notes" name="bp_notes" type="text" placeholder="Clinical observation">
-                                    </div>
-                                    <div>
-                                        <label for="input-vital-signs-status">Vital Signs Status (Patient View)</label>
-                                        <select id="input-vital-signs-status" name="vital_signs_status">
-                                            <option value="normal">Normal</option>
-                                            <option value="abnormal">Abnormal</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
+                    <div class="kv-table-wrap">
+                        <div id="temp-primary-row">
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr>
+                                        <th><label for="input-temperature-c">Temperature (°C)</label></th>
+                                        <td><input id="input-temperature-c" name="temperature_c" type="number" step="0.1" min="30" max="45" placeholder="e.g. 36.8" required></td>
+                                        <th><label for="input-temperature-status">Temp Status</label></th>
+                                        <td>
+                                            <select id="input-temperature-status" name="temperature_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="checkup-extra-vitals" style="display:grid;gap:0;">
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr style="border-top:1px solid #f0dae5;">
+                                        <th><label for="input-spo2">SpO2 (%)</label></th>
+                                        <td><input id="input-spo2" name="spo2_percent" type="number" min="50" max="100" placeholder="98"></td>
+                                        <th><label for="input-pain-score">Pain Score (0–10)</label></th>
+                                        <td><input id="input-pain-score" name="pain_score" type="number" min="0" max="10" placeholder="0"></td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-bp-sys">BP Systolic</label></th>
+                                        <td><input id="input-bp-sys" name="blood_pressure_systolic" type="number" min="50" max="260" placeholder="120"></td>
+                                        <th><label for="input-bp-dia">BP Diastolic</label></th>
+                                        <td><input id="input-bp-dia" name="blood_pressure_diastolic" type="number" min="30" max="180" placeholder="80"></td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-heart-rate">Heart Rate (bpm)</label></th>
+                                        <td><input id="input-heart-rate" name="heart_rate_bpm" type="number" min="30" max="220" placeholder="76"></td>
+                                        <th><label for="input-pulse-bpm">Pulse Rate (bpm)</label></th>
+                                        <td><input id="input-pulse-bpm" name="pulse_bpm" type="number" min="30" max="220" placeholder="74"></td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-bp-notes">Vital Signs Notes</label></th>
+                                        <td><input id="input-bp-notes" name="bp_notes" type="text" placeholder="Clinical observation"></td>
+                                        <th><label for="input-vital-signs-status">Vital Signs Status</label></th>
+                                        <td>
+                                            <select id="input-vital-signs-status" name="vital_signs_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                         <div id="outpatient-handoff-box" hidden></div>
                     </div>
 
-                    <div id="checkup-vital-signs-fields" hidden style="display:grid;gap:1rem;padding-top:.75rem;border-top:1px dashed var(--line);">
-                        <div class="screening-grid">
-                            <div class="screening-step-box" style="background:#fff;">
-                                <div class="screening-step-head">
-                                    <strong>Blood Test · FBC, Blood Sugar &amp; Lipid Profile</strong>
-                                    <span class="badge" id="badge-blood-test">Pending</span>
-                                </div>
-                                <div class="screening-fields">
-                                    <div>
-                                        <label for="input-blood-fbc">Full Blood Counts (FBC)</label>
-                                        <input id="input-blood-fbc" name="blood_fbc_result" type="text" placeholder="e.g. Normal · Hb 13.8 g/dL, WBC 6.4" required>
-                                    </div>
-                                    <div>
-                                        <label for="input-blood-sugar">Blood Sugar Profile</label>
-                                        <input id="input-blood-sugar" name="blood_sugar_result" type="text" placeholder="e.g. Normal · Fasting 4.9 mmol/L" required>
-                                    </div>
-                                    <div>
-                                        <label for="input-blood-lipid">Lipid Profile</label>
-                                        <input id="input-blood-lipid" name="blood_lipid_result" type="text" placeholder="e.g. Optimal · LDL 2.3 mmol/L, HDL 1.5" required>
-                                    </div>
-                                    <div>
-                                        <label for="input-blood-notes">Lab Remarks (optional)</label>
-                                        <input id="input-blood-notes" name="blood_test_notes" type="text" placeholder="Fasting / lab comment">
-                                    </div>
-                                    <div>
-                                        <label for="input-blood-test-status">Blood Test Status (Patient View)</label>
-                                        <select id="input-blood-test-status" name="blood_test_status">
-                                            <option value="normal">Normal</option>
-                                            <option value="abnormal">Abnormal</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
+                    <div id="checkup-vital-signs-fields" hidden style="display:grid;gap:0;">
+                        <div class="kv-table-wrap">
+                            <table class="kv-table">
+                                <tbody>
+                                    <tr class="kv-section-row">
+                                        <th colspan="4">
+                                            <div class="kv-section-head-flex">
+                                                <span>Blood Test · FBC, Blood Sugar &amp; Lipid Profile</span>
+                                                <span class="badge" id="badge-blood-test">Pending</span>
+                                            </div>
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-blood-fbc">FBC</label></th>
+                                        <td><input id="input-blood-fbc" name="blood_fbc_result" type="text" placeholder="e.g. Normal · Hb 13.8 g/dL" required></td>
+                                        <th><label for="input-blood-sugar">Sugar Profile</label></th>
+                                        <td><input id="input-blood-sugar" name="blood_sugar_result" type="text" placeholder="e.g. Fasting 4.9 mmol/L" required></td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-blood-lipid">Lipid Profile</label></th>
+                                        <td><input id="input-blood-lipid" name="blood_lipid_result" type="text" placeholder="e.g. Optimal · LDL 2.3" required></td>
+                                        <th><label for="input-blood-test-status">Blood Status</label></th>
+                                        <td>
+                                            <select id="input-blood-test-status" name="blood_test_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-blood-notes">Lab Remarks</label></th>
+                                        <td colspan="3"><input id="input-blood-notes" name="blood_test_notes" type="text" placeholder="Fasting / lab comment"></td>
+                                    </tr>
 
-                            <div class="screening-step-box" style="background:#fff;">
-                                <div class="screening-step-head">
-                                    <strong>Urine Test · Kidney Function</strong>
-                                    <span class="badge" id="badge-urine-test">Pending</span>
-                                </div>
-                                <div class="screening-fields">
-                                    <div>
-                                        <label for="input-urine-result">Kidney Function Result</label>
-                                        <select id="input-urine-result" name="urine_test_result" required>
-                                            <option value="">Select result…</option>
-                                            <option value="Normal · Kidney Function Clear">Normal · Kidney Function Clear</option>
-                                            <option value="Normal">Normal</option>
-                                            <option value="Trace Protein · Kidney Review">Trace Protein · Kidney Review</option>
-                                            <option value="Microalbumin Detected">Microalbumin Detected</option>
-                                            <option value="Glucose Detected">Glucose Detected</option>
-                                            <option value="Abnormal · Doctor Review">Abnormal · Doctor Review</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="input-urine-notes">Kidney Function Notes (optional)</label>
-                                        <input id="input-urine-notes" name="urine_test_notes" type="text" placeholder="eGFR / Dipstick remarks">
-                                    </div>
-                                    <div>
-                                        <label for="input-urine-test-status">Urine Test Status (Patient View)</label>
-                                        <select id="input-urine-test-status" name="urine_test_status">
-                                            <option value="normal">Normal</option>
-                                            <option value="abnormal">Abnormal</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
+                                    <tr class="kv-section-row">
+                                        <th colspan="4">
+                                            <div class="kv-section-head-flex">
+                                                <span>Urine Test · Kidney Function</span>
+                                                <span class="badge" id="badge-urine-test">Pending</span>
+                                            </div>
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-urine-result">Kidney Result</label></th>
+                                        <td>
+                                            <select id="input-urine-result" name="urine_test_result" required>
+                                                <option value="">Select result…</option>
+                                                <option value="Normal · Kidney Function Clear">Normal · Kidney Function Clear</option>
+                                                <option value="Normal">Normal</option>
+                                                <option value="Trace Protein · Kidney Review">Trace Protein · Kidney Review</option>
+                                                <option value="Microalbumin Detected">Microalbumin Detected</option>
+                                                <option value="Glucose Detected">Glucose Detected</option>
+                                                <option value="Abnormal · Doctor Review">Abnormal · Doctor Review</option>
+                                            </select>
+                                        </td>
+                                        <th><label for="input-urine-test-status">Urine Status</label></th>
+                                        <td>
+                                            <select id="input-urine-test-status" name="urine_test_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-urine-notes">Kidney Notes</label></th>
+                                        <td colspan="3"><input id="input-urine-notes" name="urine_test_notes" type="text" placeholder="eGFR / Dipstick remarks"></td>
+                                    </tr>
 
-                            <div class="screening-step-box" style="background:#fff;">
-                                <div class="screening-step-head">
-                                    <strong>Eye Test · Visual Acuity &amp; Colour Vision</strong>
-                                    <span class="badge" id="badge-eyes-test">Pending</span>
-                                </div>
-                                <div class="screening-fields">
-                                    <div class="screening-row-2">
-                                        <div>
-                                            <label for="input-eyes-left">Left Eye</label>
-                                            <input id="input-eyes-left" name="eyes_test_left" type="text" placeholder="6/6" required>
-                                        </div>
-                                        <div>
-                                            <label for="input-eyes-right">Right Eye</label>
-                                            <input id="input-eyes-right" name="eyes_test_right" type="text" placeholder="6/6" required>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label for="input-eyes-notes">Eye Test Notes (optional)</label>
-                                        <input id="input-eyes-notes" name="eyes_test_notes" type="text" placeholder="Visual acuity remarks">
-                                    </div>
-                                    <div>
-                                        <label for="input-eyes-test-status">Eye Test Status (Patient View)</label>
-                                        <select id="input-eyes-test-status" name="eyes_test_status">
-                                            <option value="normal">Normal</option>
-                                            <option value="abnormal">Abnormal</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="input-colour-result">Colour Blindness (Ishihara)</label>
-                                        <select id="input-colour-result" name="colour_blindness_result" required>
-                                            <option value="">Select result…</option>
-                                            <option value="Normal Trichromatic">Normal Trichromatic</option>
-                                            <option value="Red-Green Deficiency">Red-Green Deficiency</option>
-                                            <option value="Total Colour Deficiency">Total Colour Deficiency</option>
-                                            <option value="Needs Specialist Review">Needs Specialist Review</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="input-colour-notes">Colour Vision Notes (optional)</label>
-                                        <input id="input-colour-notes" name="colour_blindness_notes" type="text" placeholder="Optional notes">
-                                    </div>
-                                    <div>
-                                        <label for="input-colour-blindness-status">Colour Blindness Status (Patient View)</label>
-                                        <select id="input-colour-blindness-status" name="colour_blindness_status">
-                                            <option value="normal">Normal</option>
-                                            <option value="abnormal">Abnormal</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
+                                    <tr class="kv-section-row">
+                                        <th colspan="4">
+                                            <div class="kv-section-head-flex">
+                                                <span>Eye Test · Visual Acuity &amp; Colour Vision</span>
+                                                <span class="badge" id="badge-eyes-test">Pending</span>
+                                            </div>
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-eyes-left">Left Eye</label></th>
+                                        <td><input id="input-eyes-left" name="eyes_test_left" type="text" placeholder="6/6" required></td>
+                                        <th><label for="input-eyes-right">Right Eye</label></th>
+                                        <td><input id="input-eyes-right" name="eyes_test_right" type="text" placeholder="6/6" required></td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-eyes-notes">Eye Notes</label></th>
+                                        <td><input id="input-eyes-notes" name="eyes_test_notes" type="text" placeholder="Visual acuity remarks"></td>
+                                        <th><label for="input-eyes-test-status">Eye Status</label></th>
+                                        <td>
+                                            <select id="input-eyes-test-status" name="eyes_test_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-colour-result">Colour Vision</label></th>
+                                        <td>
+                                            <select id="input-colour-result" name="colour_blindness_result" required>
+                                                <option value="">Select result…</option>
+                                                <option value="Normal Trichromatic">Normal Trichromatic</option>
+                                                <option value="Red-Green Deficiency">Red-Green Deficiency</option>
+                                                <option value="Total Colour Deficiency">Total Colour Deficiency</option>
+                                                <option value="Needs Specialist Review">Needs Specialist Review</option>
+                                            </select>
+                                        </td>
+                                        <th><label for="input-colour-blindness-status">Colour Status</label></th>
+                                        <td>
+                                            <select id="input-colour-blindness-status" name="colour_blindness_status">
+                                                <option value="normal">Normal</option>
+                                                <option value="abnormal">Abnormal</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th><label for="input-colour-notes">Colour Notes</label></th>
+                                        <td colspan="3"><input id="input-colour-notes" name="colour_blindness_notes" type="text" placeholder="Optional notes"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 

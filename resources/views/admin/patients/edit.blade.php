@@ -16,27 +16,45 @@
         <form class="form-stack" method="POST" action="{{ route('admin.patients.update', $patient) }}" onsubmit="return confirm('Do you want to update this patient information?')">
             @csrf
             @method('PUT')
-            <div class="form-grid">
-                <div class="field"><label>Name</label><input name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></div>
-                <div class="field"><label>IC Number</label><input name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></div>
-                <div class="field"><label>Phone</label><input name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" required></div>
-                <div class="field"><label>Email</label><input name="email" type="email" value="{{ old('email', $patient->email) }}" required></div>
-                <div class="field">
-                    <label>Gender</label>
-                    <select name="gender" required>
-                        <option value="Male" @selected(old('gender', $patient->gender) === 'Male')>Male</option>
-                        <option value="Female" @selected(old('gender', $patient->gender) === 'Female')>Female</option>
-                    </select>
-                </div>
-                <div class="field"><label>Date of Birth</label><input name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></div>
-                <div class="field full"><label>Address</label><input name="address" value="{{ old('address', $patient->address) }}"></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th><label for="pt_name">Name</label></th>
+                            <td><input id="pt_name" name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></td>
+                            <th><label for="pt_ic">IC Number</label></th>
+                            <td><input id="pt_ic" name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_phone">Phone</label></th>
+                            <td><input id="pt_phone" name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" required></td>
+                            <th><label for="pt_email">Email</label></th>
+                            <td><input id="pt_email" name="email" type="email" value="{{ old('email', $patient->email) }}" required></td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_gender">Gender</label></th>
+                            <td>
+                                <select id="pt_gender" name="gender" required>
+                                    <option value="Male" @selected(old('gender', $patient->gender) === 'Male')>Male</option>
+                                    <option value="Female" @selected(old('gender', $patient->gender) === 'Female')>Female</option>
+                                </select>
+                            </td>
+                            <th><label for="pt_dob">Date of Birth</label></th>
+                            <td><input id="pt_dob" name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_address">Address</label></th>
+                            <td colspan="3"><input id="pt_address" name="address" value="{{ old('address', $patient->address) }}"></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <p class="muted" role="note" style="margin:4px 0;padding:8px 12px;border-radius:10px;border:1px solid #f0cde0;background:#fff8fb;">
+            <p class="kv-inline-note" role="note">
                 <strong>Password restricted:</strong> Admins cannot edit or change a patient's password. Patients manage their own password under Profile &rarr; Security.
             </p>
-            <div class="action-bar">
-                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Patient Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.show', $patient) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

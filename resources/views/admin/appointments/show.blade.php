@@ -14,21 +14,53 @@
             </div>
         </div>
         @php($scr = $appointment->screening)
-        <div class="detail-grid">
-            <div class="detail-item"><span>Patient</span><strong>{{ $appointment->patient->patient_name }}</strong></div>
-            <div class="detail-item"><span>Visit Type</span><strong>{{ $appointment->serviceTypeLabel() }}</strong></div>
-            <div class="detail-item"><span>Doctor</span><strong>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong></div>
-            <div class="detail-item"><span>Date</span><strong>{{ $appointment->appointment_date->format('M d, Y') }}</strong></div>
-            <div class="detail-item"><span>Slot Window</span><strong>{{ $appointment->slotWindowLabel() }}</strong></div>
-            <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }} @if($appointment->payment) (RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}) @endif</strong></div>
-            <div class="detail-item"><span>Queue</span><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></div>
-            <div class="detail-item"><span>Height</span><strong>{{ $appointment->displayHeight() }}</strong></div>
-            <div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div>
-            <div class="detail-item"><span>BMI</span><strong>{{ $appointment->displayBmi() }}</strong></div>
-            <div class="detail-item"><span>Temperature</span><strong>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</strong></div>
-            <div class="detail-item"><span>Status</span><strong>{{ $appointment->careStatus() }}</strong></div>
-            <div class="detail-item"><span>Symptoms</span><strong>{{ implode(', ', $appointment->symptom_details ?? []) }}</strong></div>
-            <div class="detail-item"><span>Reason</span><strong>{{ $appointment->reason ?? '-' }}</strong></div>
+        <div class="kv-table-wrap">
+            <table class="kv-table">
+                <tbody>
+                    <tr>
+                        <th>Patient</th>
+                        <td>{{ $appointment->patient->patient_name }}</td>
+                        <th>Visit Type</th>
+                        <td>{{ $appointment->serviceTypeLabel() }}</td>
+                    </tr>
+                    <tr>
+                        <th>Doctor</th>
+                        <td>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
+                        <th>Date</th>
+                        <td>{{ $appointment->appointment_date->format('M d, Y') }}</td>
+                    </tr>
+                    <tr>
+                        <th>Slot Window</th>
+                        <td>{{ $appointment->slotWindowLabel() }}</td>
+                        <th>Status</th>
+                        <td>{{ $appointment->careStatus() }}</td>
+                    </tr>
+                    <tr>
+                        <th>Payment</th>
+                        <td>{{ $appointment->payment?->payment_status ?? 'pending' }} @if($appointment->payment) (RM {{ number_format((float) $appointment->payment->payment_amount, 2) }}) @endif</td>
+                        <th>Queue</th>
+                        <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Height</th>
+                        <td>{{ $appointment->displayHeight() }}</td>
+                        <th>Weight</th>
+                        <td>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</td>
+                    </tr>
+                    <tr>
+                        <th>BMI</th>
+                        <td>{{ $appointment->displayBmi() }}</td>
+                        <th>Temperature</th>
+                        <td>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Symptoms</th>
+                        <td>{{ implode(', ', $appointment->symptom_details ?? []) ?: '—' }}</td>
+                        <th>Reason</th>
+                        <td>{{ $appointment->reason ?? '-' }}</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </section>
 

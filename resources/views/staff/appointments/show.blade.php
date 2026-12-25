@@ -33,19 +33,47 @@
                     </div>
                     <a class="btn btn-primary btn-icon-only" href="{{ route('staff.appointments.edit', $appointment) }}" title="Edit Screening" aria-label="Edit Screening"><i data-lucide="pencil" aria-hidden="true"></i></a>
                 </div>
-                <div class="detail-grid">
-                    <div class="detail-item"><span>Patient ID</span><strong>#{{ $appointment->patient->id }}</strong></div>
-                    <div class="detail-item"><span>Queue</span><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></div>
-                    <div class="detail-item"><span>Date &amp; Slot</span><strong>{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</strong></div>
-                    <div class="detail-item"><span>Care Status</span><strong>{{ $appointment->careStatus() }}</strong></div>
-                    <div class="detail-item"><span>Doctor</span><strong>{{ $appointment->doctor?->doctor_name ?? 'Waiting pool' }}</strong></div>
-                    <div class="detail-item"><span>Room</span><strong>{{ $appointment->queue?->room ?? $appointment->doctor?->room ?? '—' }}</strong></div>
-                    <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment ? ucfirst($appointment->payment->payment_status) : 'Pending' }}</strong></div>
-                    <div class="detail-item"><span>Completed At</span><strong>{{ $appointment->queue?->completed_at?->format('h:i A') ?? '—' }}</strong></div>
-                    <div class="detail-item"><span>Height</span><strong>{{ $appointment->displayHeight() }}</strong></div>
-                    <div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</strong></div>
-                    <div class="detail-item"><span>BMI</span><strong>{{ $appointment->displayBmi() }}</strong></div>
-                    <div class="detail-item"><span>Temperature</span><strong>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</strong></div>
+                <div class="kv-table-wrap">
+                    <table class="kv-table">
+                        <tbody>
+                            <tr>
+                                <th>Patient ID</th>
+                                <td>#{{ $appointment->patient->id }}</td>
+                                <th>Queue</th>
+                                <td>{{ $appointment->queue?->queue_number ?? 'Pending' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Date &amp; Slot</th>
+                                <td>{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</td>
+                                <th>Care Status</th>
+                                <td>{{ $appointment->careStatus() }}</td>
+                            </tr>
+                            <tr>
+                                <th>Doctor</th>
+                                <td>{{ $appointment->doctor?->doctor_name ?? 'Waiting pool' }}</td>
+                                <th>Room</th>
+                                <td>{{ $appointment->queue?->room ?? $appointment->doctor?->room ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Payment</th>
+                                <td>{{ $appointment->payment ? ucfirst($appointment->payment->payment_status) : 'Pending' }}</td>
+                                <th>Completed At</th>
+                                <td>{{ $appointment->queue?->completed_at?->format('h:i A') ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Height</th>
+                                <td>{{ $appointment->displayHeight() }}</td>
+                                <th>Weight</th>
+                                <td>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</td>
+                            </tr>
+                            <tr>
+                                <th>BMI</th>
+                                <td>{{ $appointment->displayBmi() }}</td>
+                                <th>Temperature</th>
+                                <td>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
 
@@ -67,14 +95,21 @@
                                 <td>—</td>
                                 <td>{{ $scr?->temperature_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
                             </tr>
-                            @if ($appointment->isMedicalCheckup())
+                            @if ($appointment->isMedicalCheckup() || $scr?->hasBloodPressure() || $scr?->spo2_percent !== null || $scr?->heart_rate_bpm !== null || $scr?->pulse_bpm !== null || $scr?->pain_score !== null)
                                 <tr>
                                     <td><strong>Vital Signs (BP · SpO2 · HR)</strong></td>
                                     <td><span class="status-pill pill-compact {{ $badges['vital_signs']['tone'] ?? 'warning' }}">{{ $badges['vital_signs']['label'] ?? 'Pending' }}</span></td>
                                     <td>{{ $scr?->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic.' mmHg' : 'Pending' }}{{ $scr?->spo2_percent !== null ? ' · SpO2 '.$scr->spo2_percent.'%' : '' }}</td>
-                                    <td>{{ $scr?->bp_notes ?? '—' }}</td>
-                                    <td>{{ $scr?->bp_recorded_at?->format('d M Y h:i A') ?? '—' }}</td>
+                                    <td>{{ implode(' · ', array_filter([
+                                        $scr?->heart_rate_bpm !== null ? 'HR '.$scr->heart_rate_bpm.' bpm' : null,
+                                        $scr?->pulse_bpm !== null ? 'Pulse '.$scr->pulse_bpm.' bpm' : null,
+                                        $scr?->pain_score !== null ? 'Pain '.$scr->pain_score.'/10' : null,
+                                        $scr?->bp_notes ?: null,
+                                    ])) ?: '—' }}</td>
+                                    <td>{{ ($scr?->bp_recorded_at ?? $scr?->temperature_recorded_at)?->format('d M Y h:i A') ?? '—' }}</td>
                                 </tr>
+                            @endif
+                            @if ($appointment->isMedicalCheckup())
                                 <tr>
                                     <td><strong>Blood Test (FBC · Sugar · Lipid)</strong></td>
                                     <td><span class="status-pill pill-compact {{ $badges['blood_test']['tone'] ?? 'warning' }}">{{ $badges['blood_test']['label'] ?? 'Pending' }}</span></td>

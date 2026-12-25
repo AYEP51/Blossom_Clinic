@@ -15,29 +15,45 @@
         <form class="form-stack" method="POST" action="{{ route('admin.payments.update', $payment) }}" onsubmit="return confirm('Do you want to update this payment information?')">
             @csrf
             @method('PUT')
-            <div class="form-grid">
-                <div class="field"><label>Amount</label><input name="payment_amount" type="number" step="0.01" value="{{ old('payment_amount', $payment->payment_amount) }}" required></div>
-                <div class="field">
-                    <label>Method</label>
-                    <select name="payment_method" required>
-                        @foreach ($methods as $method)
-                            <option value="{{ $method }}" @selected(old('payment_method', $payment->payment_method) === $method)>{{ $method }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="field">
-                    <label>Status</label>
-                    <select name="payment_status" required>
-                        @foreach ($statuses as $status)
-                            <option value="{{ $status }}" @selected(old('payment_status', $payment->payment_status) === $status)>{{ $status }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="field"><label>Payment Date</label><input name="payment_date" type="datetime-local" value="{{ old('payment_date', $payment->payment_date?->format('Y-m-d\TH:i')) }}"></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Patient</th>
+                            <td>{{ $payment->appointment->patient->patient_name }}</td>
+                            <th>Doctor</th>
+                            <td>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
+                        </tr>
+                        <tr>
+                            <th><label for="pay_amount">Amount (RM)</label></th>
+                            <td><input id="pay_amount" name="payment_amount" type="number" step="0.01" value="{{ old('payment_amount', $payment->payment_amount) }}" required></td>
+                            <th><label for="pay_method">Method</label></th>
+                            <td>
+                                <select id="pay_method" name="payment_method" required>
+                                    @foreach ($methods as $method)
+                                        <option value="{{ $method }}" @selected(old('payment_method', $payment->payment_method) === $method)>{{ $method }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="pay_status">Status</label></th>
+                            <td>
+                                <select id="pay_status" name="payment_status" required>
+                                    @foreach ($statuses as $status)
+                                        <option value="{{ $status }}" @selected(old('payment_status', $payment->payment_status) === $status)>{{ $status }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                            <th><label for="pay_date">Payment Date</label></th>
+                            <td><input id="pay_date" name="payment_date" type="datetime-local" value="{{ old('payment_date', $payment->payment_date?->format('Y-m-d\TH:i')) }}"></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <div class="action-bar">
-                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Payment Detail</button>
-                <a class="btn btn-secondary" href="{{ route('admin.payments.show', $payment) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.payments.show', $payment) }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

@@ -13,13 +13,29 @@
                 <h2 style="margin:0;">Payment Detail</h2>
             </div>
         </div>
-        <div class="detail-grid">
-            <div class="detail-item"><span>Patient</span><strong>{{ $payment->appointment->patient->patient_name }}</strong></div>
-            <div class="detail-item"><span>Doctor</span><strong>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong></div>
-            <div class="detail-item"><span>Amount</span><strong>RM {{ number_format($payment->payment_amount, 2) }}</strong></div>
-            <div class="detail-item"><span>Method</span><strong>{{ $payment->payment_method }}</strong></div>
-            <div class="detail-item"><span>Status</span><strong>{{ $payment->payment_status }}</strong></div>
-            <div class="detail-item"><span>Payment Date</span><strong>{{ $payment->payment_date?->format('M d, Y h:i A') ?? '-' }}</strong></div>
+        <div class="kv-table-wrap">
+            <table class="kv-table">
+                <tbody>
+                    <tr>
+                        <th>Patient</th>
+                        <td>{{ $payment->appointment->patient->patient_name }}</td>
+                        <th>Doctor</th>
+                        <td>{{ $payment->appointment->doctor?->doctor_name ?? 'Next available doctor' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Amount</th>
+                        <td>RM {{ number_format($payment->payment_amount, 2) }}</td>
+                        <th>Method</th>
+                        <td>{{ $payment->payment_method }}</td>
+                    </tr>
+                    <tr>
+                        <th>Status</th>
+                        <td>{{ $payment->payment_status }}</td>
+                        <th>Payment Date</th>
+                        <td>{{ $payment->payment_date?->format('M d, Y h:i A') ?? '-' }}</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </section>
 @endsection

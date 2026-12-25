@@ -28,18 +28,45 @@
                 <a class="btn btn-secondary btn-small" href="{{ route('doctor.queue.index') }}"><i data-lucide="arrow-left"></i> Back</a>
             </div>
             @php($scr = $appointment->screening)
-            <div class="detail-grid">
-                <div class="detail-item"><span>Height</span><strong>{{ $appointment->displayHeight() }}</strong></div>
-                <div class="detail-item"><span>Weight</span><strong>{{ $appointment->weight_kg ?? 'Not recorded' }} {{ $appointment->weight_kg ? 'kg' : '' }}</strong></div>
-                <div class="detail-item"><span>BMI</span><strong>{{ $appointment->displayBmi() }}</strong></div>
-                <div class="detail-item"><span>Temperature</span><strong>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</strong></div>
-                <div class="detail-item"><span>Queue</span><strong>{{ $queue->queue_number ?? 'Pending' }}</strong></div>
-                <div class="detail-item"><span>Patient ID</span><strong>#{{ $appointment->patient->id }}</strong></div>
-                <div class="detail-item"><span>Status</span><strong>{{ str_replace('_', ' ', $queue->queue_status) }}</strong></div>
-                <div class="detail-item"><span>Payment</span><strong>{{ $appointment->payment?->payment_status ?? 'pending' }}@if($appointment->payment) (RM {{ number_format((float) $appointment->payment->payment_amount, 2) }})@endif</strong></div>
-                <div class="detail-item"><span>Appointment</span><strong>{{ $appointment->appointment_date->format('M d, Y') }} · {{ $appointment->slotWindowLabel() }}</strong></div>
-                <div class="detail-item"><span>Symptoms</span><strong>{{ implode(', ', $appointment->symptom_details ?? []) }}</strong></div>
-                <div class="detail-item"><span>Reason</span><strong>{{ $appointment->reason ?? '-' }}</strong></div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr>
+                            <th>Patient ID</th>
+                            <td>#{{ $appointment->patient->id }}</td>
+                            <th>Queue</th>
+                            <td>{{ $queue->queue_number ?? 'Pending' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Appointment</th>
+                            <td>{{ $appointment->appointment_date->format('M d, Y') }} · {{ $appointment->slotWindowLabel() }}</td>
+                            <th>Status</th>
+                            <td>{{ str_replace('_', ' ', $queue->queue_status) }}</td>
+                        </tr>
+                        <tr>
+                            <th>Height</th>
+                            <td>{{ $appointment->displayHeight() }}</td>
+                            <th>Weight</th>
+                            <td>{{ $appointment->weight_kg ? $appointment->weight_kg . ' kg' : 'Not recorded' }}</td>
+                        </tr>
+                        <tr>
+                            <th>BMI</th>
+                            <td>{{ $appointment->displayBmi() }}</td>
+                            <th>Temperature</th>
+                            <td>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Payment</th>
+                            <td>{{ $appointment->payment?->payment_status ?? 'pending' }}@if($appointment->payment) (RM {{ number_format((float) $appointment->payment->payment_amount, 2) }})@endif</td>
+                            <th>Symptoms</th>
+                            <td>{{ implode(', ', $appointment->symptom_details ?? []) ?: '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Reason</th>
+                            <td colspan="3">{{ $appointment->reason ?? '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
@@ -175,19 +202,22 @@
             @if (in_array($queue->queue_status, ['called', 'in_consultation']))
                 <form class="completion-form" method="POST" action="{{ route('doctor.appointments.complete', $appointment) }}">
                     @csrf
-                    <div class="form-grid">
-                        <div class="field">
-                            <label>Diagnosis</label>
-                            <input name="diagnosis" value="{{ old('diagnosis', $record->diagnosis ?? 'Acute post-viral fatigue') }}" required>
-                        </div>
-                        <div class="field">
-                            <label>Medication</label>
-                            <input name="medicine" value="{{ old('medicine', $record->medicine ?? 'Medication A 500mg, Medication B 100mg') }}">
-                        </div>
-                        <div class="field full">
-                            <label>Treatment</label>
-                            <textarea name="treatment" required>{{ old('treatment', $record->treatment ?? 'Recommended rest, hydration, and follow-up if symptoms persist.') }}</textarea>
-                        </div>
+                    <div class="kv-table-wrap">
+                        <table class="kv-table">
+                            <tbody>
+                                <tr class="kv-section-row">
+                                    <th colspan="4">Clinical Diagnosis &amp; Treatment</th>
+                                </tr>
+                                <tr>
+                                    <th><label for="doc_diagnosis">Diagnosis</label></th>
+                                    <td><input id="doc_diagnosis" name="diagnosis" value="{{ old('diagnosis', $record->diagnosis ?? 'Acute post-viral fatigue') }}" required></td>
+                                    <th><label for="doc_medicine">Medication</label></th>
+                                    <td><input id="doc_medicine" name="medicine" value="{{ old('medicine', $record->medicine ?? 'Medication A 500mg, Medication B 100mg') }}"></td>
+                                </tr>
+                                <tr>
+                                    <th><label for="doc_treatment">Treatment</label></th>
+                                    <td colspan="3"><textarea id="doc_treatment" name="treatment" required>{{ old('treatment', $record->treatment ?? 'Recommended rest, hydration, and follow-up if symptoms persist.') }}</textarea></td>
+                                </tr>
                         <?php
                             $currentFee = (float) old('consultation_fee', $record?->consultation_fee ?? $appointment->payment?->payment_amount ?? ($appointment->isMedicalCheckup() ? 150.00 : 80.00));
                             $isCheckupVisit = $appointment->isMedicalCheckup();
@@ -226,55 +256,74 @@
                                 ['label' => 'Injection / Dressing Procedure', 'price' => 35.00],
                             ];
                         ?>
-                        <div class="billing-calc-box" data-billing-calculator>
-                            <div class="billing-calc-head">
-                                <strong><i data-lucide="receipt-text" aria-hidden="true"></i> Consultation &amp; Package Pricing (MYR)</strong>
-                                <span class="status-pill pill-compact {{ $isCheckupVisit ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }} · {{ $queue->queue_number ?? 'Pending' }}</span>
-                            </div>
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label for="billing_package">Select Consultation / Treatment Package</label>
-                                    <select id="billing_package" name="billing_package">
-                                        @foreach ($billingPackages as $groupLabel => $groupItems)
-                                            <optgroup label="{{ $groupLabel }}">
-                                                @foreach ($groupItems as $pkg)
-                                                    <option value="{{ $pkg['key'] }}" data-price="{{ number_format($pkg['price'], 2, '.', '') }}" @selected($matchedPackageKey === $pkg['key'])>
-                                                        {{ $pkg['label'] }} — RM {{ number_format($pkg['price'], 2) }}
-                                                    </option>
+                                <tr class="kv-section-row">
+                                    <th colspan="4">
+                                        <div class="kv-section-head-flex">
+                                            <span><i data-lucide="receipt-text" aria-hidden="true"></i> Consultation &amp; Package Pricing (MYR)</span>
+                                            <span class="status-pill pill-compact {{ $isCheckupVisit ? 'warning' : 'success' }}">{{ $appointment->serviceTypeLabel() }} · {{ $queue->queue_number ?? 'Pending' }}</span>
+                                        </div>
+                                    </th>
+                                </tr>
+                                <tr>
+                                    <th><label for="billing_package">Package</label></th>
+                                    <td>
+                                        <select id="billing_package" name="billing_package">
+                                            @foreach ($billingPackages as $groupLabel => $groupItems)
+                                                <optgroup label="{{ $groupLabel }}">
+                                                    @foreach ($groupItems as $pkg)
+                                                        <option value="{{ $pkg['key'] }}" data-price="{{ number_format($pkg['price'], 2, '.', '') }}" @selected($matchedPackageKey === $pkg['key'])>
+                                                            {{ $pkg['label'] }} — RM {{ number_format($pkg['price'], 2) }}
+                                                        </option>
+                                                    @endforeach
+                                                </optgroup>
+                                            @endforeach
+                                            <option value="custom" data-price="" @selected($matchedPackageKey === 'custom')>Custom Amount (Enter RM manually)</option>
+                                        </select>
+                                    </td>
+                                    <th><label for="consultation_fee">Fee (RM)</label></th>
+                                    <td><input id="consultation_fee" name="consultation_fee" type="number" step="0.01" min="0" max="10000" value="{{ number_format($currentFee, 2, '.', '') }}" required></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="4" style="padding:0;" data-billing-calculator>
+                                        <div class="billing-calc-box">
+                                            <span class="muted" style="display:block;font-size:.69rem;font-weight:700;margin-bottom:4px;">Optional Add-Ons (automatically added to Total Payment Due)</span>
+                                            <div class="billing-addon-grid">
+                                                @foreach ($billingAddons as $addon)
+                                                    <label class="billing-addon-item">
+                                                        <span class="billing-addon-left">
+                                                            <input type="checkbox" class="billing-addon-check" data-addon-price="{{ number_format($addon['price'], 2, '.', '') }}" data-addon-label="{{ $addon['label'] }}">
+                                                            <span>{{ $addon['label'] }}</span>
+                                                        </span>
+                                                        <span class="billing-addon-price">+RM {{ number_format($addon['price'], 2) }}</span>
+                                                    </label>
                                                 @endforeach
-                                            </optgroup>
-                                        @endforeach
-                                        <option value="custom" data-price="" @selected($matchedPackageKey === 'custom')>Custom Amount (Enter RM manually)</option>
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label for="consultation_fee">Consultation &amp; Treatment Fee (RM)</label>
-                                    <input id="consultation_fee" name="consultation_fee" type="number" step="0.01" min="0" max="10000" value="{{ number_format($currentFee, 2, '.', '') }}" required>
-                                    <p class="muted" style="margin:2px 0 0;font-size:.72rem;">Patient invoice amount will be billed at this exact RM total.</p>
-                                </div>
-                            </div>
-                            <div>
-                                <span class="muted" style="display:block;font-size:.72rem;font-weight:700;margin-bottom:5px;">Optional Add-Ons (automatically added to Total Payment Due)</span>
-                                <div class="billing-addon-grid">
-                                    @foreach ($billingAddons as $addon)
-                                        <label class="billing-addon-item">
-                                            <span class="billing-addon-left">
-                                                <input type="checkbox" class="billing-addon-check" data-addon-price="{{ number_format($addon['price'], 2, '.', '') }}" data-addon-label="{{ $addon['label'] }}">
-                                                <span>{{ $addon['label'] }}</span>
-                                            </span>
-                                            <span class="billing-addon-price">+RM {{ number_format($addon['price'], 2) }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-                            <div class="billing-total-bar" aria-live="polite">
-                                <div>
-                                    <span>Total Payment Due (Sent to Patient Invoice)</span>
-                                    <small id="billing_breakdown_text">Package RM {{ number_format($currentFee, 2) }} + Add-ons RM 0.00</small>
-                                </div>
-                                <strong id="billing_total_display">RM {{ number_format($currentFee, 2) }}</strong>
-                            </div>
-                        </div>
+                                            </div>
+                                            <div class="billing-total-bar" aria-live="polite">
+                                                <div>
+                                                    <span>Total Payment Due (Sent to Patient Invoice)</span>
+                                                    <small id="billing_breakdown_text">Package RM {{ number_format($currentFee, 2) }} + Add-ons RM 0.00</small>
+                                                </div>
+                                                <strong id="billing_total_display">RM {{ number_format($currentFee, 2) }}</strong>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="kv-section-row">
+                                    <th colspan="4">Follow-Up &amp; Prescription Notes</th>
+                                </tr>
+                                <tr>
+                                    <th><label for="follow_up_date">Follow-Up Date</label></th>
+                                    <td><input id="follow_up_date" name="follow_up_date" type="date" value="{{ old('follow_up_date', $record?->follow_up_date?->format('Y-m-d') ?? $record?->follow_up_at?->format('Y-m-d') ?? '') }}"></td>
+                                    <th><label for="doc_prescription">Prescription</label></th>
+                                    <td><input id="doc_prescription" name="prescription_record" value="{{ old('prescription_record', $record->prescription_record ?? 'Medication A once daily and Medication B once daily.') }}"></td>
+                                </tr>
+                                <tr>
+                                    <th><label for="doc_notes">Doctor Notes</label></th>
+                                    <td colspan="3"><textarea id="doc_notes" name="notes">{{ old('notes', $record->notes ?? 'Patient reviewed for selected symptoms and treatment plan explained.') }}</textarea></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                         <script>
                             (function () {
                                 const pkgSelect = document.getElementById('billing_package');
@@ -329,23 +378,9 @@
                                 });
                             })();
                         </script>
-                        <div class="field">
-                            <label for="follow_up_date">Follow-Up Appointment Date (Optional)</label>
-                            <input id="follow_up_date" name="follow_up_date" type="date" value="{{ old('follow_up_date', $record?->follow_up_date?->format('Y-m-d') ?? $record?->follow_up_at?->format('Y-m-d') ?? '') }}">
-                            <p class="muted">Leave blank if no follow-up is required. Choosing a date triggers an alert on the patient's dashboard.</p>
-                        </div>
-                        <div class="field">
-                            <label>Prescription Record</label>
-                            <input name="prescription_record" value="{{ old('prescription_record', $record->prescription_record ?? 'Medication A once daily and Medication B once daily.') }}">
-                        </div>
-                        <div class="field full">
-                            <label>Doctor Notes</label>
-                            <textarea name="notes">{{ old('notes', $record->notes ?? 'Patient reviewed for selected symptoms and treatment plan explained.') }}</textarea>
-                        </div>
-                    </div>
-                    <div class="action-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <button class="btn btn-primary" type="submit"><i data-lucide="file-check-2"></i> Save Record & Complete Patient</button>
-                        <a class="btn btn-secondary" href="{{ route('doctor.queue.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+                    <div class="kv-action-bar">
+                        <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="file-check-2"></i> Save Record & Complete Patient</button>
+                        <a class="btn btn-secondary btn-compact" href="{{ route('doctor.queue.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
                     </div>
                 </form>
             @else
