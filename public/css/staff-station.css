@@ -270,6 +270,21 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-station .arrivals-table thead th{font-size:.64rem!important;padding:.34rem .42rem!important;white-space:nowrap!important}
     .clinic-station .arrivals-table tbody td{font-size:.68rem!important;padding:.34rem .42rem!important;white-space:nowrap!important}
 }
+
+/* Colored Status Pills, Sensor-First Gate & Slim Outpatient Temperature Form */
+.clinic-station .staff-status-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:800;white-space:nowrap;line-height:1.25}
+.clinic-station .staff-status-pill svg{width:12px;height:12px;flex:0 0 12px}
+.clinic-station .staff-status-pill.is-complete{background:#dcfce7;color:#166534;border:1px solid #4ade80}
+.clinic-station .staff-status-pill.is-progress{background:#fef3c7;color:#92400e;border:1px solid #f59e0b}
+.clinic-station .staff-status-pill.is-abnormal{background:#ffe4e6;color:#be123c;border:1px solid #fb7185}
+.clinic-station .staff-status-pill.is-pending{background:#fff1f5;color:#9d174d;border:1px solid #f2c2d6}
+.clinic-station .staff-status-pill.is-muted{background:#f5f0f3;color:#7a5f6e;border:1px solid #e5d5de}
+.clinic-station .screening-sensor-gate{padding:10px 12px;border-radius:12px;border:1.5px dashed #f59e0b;background:linear-gradient(135deg,#fffbeb 0%,#fff7ed 100%);display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:.35rem}
+.clinic-station .screening-gate-copy{display:grid;gap:3px;min-width:0}
+.clinic-station .screening-gate-copy strong{font-size:.85rem;color:#78350f}
+.clinic-station .screening-gate-copy .staff-status-pill{justify-self:start}
+.clinic-station #form-vital-signs.is-outpatient-slim{max-width:560px;padding:.7rem .85rem!important;gap:.6rem!important}
+.clinic-station #form-vital-signs.is-outpatient-slim .screening-grid{grid-template-columns:1fr!important}
 @media(min-width:769px){
     .clinic-station .station-header{padding:.52rem max(16px,2vw)!important}
     .clinic-station main{padding:.62rem max(16px,2vw)!important;max-width:1560px!important}

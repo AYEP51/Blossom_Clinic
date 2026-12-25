@@ -281,7 +281,12 @@ class PatientController extends Controller
                 ->withInput();
         }
 
-        return redirect()->route('patient.queue.status', $outcome['appointment']);
+        $targetRoute = $outcome['appointment']->service_type === 'medical_checkup'
+            ? 'patient.medical-checkup'
+            : 'patient.outpatient';
+
+        return redirect()->route($targetRoute)
+            ->with('status', 'Appointment booked! Show your QR code at clinic reception during your 2-hour slot window.');
     }
 
     public function outpatient(Request $request)
@@ -295,7 +300,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->isToday()
+        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
             && $appointment->appointment_status !== 'cancelled');
 
         $historyQuery = $baseQuery();
@@ -322,7 +327,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->isToday()
+        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
             && $appointment->appointment_status !== 'cancelled');
 
         $historyQuery = $baseQuery();

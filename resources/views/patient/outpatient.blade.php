@@ -48,6 +48,8 @@
         </section>
 
         @if ($activeVisit && $progress)
+            @include('partials.qr-window-alert', ['pendingVisit' => $activeVisit, 'missedVisit' => null])
+            @include('patient.partials.booking-pass', ['appointment' => $activeVisit])
             @include('patient.queue.tracker', ['appointment' => $activeVisit, 'progress' => $progress])
             @include('partials.visit-vitals', ['vitalsAppointment' => $activeVisit, 'vitalsTitle' => 'Measurement (Height, Weight & BMI)'])
         @else

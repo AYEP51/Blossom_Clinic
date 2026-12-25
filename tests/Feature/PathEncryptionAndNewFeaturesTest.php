@@ -703,4 +703,72 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             @unlink($framePath);
         }
     }
+
+    public function test_booking_redirects_by_service_type_and_staff_shows_sensor_gate_and_temp_columns(): void
+    {
+        $this->travelTo(\Carbon\Carbon::create(2031, 6, 4, 9, 0, 0, 'Asia/Kuala_Lumpur'));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Aina Flow Test',
+            'ic_number' => '990101-10-4455',
+            'phone_number' => '012-9998877',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+
+        // 1. Outpatient booking redirects straight to patient.outpatient with QR pass shown.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'outpatient',
+            'slot_window' => '10:00-12:00',
+            'symptom_details' => ['Fever'],
+        ])->assertRedirect(route('patient.outpatient'));
+
+        $this->actingAs($patientUser)->get(route('patient.outpatient'))
+            ->assertOk()
+            ->assertSee('Show this QR at Blossom Clinic');
+
+        // 2. Medical Checkup booking redirects straight to patient.medical-checkup with QR pass & Temperature column.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'slot_window' => '14:00-16:00',
+            'symptom_details' => ['Routine screening'],
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        $checkupVisit = Appointment::where('patient_id', $patient->id)->where('service_type', 'medical_checkup')->latest('id')->firstOrFail();
+        \App\Models\AppointmentScreening::create([
+            'appointment_id' => $checkupVisit->id,
+            'temperature_c' => 36.8,
+            'bp_systolic' => 118,
+            'bp_diastolic' => 76,
+            'blood_fbc_result' => 'Normal',
+            'blood_lipid_result' => 'Optimal',
+            'urine_result' => 'Normal',
+            'eyes_left' => '6/6',
+            'eyes_right' => '6/6',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'temperature_recorded_at' => now(),
+            'bp_recorded_at' => now(),
+            'blood_test_recorded_at' => now(),
+            'urine_recorded_at' => now(),
+            'eyes_recorded_at' => now(),
+            'colour_blindness_recorded_at' => now(),
+        ]);
+
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertSee('Show this QR at Blossom Clinic')
+            ->assertSee('36.8 °C')
+            ->assertSee('Complete');
+
+        // 3. Staff station renders sensor-first gate, slim extra-vitals wrapper, and Temperature header in BOTH queues.
+        $staffPage = $this->actingAs($staff)->get(route('staff.dashboard'))->assertOk();
+        $staffPage->assertSee('screening-sensor-gate', false)
+            ->assertSee('checkup-extra-vitals', false)
+            ->assertSee('<th>Temperature</th>', false);
+        $this->assertSame(2, substr_count($staffPage->getContent(), '<th>Temperature</th>'));
+
+        $this->travelBack();
+    }
 }

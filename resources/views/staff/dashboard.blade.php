@@ -92,56 +92,28 @@
             <div class="screening-stepper" id="screening-stepper"></div>
             <p class="hint" id="screening-guidance">Scan a booking QR or click <strong>Screen</strong> below. Vital Signs (BP, Temp, SpO2, HR, Pulse, Pain Score) plus Blood Test, Urine Test (Kidney Function) &amp; Eye Test submit cleanly in one form.</p>
 
+            <div id="screening-sensor-gate" class="screening-sensor-gate" hidden>
+                <div class="screening-gate-copy">
+                    <span class="staff-status-pill is-progress"><i data-lucide="ruler" aria-hidden="true"></i> Step 2 · Sensor Required</span>
+                    <strong id="screening-gate-title">Complete Height &amp; Weight Sensor Measurement First</strong>
+                    <p class="hint" id="screening-gate-desc" style="margin:2px 0 0;">Activate and complete the height &amp; weight sensor above before entering screening data.</p>
+                </div>
+            </div>
+
             <div id="screening-forms-wrap" hidden>
-                <form class="screening-step-box" id="form-vital-signs" style="display:grid;gap:1rem;">
+                <form class="screening-step-box" id="form-vital-signs" style="display:grid;gap:.85rem;">
                     <div class="screening-step-head">
-                        <strong>Vital Signs · Blood Pressure, Temp, SpO2, Heart Rate, Pulse &amp; Pain Score</strong>
+                        <strong id="vital-signs-form-title">Vital Signs · Temp, BP, SpO2, HR, Pulse &amp; Pain Score</strong>
                         <span class="badge" id="badge-vital-signs">Pending</span>
                     </div>
 
                     <div class="screening-grid">
                         <div class="screening-fields">
-                            <div class="screening-row-2">
+                            <div class="screening-row-2" id="temp-primary-row">
                                 <div>
                                     <label for="input-temperature-c">Body Temperature (°C)</label>
                                     <input id="input-temperature-c" name="temperature_c" type="number" step="0.1" min="30" max="45" placeholder="e.g. 36.8" required>
                                 </div>
-                                <div>
-                                    <label for="input-spo2">SpO2 (%)</label>
-                                    <input id="input-spo2" name="spo2_percent" type="number" min="50" max="100" placeholder="98">
-                                </div>
-                            </div>
-                            <div class="screening-row-2">
-                                <div>
-                                    <label for="input-bp-sys">BP Systolic (mmHg)</label>
-                                    <input id="input-bp-sys" name="blood_pressure_systolic" type="number" min="50" max="260" placeholder="120">
-                                </div>
-                                <div>
-                                    <label for="input-bp-dia">BP Diastolic (mmHg)</label>
-                                    <input id="input-bp-dia" name="blood_pressure_diastolic" type="number" min="30" max="180" placeholder="80">
-                                </div>
-                            </div>
-                            <div class="screening-row-2">
-                                <div>
-                                    <label for="input-heart-rate">Heart Rate (bpm)</label>
-                                    <input id="input-heart-rate" name="heart_rate_bpm" type="number" min="30" max="220" placeholder="76">
-                                </div>
-                                <div>
-                                    <label for="input-pulse-bpm">Pulse Rate (bpm)</label>
-                                    <input id="input-pulse-bpm" name="pulse_bpm" type="number" min="30" max="220" placeholder="74">
-                                </div>
-                            </div>
-                            <div class="screening-row-2">
-                                <div>
-                                    <label for="input-pain-score">Pain Score (0–10)</label>
-                                    <input id="input-pain-score" name="pain_score" type="number" min="0" max="10" placeholder="0">
-                                </div>
-                                <div>
-                                    <label for="input-bp-notes">Vital Signs Notes (optional)</label>
-                                    <input id="input-bp-notes" name="bp_notes" type="text" placeholder="Clinical observation">
-                                </div>
-                            </div>
-                            <div class="screening-row-2">
                                 <div>
                                     <label for="input-temperature-status">Temperature Status (Patient View)</label>
                                     <select id="input-temperature-status" name="temperature_status">
@@ -149,19 +121,54 @@
                                         <option value="abnormal">Abnormal</option>
                                     </select>
                                 </div>
-                                <div>
-                                    <label for="input-vital-signs-status">Vital Signs Status (Patient View)</label>
-                                    <select id="input-vital-signs-status" name="vital_signs_status">
-                                        <option value="normal">Normal</option>
-                                        <option value="abnormal">Abnormal</option>
-                                    </select>
+                            </div>
+                            <div id="checkup-extra-vitals" class="screening-fields">
+                                <div class="screening-row-2">
+                                    <div>
+                                        <label for="input-spo2">SpO2 (%)</label>
+                                        <input id="input-spo2" name="spo2_percent" type="number" min="50" max="100" placeholder="98">
+                                    </div>
+                                    <div>
+                                        <label for="input-pain-score">Pain Score (0–10)</label>
+                                        <input id="input-pain-score" name="pain_score" type="number" min="0" max="10" placeholder="0">
+                                    </div>
+                                </div>
+                                <div class="screening-row-2">
+                                    <div>
+                                        <label for="input-bp-sys">BP Systolic (mmHg)</label>
+                                        <input id="input-bp-sys" name="blood_pressure_systolic" type="number" min="50" max="260" placeholder="120">
+                                    </div>
+                                    <div>
+                                        <label for="input-bp-dia">BP Diastolic (mmHg)</label>
+                                        <input id="input-bp-dia" name="blood_pressure_diastolic" type="number" min="30" max="180" placeholder="80">
+                                    </div>
+                                </div>
+                                <div class="screening-row-2">
+                                    <div>
+                                        <label for="input-heart-rate">Heart Rate (bpm)</label>
+                                        <input id="input-heart-rate" name="heart_rate_bpm" type="number" min="30" max="220" placeholder="76">
+                                    </div>
+                                    <div>
+                                        <label for="input-pulse-bpm">Pulse Rate (bpm)</label>
+                                        <input id="input-pulse-bpm" name="pulse_bpm" type="number" min="30" max="220" placeholder="74">
+                                    </div>
+                                </div>
+                                <div class="screening-row-2">
+                                    <div>
+                                        <label for="input-bp-notes">Vital Signs Notes (optional)</label>
+                                        <input id="input-bp-notes" name="bp_notes" type="text" placeholder="Clinical observation">
+                                    </div>
+                                    <div>
+                                        <label for="input-vital-signs-status">Vital Signs Status (Patient View)</label>
+                                        <select id="input-vital-signs-status" name="vital_signs_status">
+                                            <option value="normal">Normal</option>
+                                            <option value="abnormal">Abnormal</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div id="outpatient-handoff-box" hidden style="padding:.65rem .85rem;border-radius:12px;background:#f4fbf6;border:1px solid #bbf7d0;align-self:start;">
-                            <strong style="font-size:.86rem;color:#166534;display:block;">Outpatient Vital Signs</strong>
-                            <p class="hint" style="margin:.25rem 0 0;font-size:.8rem;">Outpatient visits require Temperature (BP, SpO2, HR, Pulse &amp; Pain Score optional) before Doctor Consultation.</p>
-                        </div>
+                        <div id="outpatient-handoff-box" hidden></div>
                     </div>
 
                     <div id="checkup-vital-signs-fields" hidden style="display:grid;gap:1rem;padding-top:.75rem;border-top:1px dashed var(--line);">
@@ -330,8 +337,8 @@
                     </div>
                     <div class="arrivals-table-wrap">
                         <table class="arrivals-table">
-                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Height / Weight / BMI</th><th>Screening</th><th>Care / Doctor</th><th>Action</th></tr></thead>
-                            <tbody id="checkup-arrivals"><tr><td colspan="9">No medical checkup bookings today.</td></tr></tbody>
+                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Height / Weight / BMI</th><th>Temperature</th><th>Screening</th><th>Care / Doctor</th><th>Action</th></tr></thead>
+                            <tbody id="checkup-arrivals"><tr><td colspan="10">No medical checkup bookings today.</td></tr></tbody>
                         </table>
                     </div>
                 </div>

@@ -692,10 +692,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (visit.can_select) {
       const hasSaved = !!(visit.screening && (visit.screening.temperature_done || visit.screening.completed_count > 0));
+      const sensorMissing = visit.height_cm === null || visit.height_cm === undefined || String(visit.height_cm) === '';
       const screenBtn = document.createElement('button');
       screenBtn.type = 'button';
       screenBtn.className = 'resume-patient';
-      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : (hasSaved ? 'View / Edit' : 'Screen');
+      screenBtn.textContent = currentAppointment === visit.appointment_id ? 'Editing' : (hasSaved ? 'View / Edit' : (sensorMissing ? 'Select / Sensor' : 'Screen'));
       screenBtn.addEventListener('click', async () => {
         const snapshot = {
           name: visit.name,
@@ -768,6 +769,39 @@ document.addEventListener('DOMContentLoaded', () => {
     timeEl.textContent = visit.slot || visit.appointment_time || '—';
     cell.append(dateEl, timeEl);
   }
+  function createTempPill(scr) {
+    const pill = document.createElement('span');
+    if (scr?.temperature_done && scr.temperature_c !== null && scr.temperature_c !== undefined) {
+      const val = Number(scr.temperature_c);
+      const isHigh = scr.temperature_status === 'abnormal' || val >= 37.5;
+      pill.className = 'staff-status-pill ' + (isHigh ? 'is-abnormal' : 'is-complete');
+      pill.textContent = `${val.toFixed(1)} °C`;
+    } else {
+      pill.className = 'staff-status-pill is-muted';
+      pill.textContent = 'Pending';
+    }
+    return pill;
+  }
+  function createCheckupStatusPill(visit) {
+    const scr = visit.screening || {};
+    const doneCount = [scr.vital_signs_done, scr.blood_test_done, scr.urine_done, scr.eye_test_done].filter(Boolean).length;
+    const sensorMissing = visit.height_cm === null || visit.height_cm === undefined || String(visit.height_cm) === '';
+    const pill = document.createElement('span');
+    if (doneCount >= 4) {
+      pill.className = 'staff-status-pill is-complete';
+      pill.textContent = 'Complete';
+    } else if (doneCount > 0) {
+      pill.className = 'staff-status-pill is-progress';
+      pill.textContent = `In Progress (${doneCount}/4)`;
+    } else if (sensorMissing) {
+      pill.className = 'staff-status-pill is-pending';
+      pill.textContent = 'Awaiting Sensor';
+    } else {
+      pill.className = 'staff-status-pill is-pending';
+      pill.textContent = 'Pending';
+    }
+    return pill;
+  }
   function renderArrivalsTable() {
     const arrivals = lastAllBookings.filter(visit => (!selectedSlotFilter || visit.slot_window === selectedSlotFilter) && matchesSessionFilter(visit));
     const outpatientList = arrivals.filter(visit => visit.service_type !== 'medical_checkup');
@@ -785,9 +819,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = outBody.insertRow();
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
-        const tempText = scr?.temperature_done ? `${scr.temperature_c} °C ✓` : 'Pending';
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, tempText, formatCareSummary(visit)].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        row.insertCell().append(createTempPill(scr));
+        row.insertCell().textContent = formatCareSummary(visit);
         appendActionButton(row.insertCell(), visit);
       });
     }
@@ -796,14 +831,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chkBody) {
       chkBody.replaceChildren();
       if (!checkupList.length) {
-        const row = chkBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 9; cell.textContent = 'No medical checkup bookings matching this filter.';
+        const row = chkBody.insertRow(); const cell = row.insertCell(); cell.colSpan = 10; cell.textContent = 'No medical checkup bookings matching this filter.';
       } else checkupList.forEach(visit => {
         const row = chkBody.insertRow();
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
-        const stepsText = `VS ${scr?.vital_signs_done ? '✓' : '·'} | Blood ${scr?.blood_test_done ? '✓' : '·'} | Urine ${scr?.urine_done ? '✓' : '·'} | Eye ${scr?.eye_test_done ? '✓' : '·'}`;
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics, stepsText, formatCareSummary(visit)].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        row.insertCell().append(createTempPill(scr));
+        row.insertCell().append(createCheckupStatusPill(visit));
+        row.insertCell().textContent = formatCareSummary(visit);
         appendActionButton(row.insertCell(), visit);
       });
     }
@@ -811,27 +848,84 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function renderScreeningPanel(patient, forcePopulate = false) {
     const wrap = el('screening-forms-wrap');
+    const gate = el('screening-sensor-gate');
+    const gateDesc = el('screening-gate-desc');
     const stepper = el('screening-stepper');
     const badge = el('screening-progress-badge');
+    const extraVitals = el('checkup-extra-vitals');
     const checkupFields = el('checkup-vital-signs-fields');
     const outpatientBox = el('outpatient-handoff-box');
     const form = el('form-vital-signs');
+    const formTitle = el('vital-signs-form-title');
+    const saveBtn = el('save-vital-signs-btn');
     if (!patient) {
       wrap.hidden = true;
+      if (gate) gate.hidden = true;
       stepper.replaceChildren();
       badge.textContent = 'Select or scan a patient';
-      el('screening-guidance').textContent = 'Scan a booking QR or click Screen below to enter Vital Signs.';
+      el('screening-guidance').textContent = 'Scan a booking QR, complete the height & weight sensor, then fill in Temperature / Screening.';
       return;
     }
-    wrap.hidden = false;
     const isCheckup = patient.service_type === 'medical_checkup';
     const scr = patient.screening || {};
+    const sensorDone = patient.height_cm !== null && patient.height_cm !== undefined && String(patient.height_cm) !== '';
+    const hasExistingScreening = !!(scr.temperature_done || scr.vital_signs_done || scr.blood_test_done || scr.urine_done || scr.eye_test_done);
+
+    const steps = isCheckup
+      ? [
+          ['QR Check-In', true],
+          ['Measurement', sensorDone],
+          ['Vital Signs', !!scr.vital_signs_done],
+          ['Blood Test', !!scr.blood_test_done],
+          ['Urine Test', !!scr.urine_done],
+          ['Eye Test', !!scr.eye_test_done],
+        ]
+      : [
+          ['QR Check-In', true],
+          ['Measurement', sensorDone],
+          ['Temperature', !!scr.temperature_done],
+        ];
+    stepper.replaceChildren(...steps.map(([label, done]) => {
+      const pill = document.createElement('span');
+      pill.className = 'screening-pill' + (done ? ' done' : '');
+      pill.textContent = (done ? '✓ ' : '') + label;
+      return pill;
+    }));
+
+    // Sensor-first gate: do NOT display Vital Signs / Blood / Urine / Eye / Temperature inputs until sensor measurement is saved!
+    if (!sensorDone && !hasExistingScreening) {
+      wrap.hidden = true;
+      if (gate) gate.hidden = false;
+      if (gateDesc) {
+        gateDesc.textContent = isCheckup
+          ? 'Complete height & weight sensor measurement above to unlock the Vital Signs, Temperature, Blood, Urine & Eye Screening form.'
+          : 'Complete height & weight sensor measurement above to unlock the slim Outpatient Temperature form.';
+      }
+      badge.textContent = isCheckup ? 'Medical Checkup · Awaiting Sensor' : 'Outpatient · Awaiting Sensor';
+      el('screening-guidance').textContent = isCheckup
+        ? 'Flow: QR Check-In → Height & Weight Sensor → Vital Signs & Screening.'
+        : 'Flow: QR Check-In → Height & Weight Sensor → Body Temperature.';
+      return;
+    }
+
+    if (gate) gate.hidden = true;
+    wrap.hidden = false;
+    if (extraVitals) {
+      extraVitals.hidden = !isCheckup;
+      extraVitals.style.display = isCheckup ? 'grid' : 'none';
+      extraVitals.querySelectorAll('input, select').forEach((field) => {
+        field.disabled = !isCheckup;
+      });
+    }
     checkupFields.hidden = !isCheckup;
     checkupFields.style.display = isCheckup ? 'grid' : 'none';
     checkupFields.querySelectorAll('input, select').forEach((field) => {
       field.disabled = !isCheckup;
     });
-    outpatientBox.hidden = isCheckup;
+    if (outpatientBox) outpatientBox.hidden = true;
+    form?.classList.toggle('is-outpatient-slim', !isCheckup);
+    if (formTitle) formTitle.textContent = isCheckup ? 'Vital Signs · Temp, BP, SpO2, HR, Pulse & Pain Score' : 'Outpatient · Body Temperature';
+    if (saveBtn) saveBtn.textContent = isCheckup ? 'Save Vital Signs & Screening' : 'Save Temperature';
 
     const vitalSignsComplete = isCheckup
       ? (!!scr.temperature_done && !!scr.bp_done && !!scr.blood_test_done && !!scr.urine_done && !!scr.eye_test_done)
@@ -840,30 +934,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el('input-bp-sys')) el('input-bp-sys').required = isCheckup;
     if (el('input-bp-dia')) el('input-bp-dia').required = isCheckup;
 
-    const steps = isCheckup
-      ? [
-          ['QR Check-In', true],
-          ['Measurement', patient.height_cm != null],
-          ['Vital Signs', !!scr.vital_signs_done],
-          ['Blood Test', !!scr.blood_test_done],
-          ['Urine Test', !!scr.urine_done],
-          ['Eye Test', !!scr.eye_test_done],
-        ]
-      : [
-          ['QR Check-In', true],
-          ['Measurement', patient.height_cm != null],
-          ['Vital Signs', !!scr.temperature_done],
-        ];
-    stepper.replaceChildren(...steps.map(([label, done]) => {
-      const pill = document.createElement('span');
-      pill.className = 'screening-pill' + (done ? ' done' : '');
-      pill.textContent = (done ? '✓ ' : '') + label;
-      return pill;
-    }));
-    badge.textContent = isCheckup ? `Medical Checkup · ${scr.completed_count ?? 0}/6` : `Outpatient · ${scr.temperature_done ? 'Vital Signs Done' : 'Pending Temp'}`;
+    badge.textContent = isCheckup ? `Medical Checkup · ${scr.completed_count ?? 0}/6` : `Outpatient · ${scr.temperature_done ? 'Temperature Saved' : 'Enter Temperature'}`;
     el('screening-guidance').textContent = isCheckup
-      ? 'Enter Vital Signs (BP, Temp, SpO2, HR, Pulse, Pain), Blood Test (FBC, Blood Sugar, Lipid), Urine Test (Kidney Function) & Eye Test below.'
-      : 'Enter the patient\'s Temperature (BP, SpO2, HR, Pulse & Pain Score optional) and click Save to hand off to the Doctor.';
+      ? 'Enter Vital Signs (Temp, BP, SpO2, HR, Pulse, Pain), Blood Test, Urine Test (Kidney Function) & Eye Test below.'
+      : 'Height & weight saved. Enter Body Temperature below and save to hand off to the Doctor.';
 
     form?.classList.toggle('done', vitalSignsComplete);
     if (el('badge-vital-signs')) el('badge-vital-signs').textContent = (isCheckup ? scr.vital_signs_done : scr.temperature_done) ? '✓ Vital Signs Saved' : 'Pending';

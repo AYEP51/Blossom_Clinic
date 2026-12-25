@@ -51,6 +51,8 @@
         </section>
 
         @if ($activeVisit && $progress)
+            @include('partials.qr-window-alert', ['pendingVisit' => $activeVisit, 'missedVisit' => null])
+            @include('patient.partials.booking-pass', ['appointment' => $activeVisit])
             @include('patient.queue.tracker', ['appointment' => $activeVisit, 'progress' => $progress])
             @include('partials.visit-vitals', ['vitalsAppointment' => $activeVisit, 'vitalsTitle' => 'Measurement (Height, Weight & BMI)'])
 
@@ -143,8 +145,9 @@
                         <tr>
                             <th>Date &amp; Slot</th>
                             <th>Doctor</th>
-                            <th>Metrics &amp; Temp</th>
-                            <th>Tests Done</th>
+                            <th>Height / Weight / BMI</th>
+                            <th>Temperature</th>
+                            <th>Screening</th>
                             <th>Fee &amp; Payment</th>
                             <th>Status</th>
                             <th>Action</th>
@@ -152,16 +155,32 @@
                     </thead>
                     <tbody>
                         @forelse ($appointments as $appointment)
-                            @php($scr = $appointment->screening)
+                            @php
+                                $scr = $appointment->screening;
+                                $donePanels = $scr
+                                    ? (int) $scr->hasBloodPressure() + (int) $scr->hasBloodTest() + (int) $scr->hasUrineTest() + (int) $scr->hasEyeTestPanel()
+                                    : 0;
+                                $tempVal = $scr?->temperature_c !== null ? (float) $scr->temperature_c : null;
+                                $tempTone = $tempVal === null ? '' : (($scr?->temperature_status === 'abnormal' || $tempVal >= 37.5) ? 'warning' : 'success');
+                            @endphp
                             <tr>
                                 <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
                                 <td>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }}</td>
-                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : '—' }}</td>
+                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
                                 <td class="nowrap-cell">
-                                    @if ($scr)
-                                        <span class="muted">BP {{ $scr->hasBloodPressure() ? '✓' : '—' }} · Blood {{ $scr->hasBloodTest() ? '✓' : '—' }} · Urine {{ $scr->hasUrineTest() ? '✓' : '—' }} · Eye {{ $scr->hasEyeTestPanel() ? '✓' : '—' }}</span>
+                                    @if ($tempVal !== null)
+                                        <span class="status-pill pill-compact {{ $tempTone }}">{{ number_format($tempVal, 1) }} °C</span>
                                     @else
-                                        <span class="muted">Pending</span>
+                                        <span class="status-pill pill-compact">Pending</span>
+                                    @endif
+                                </td>
+                                <td class="nowrap-cell">
+                                    @if ($donePanels >= 4)
+                                        <span class="status-pill pill-compact success">Complete</span>
+                                    @elseif ($donePanels > 0)
+                                        <span class="status-pill pill-compact warning">In Progress ({{ $donePanels }}/4)</span>
+                                    @else
+                                        <span class="status-pill pill-compact">Pending</span>
                                     @endif
                                 </td>
                                 <td class="nowrap-cell">
@@ -189,7 +208,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7">No medical checkup visits matched your search.</td>
+                                <td colspan="8">No medical checkup visits matched your search.</td>
                             </tr>
                         @endforelse
                     </tbody>
