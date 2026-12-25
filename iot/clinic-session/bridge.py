@@ -67,8 +67,13 @@ sensor_port = None
 sensor_generation = 0
 preview_condition = threading.Condition()
 preview_frame = b''
+preview_frame_lite = b''
 preview_sequence = 0
+preview_is_interpolated = False
 preview_at = 0.0
+preview_real_at = 0.0
+preview_bgr_prev = None
+preview_bgr_curr = None
 preview_timestamps = deque(maxlen=40)
 preview_fps = 0.0
 preview_source_kind = 'waiting'
@@ -174,18 +179,63 @@ def set_scan_event(status, message, qr_code='', queue_number=None, patient_name=
         return scan_event
 
 
-def publish_preview_frame(jpeg, source_kind='wifi'):
+def enhance_live_frame(jpeg_bytes):
+    """Validate, deblock, upscale & sharpen ESP32-CAM JPEG into crisp HD + adaptive lite frames."""
+    if not jpeg_bytes or len(jpeg_bytes) < 400:
+        return None, None, None
+    if jpeg_bytes[:2] != b'\xff\xd8' or jpeg_bytes[-2:] != b'\xff\xd9' or b'\xff\xda' not in jpeg_bytes:
+        return None, None, None
+    try:
+        img = cv2.imdecode(np.frombuffer(jpeg_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if img is None or img.shape[0] < 60 or img.shape[1] < 60:
+            return None, None, None
+        h, w = img.shape[:2]
+        if w < 560:
+            # Remove 8x8 JPEG blockiness ("pecah-pecah") while preserving edges/text.
+            clean = cv2.bilateralFilter(img, d=5, sigmaColor=22, sigmaSpace=22)
+            # Smooth 2x cubic upscale to crisp 640x480 HD preview.
+            hd_bgr = cv2.resize(clean, (w * 2, h * 2), interpolation=cv2.INTER_CUBIC)
+            blurred = cv2.GaussianBlur(hd_bgr, (0, 0), 1.0)
+            hd_bgr = cv2.addWeighted(hd_bgr, 1.22, blurred, -0.22, 0)
+            hd_ok, hd_enc = cv2.imencode('.jpg', hd_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 84])
+            lite_w = min(480, hd_bgr.shape[1])
+            lite_h = max(1, int(hd_bgr.shape[0] * (lite_w / hd_bgr.shape[1])))
+            lite_bgr = cv2.resize(hd_bgr, (lite_w, lite_h), interpolation=cv2.INTER_AREA)
+            lite_ok, lite_enc = cv2.imencode('.jpg', lite_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 68])
+        else:
+            hd_bgr = cv2.bilateralFilter(img, d=3, sigmaColor=14, sigmaSpace=14)
+            hd_ok, hd_enc = cv2.imencode('.jpg', hd_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
+            lite_h = max(1, int(h * (480.0 / w)))
+            lite_bgr = cv2.resize(hd_bgr, (480, lite_h), interpolation=cv2.INTER_AREA)
+            lite_ok, lite_enc = cv2.imencode('.jpg', lite_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 68])
+        if not hd_ok:
+            return None, None, None
+        return hd_enc.tobytes(), (lite_enc.tobytes() if lite_ok else hd_enc.tobytes()), hd_bgr
+    except (cv2.error, ValueError):
+        return None, None, None
+
+
+def publish_preview_frame(jpeg, source_kind='wifi', lite_jpeg=None, bgr=None, is_interpolated=False):
     """Publish a camera JPEG immediately to connected browser previews with zero main-loop lag."""
-    global preview_frame, preview_sequence, preview_at, preview_fps, preview_source_kind, last_frame_global_at
+    global preview_frame, preview_frame_lite, preview_sequence, preview_is_interpolated
+    global preview_at, preview_real_at, preview_bgr_prev, preview_bgr_curr
+    global preview_fps, preview_source_kind, last_frame_global_at
     if not jpeg:
         return
     now_mono = time.monotonic()
     with preview_condition:
         preview_frame = jpeg
+        preview_frame_lite = lite_jpeg or jpeg
         preview_sequence += 1
+        preview_is_interpolated = bool(is_interpolated)
         preview_at = now_mono
-        last_frame_global_at = now_mono
-        preview_source_kind = source_kind
+        if not is_interpolated:
+            preview_real_at = now_mono
+            last_frame_global_at = now_mono
+            preview_source_kind = source_kind
+            if bgr is not None:
+                preview_bgr_prev = preview_bgr_curr
+                preview_bgr_curr = bgr
         preview_timestamps.append(now_mono)
         cutoff = now_mono - 1.5
         while preview_timestamps and preview_timestamps[0] < cutoff:
@@ -194,6 +244,43 @@ def publish_preview_frame(jpeg, source_kind='wifi'):
             span = max(0.05, preview_timestamps[-1] - preview_timestamps[0])
             preview_fps = round((len(preview_timestamps) - 1) / span, 1)
         preview_condition.notify_all()
+
+
+def smooth_motion_worker():
+    """Emit one subtle motion-blended fill frame between real captures for silky-smooth video."""
+    last_filled_real_at = 0.0
+    while True:
+        time.sleep(0.025)
+        with preview_condition:
+            now_mono = time.monotonic()
+            real_at = preview_real_at
+            prev_bgr = preview_bgr_prev
+            curr_bgr = preview_bgr_curr
+            src_kind = preview_source_kind
+            elapsed = now_mono - real_at
+            should_fill = (
+                prev_bgr is not None
+                and curr_bgr is not None
+                and prev_bgr.shape == curr_bgr.shape
+                and real_at > 0
+                and last_filled_real_at != real_at
+                and 0.048 <= elapsed <= 0.25
+            )
+        if not should_fill:
+            continue
+        last_filled_real_at = real_at
+        try:
+            blended = cv2.addWeighted(prev_bgr, 0.35, curr_bgr, 0.65, 0)
+            ok, enc = cv2.imencode('.jpg', blended, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+            if not ok:
+                continue
+            with preview_condition:
+                # Drop fill if a fresher real frame arrived while encoding.
+                if preview_real_at != real_at:
+                    continue
+            publish_preview_frame(enc.tobytes(), source_kind=src_kind, is_interpolated=True)
+        except (cv2.error, ValueError):
+            pass
 
 
 BLOSSOM_QR_PATTERN = re.compile(r'^BC-[A-Z0-9]{2,39}(?:-[A-Z0-9]{1,20})*$')
@@ -269,11 +356,18 @@ def decode_qr_from_jpeg(detector, jpeg_bytes, deep_scan=False):
     return decode_qr_fast(detector, frame, deep_scan=deep_scan)
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 64
+
+
 class PreviewHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
         try:
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.connection.settimeout(4.0)
         except OSError:
             pass
 
@@ -327,18 +421,21 @@ class PreviewHandler(BaseHTTPRequestHandler):
         self.end_headers()
         seen = 0
         last_sent_at = 0.0
+        slow_mode = False
         try:
-            # Emit the latest valid frame immediately so the browser paints frame #1 in <20ms.
+            # Emit the latest valid HD frame immediately so the browser paints frame #1 in <20ms.
             with preview_condition:
                 if preview_frame:
                     seen, initial_frame = preview_sequence, preview_frame
                 else:
                     initial_frame = None
             if initial_frame:
+                t_send = time.monotonic()
                 self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
                                  str(len(initial_frame)).encode('ascii') + b'\r\n\r\n' + initial_frame + b'\r\n')
                 self.wfile.flush()
                 last_sent_at = time.monotonic()
+                slow_mode = (last_sent_at - t_send) > 0.09
             while True:
                 with preview_condition:
                     preview_condition.wait_for(lambda: preview_sequence != seen, timeout=1.0)
@@ -350,15 +447,26 @@ class PreviewHandler(BaseHTTPRequestHandler):
                         # never tear down the browser <img> stream and flicker black.
                         if now_mono - last_sent_at < 2.0:
                             continue
-                        frame = preview_frame
+                        frame = preview_frame_lite if (slow_mode and preview_frame_lite) else preview_frame
                     else:
                         if not preview_frame:
                             continue
-                        seen, frame = preview_sequence, preview_frame
+                        # Adaptive bitrate: drop interpolated fill frames on slow mobile links.
+                        if slow_mode and preview_is_interpolated:
+                            seen = preview_sequence
+                            continue
+                        seen = preview_sequence
+                        frame = preview_frame_lite if (slow_mode and preview_frame_lite) else preview_frame
+                t_send = time.monotonic()
                 self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
                                  str(len(frame)).encode('ascii') + b'\r\n\r\n' + frame + b'\r\n')
                 self.wfile.flush()
                 last_sent_at = time.monotonic()
+                write_s = last_sent_at - t_send
+                if write_s > 0.09:
+                    slow_mode = True
+                elif write_s < 0.045:
+                    slow_mode = False
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
 
@@ -625,7 +733,8 @@ def serial_port_worker(port):
                                 usb_mode_acked = True
                         elif event_kind == 'frame':
                             jpeg = payload
-                            if is_clean_jpeg(jpeg):
+                            hd_jpeg, lite_jpeg, hd_bgr = enhance_live_frame(jpeg)
+                            if hd_jpeg is not None:
                                 usb_mode_acked = True
                                 with lock:
                                     camera_port = port
@@ -635,7 +744,7 @@ def serial_port_worker(port):
                                     serial_camera_sequence += 1
                                     wifi_stale = time.monotonic() - wifi_frame[0] > 1.5
                                 if wifi_stale:
-                                    publish_preview_frame(jpeg, source_kind='usb')
+                                    publish_preview_frame(hd_jpeg, source_kind='usb', lite_jpeg=lite_jpeg, bgr=hd_bgr)
                                 if first_usb_frame:
                                     print('ESP32-CAM USB video frames received.', flush=True)
             else:
@@ -783,11 +892,14 @@ def wifi_camera_worker():
             camera = MjpegStream(url)
             while True:
                 jpeg = camera.read_frame()
+                hd_jpeg, lite_jpeg, hd_bgr = enhance_live_frame(jpeg)
+                if hd_jpeg is None:
+                    continue
                 with lock:
                     if url != camera_stream_url:
                         break
                     wifi_frame = (time.monotonic(), jpeg)
-                publish_preview_frame(jpeg, source_kind='wifi')
+                publish_preview_frame(hd_jpeg, source_kind='wifi', lite_jpeg=lite_jpeg, bgr=hd_bgr)
         except (requests.RequestException, ConnectionError, StopIteration, OSError, ValueError):
             pass
         finally:
@@ -831,12 +943,13 @@ def run():
     except (OSError, ValueError):
         pass
     try:
-        preview_server = ThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler)
+        preview_server = ReusableThreadingHTTPServer(('127.0.0.1', PREVIEW_PORT), PreviewHandler)
     except OSError as error:
         print(f'Local camera preview already occupied: {error}', flush=True)
         return
     threading.Thread(target=serial_worker, daemon=True).start()
     threading.Thread(target=preview_worker, args=(preview_server,), daemon=True).start()
+    threading.Thread(target=smooth_motion_worker, daemon=True).start()
     threading.Thread(target=tunnel_worker, daemon=True).start()
     ensure_local_api()
     # The .local hostname can stall OpenCV on Windows. Prefer the camera IP

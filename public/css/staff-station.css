@@ -76,7 +76,7 @@ button svg { width: 1em; height: 1em; vertical-align: -.12em; }
 .clinic-station .station-grid{gap:.85rem!important}
 .clinic-station .station-side{gap:.85rem!important}
 .clinic-station .camera-frame{width:100%!important;max-width:360px!important;aspect-ratio:4/3!important;min-height:0!important;margin:0 auto!important;border-radius:16px!important;background:#140f17!important;border:2px solid #efc9de!important;box-shadow:0 10px 24px rgba(47,28,40,.12)!important;overflow:hidden!important}
-.clinic-station .camera-frame img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;object-position:center!important;filter:none!important;transform:none!important}
+.clinic-station .camera-frame img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important;object-position:center!important;filter:none!important;transform:translateZ(0)!important;backface-visibility:hidden!important;image-rendering:auto!important}
 .clinic-station .measure-grid>div,.clinic-station .queue-overview>div{padding:.55rem .6rem!important;border-radius:12px!important}
 .clinic-station .measure-grid strong,.clinic-station .queue-overview strong{font-size:1.25rem!important}
 .clinic-station .arrivals-card,.clinic-station .screening-card{margin-top:.85rem!important}

@@ -141,6 +141,21 @@ class BridgeHelpersTest(unittest.TestCase):
         # Missing EOI marker must be rejected.
         self.assertFalse(bridge.is_clean_jpeg(encoded.tobytes()[:-2]))
 
+    def test_enhance_live_frame_upscales_qvga_to_crisp_hd_and_rejects_corrupt(self):
+        import cv2
+        img = np.zeros((240, 320, 3), dtype=np.uint8)
+        cv2.rectangle(img, (40, 40), (200, 180), (220, 220, 220), -1)
+        ok, enc = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 42])
+        self.assertTrue(ok)
+        hd_jpeg, lite_jpeg, hd_bgr = bridge.enhance_live_frame(enc.tobytes())
+        self.assertIsNotNone(hd_jpeg)
+        self.assertIsNotNone(lite_jpeg)
+        self.assertEqual(hd_bgr.shape[:2], (480, 640))
+        decoded = cv2.imdecode(np.frombuffer(hd_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+        self.assertEqual(decoded.shape[:2], (480, 640))
+        # Corrupted / truncated bytes must be dropped cleanly.
+        self.assertEqual(bridge.enhance_live_frame(b'\xff\xd8bad'), (None, None, None))
+
 
 if __name__ == '__main__':
     unittest.main()

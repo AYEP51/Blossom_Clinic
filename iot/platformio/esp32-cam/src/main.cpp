@@ -88,7 +88,7 @@ esp_err_t streamHandler(httpd_req_t *request) {
         if (nativeJpeg) {
             jpeg = frame->buf;
             jpegLength = frame->len;
-        } else if (!frame2jpg(frame, 42, &jpeg, &jpegLength)) {
+        } else if (!frame2jpg(frame, 74, &jpeg, &jpegLength)) {
             esp_camera_fb_return(frame);
             break;
         }
@@ -101,7 +101,7 @@ esp_err_t streamHandler(httpd_req_t *request) {
         if (result == ESP_OK) result = httpd_resp_send_chunk(request, "\r\n", 2);
         if (result != ESP_OK) break;
         lastStreamProgress = millis();
-        delay(1);
+        taskYIELD();
     }
     streamActive = false;
     return ESP_OK;
@@ -112,6 +112,8 @@ void startServer() {
     config.server_port = 81;
     config.max_open_sockets = 5;
     config.send_wait_timeout = 2;
+    config.stack_size = 8192;
+    config.core_id = 1;
     if (httpd_start(&server, &config) != ESP_OK) {
         Serial.println("Camera HTTP server failed to start.");
         return;
@@ -144,6 +146,15 @@ void setup() {
     }
     if (sensor_t *sensor = esp_camera_sensor_get()) {
         Serial.printf("Camera sensor PID: 0x%04X\n", sensor->id.PID);
+        sensor->set_whitebal(sensor, 1);
+        sensor->set_awb_gain(sensor, 1);
+        sensor->set_exposure_ctrl(sensor, 1);
+        sensor->set_aec2(sensor, 1);
+        sensor->set_gain_ctrl(sensor, 1);
+        sensor->set_bpc(sensor, 1);
+        sensor->set_wpc(sensor, 1);
+        sensor->set_lenc(sensor, 1);
+        sensor->set_denoise(sensor, 1);
     }
     Serial.println("BC-CAM-READY");
     if (strlen(WIFI_SSID) == 0 || strlen(CAMERA_STREAM_KEY) < 16) {
@@ -152,7 +163,7 @@ void setup() {
     }
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setTxPower(WIFI_POWER_15dBm);
     WiFi.setMinSecurity(WIFI_AUTH_WPA_PSK);
     const int nearby = WiFi.scanNetworks(false, true);
     bool hotspotVisible = false;
