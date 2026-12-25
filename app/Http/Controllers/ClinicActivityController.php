@@ -13,8 +13,12 @@ class ClinicActivityController extends Controller
     {
         $user = $request->user();
         abort_unless(in_array($user->role, ['patient', 'doctor', 'admin'], true), 403);
-        $request->validate(['appointment_id' => ['sometimes', 'integer', 'min:1']]);
-        $selectedVisit = $request->integer('appointment_id') ?: null;
+        abort_if($request->has('appointment_id'), 404);
+        $selectedVisit = null;
+        if ($request->filled('visit')) {
+            $selectedVisit = \App\Support\RouteIdCipher::decode('appointments', (string) $request->query('visit'));
+            abort_unless($selectedVisit !== null, 404);
+        }
         $query = Appointment::with(['patient', 'screening'])->whereDate('appointment_date', today())
             ->where('appointment_status', '!=', 'cancelled');
         if ($selectedVisit) {

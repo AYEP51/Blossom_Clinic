@@ -33,7 +33,12 @@ class AccountSettingsController extends Controller {
   $resolvedId = RouteIdCipher::decode('identity_doc', $id);
   abort_unless($resolvedId !== null, 404);
   $row=DB::table('identity_reviews')->find($resolvedId);abort_unless($row,404);
-  return response(Crypt::decryptString(Storage::disk('local')->get($row->document_path)))->header('Content-Type',$row->mime)->header('Cache-Control','private, no-store')->header('X-Content-Type-Options','nosniff');
+  return response(Crypt::decryptString(Storage::disk('local')->get($row->document_path)))
+   ->header('Content-Type',$row->mime)
+   ->header('Content-Disposition','inline; filename="identity-document"')
+   ->header('Content-Security-Policy',"default-src 'none'; sandbox")
+   ->header('Cache-Control','private, no-store')
+   ->header('X-Content-Type-Options','nosniff');
  }
  public function review(Request $r, string $id) {
   abort_unless($r->user()->role==='admin',403);$v=$r->validate(['status'=>['required','in:verified,rejected'],'review_note'=>['required','string','max:500'],'original_checked'=>['accepted']]);
@@ -65,7 +70,7 @@ class AccountSettingsController extends Controller {
   $r->validate(['code'=>['required','digits:6']]);$data=$r->session()->get('account_code');
   if(!$data || $data['expires']<time() || $data['user']!==$r->user()->id || $data['attempts']>=5)return back()->withErrors(['code'=>'Code expired. Request another code.']);
   $data['attempts']++;$r->session()->put('account_code',$data);
-  if(!Hash::check($r->code,$data['hash']))return back()->withErrors(['code'=>'Incorrect code.']);
+  if(!Hash::check($r->code,$data['hash'])){if($data['attempts']>=5)$r->session()->forget('account_code');return back()->withErrors(['code'=>'Incorrect code.']);}
   $r->user()->forceFill(['email_verified_at'=>now()])->save();$r->session()->forget('account_code');$r->session()->put('second_factor_user',$r->user()->id);return redirect()->route('account.settings')->with('status','Email verified.');
  }
 

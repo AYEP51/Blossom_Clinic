@@ -18,6 +18,9 @@ class ClinicSecurityHeaders
         $response->headers->set('Referrer-Policy', 'same-origin');
         $response->headers->set('X-Permitted-Cross-Domain-Policies', 'none');
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+        $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
+        $response->headers->set('X-Download-Options', 'noopen');
+        $response->headers->set('X-DNS-Prefetch-Control', 'off');
         $response->headers->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
 
         $isLocal = app()->environment(['local', 'testing']);
@@ -30,7 +33,7 @@ class ClinicSecurityHeaders
             ? "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*"
             : "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com https://*.trycloudflare.com http://127.0.0.1:8765 http://localhost:8765";
 
-        $csp = implode('; ', [
+        $cspDirectives = [
             "default-src 'self'",
             "base-uri 'self'",
             "object-src 'none'",
@@ -42,7 +45,11 @@ class ClinicSecurityHeaders
             "frame-src 'self' https://www.google.com https://maps.google.com",
             $connectSrc,
             "form-action 'self' https://www.billplz.com https://www.billplz-sandbox.com https://accounts.google.com",
-        ]);
+        ];
+        if (! $isLocal) {
+            $cspDirectives[] = 'upgrade-insecure-requests';
+        }
+        $csp = implode('; ', $cspDirectives);
         $response->headers->set('Content-Security-Policy', $csp);
 
         if ($request->user()) {

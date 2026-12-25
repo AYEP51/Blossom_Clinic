@@ -5,9 +5,9 @@ namespace App\Support;
 final class RouteIdCipher
 {
     private const RAW_ID_BYTES = 8;
-    private const CIPHER_BYTES = 16;
-    private const MAC_BYTES = 8;
-    private const TOTAL_BYTES = 24;
+    private const NONCE_BYTES = 12;
+    private const TAG_BYTES = 16;
+    private const TOTAL_BYTES = 36; // 12 (nonce) + 8 (ciphertext) + 16 (GCM tag)
 
     public static function encode(string $scope, int|string $id): string
     {
@@ -16,18 +16,28 @@ final class RouteIdCipher
             throw new \InvalidArgumentException('Route ID must be a positive integer.');
         }
 
-        $encKey = self::deriveKey('enc', $scope);
-        $macKey = self::deriveKey('mac', $scope);
+        $encKey = self::deriveKey('gcm-enc', $scope);
+        $nonceKey = self::deriveKey('gcm-nonce', $scope);
         $plain = pack('J', $numericId);
+        // Safe SIV-style deterministic AEAD nonce: same (scope, id) always maps to same nonce & plaintext.
+        $nonce = substr(hash_hmac('sha256', "nonce:{$scope}:{$numericId}", $nonceKey, true), 0, self::NONCE_BYTES);
 
-        $cipher = openssl_encrypt($plain, 'aes-256-ecb', $encKey, OPENSSL_RAW_DATA);
-        if ($cipher === false || strlen($cipher) !== self::CIPHER_BYTES) {
+        $tag = '';
+        $cipher = openssl_encrypt(
+            $plain,
+            'aes-256-gcm',
+            $encKey,
+            OPENSSL_RAW_DATA,
+            $nonce,
+            $tag,
+            $scope,
+            self::TAG_BYTES
+        );
+        if ($cipher === false || strlen($cipher) !== self::RAW_ID_BYTES || strlen($tag) !== self::TAG_BYTES) {
             throw new \RuntimeException('Unable to encrypt route identifier.');
         }
 
-        $mac = substr(hash_hmac('sha256', "{$scope}|{$cipher}", $macKey, true), 0, self::MAC_BYTES);
-
-        return rtrim(strtr(base64_encode($cipher . $mac), '+/', '-_'), '=');
+        return rtrim(strtr(base64_encode($nonce . $cipher . $tag), '+/', '-_'), '=');
     }
 
     public static function decode(string $scope, string $token): ?int
@@ -47,25 +57,38 @@ final class RouteIdCipher
             return null;
         }
 
-        $cipher = substr($raw, 0, self::CIPHER_BYTES);
-        $mac = substr($raw, self::CIPHER_BYTES, self::MAC_BYTES);
+        $nonce = substr($raw, 0, self::NONCE_BYTES);
+        $cipher = substr($raw, self::NONCE_BYTES, self::RAW_ID_BYTES);
+        $tag = substr($raw, self::NONCE_BYTES + self::RAW_ID_BYTES, self::TAG_BYTES);
 
-        $macKey = self::deriveKey('mac', $scope);
-        $expectedMac = substr(hash_hmac('sha256', "{$scope}|{$cipher}", $macKey, true), 0, self::MAC_BYTES);
-        if (! hash_equals($expectedMac, $mac)) {
-            return null;
-        }
-
-        $encKey = self::deriveKey('enc', $scope);
-        $plain = openssl_decrypt($cipher, 'aes-256-ecb', $encKey, OPENSSL_RAW_DATA);
+        $encKey = self::deriveKey('gcm-enc', $scope);
+        $plain = openssl_decrypt(
+            $cipher,
+            'aes-256-gcm',
+            $encKey,
+            OPENSSL_RAW_DATA,
+            $nonce,
+            $tag,
+            $scope
+        );
         if ($plain === false || strlen($plain) !== self::RAW_ID_BYTES) {
             return null;
         }
 
         $unpacked = unpack('Jid', $plain);
-        $id = $unpacked['id'] ?? 0;
+        $id = (int) ($unpacked['id'] ?? 0);
+        if ($id <= 0) {
+            return null;
+        }
 
-        return $id > 0 ? (int) $id : null;
+        // Re-verify deterministic nonce to reject forged/replayed nonces.
+        $nonceKey = self::deriveKey('gcm-nonce', $scope);
+        $expectedNonce = substr(hash_hmac('sha256', "nonce:{$scope}:{$id}", $nonceKey, true), 0, self::NONCE_BYTES);
+        if (! hash_equals($expectedNonce, $nonce)) {
+            return null;
+        }
+
+        return $id;
     }
 
     private static function deriveKey(string $purpose, string $scope): string

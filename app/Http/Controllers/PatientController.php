@@ -674,19 +674,28 @@ class PatientController extends Controller
         unset($validated['current_password'], $validated['password'], $validated['password_confirmation']);
 
         $patient->update($validated);
+        $user = $patient->user;
+        $emailChanged = $user && strcasecmp((string) $user->email, (string) $validated['email']) !== 0;
         $userData = [
             'name' => $validated['patient_name'],
             'display_name' => $displayName,
             'email' => $validated['email'],
         ];
 
-        if ($password) {
-            $userData['password'] = Hash::make($password);
-            $userData['remember_token'] = \Illuminate\Support\Str::random(60);
+        if ($user) {
+            if ($password || $emailChanged) {
+                $userData['remember_token'] = \Illuminate\Support\Str::random(60);
+            }
+            if ($password) {
+                $userData['password'] = Hash::make($password);
+            }
+            if ($emailChanged) {
+                $userData['email_verified_at'] = null;
+                $userData['google_id'] = null;
+            }
+            $user->forceFill($userData)->save();
         }
-
-        $patient->user?->update($userData);
-        if ($password) {
+        if ($password || $emailChanged) {
             $request->session()->regenerate();
         }
 
@@ -742,7 +751,9 @@ class PatientController extends Controller
         }
 
         $file = $request->file('avatar');
-        $filename = 'patient-' . $this->patient()->id . '-' . \Illuminate\Support\Str::random(16) . '.' . $file->extension();
+        $ext = strtolower((string) $file->extension());
+        abort_unless(in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && @getimagesize($file->getRealPath()) !== false, 422, 'Uploaded avatar must be a valid image file.');
+        $filename = 'patient-' . $this->patient()->id . '-' . \Illuminate\Support\Str::random(16) . '.' . $ext;
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . basename($filename);

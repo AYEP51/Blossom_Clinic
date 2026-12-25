@@ -1,4 +1,4 @@
-<section class="panel panel-slim vitals-panel" data-live-vitals data-url="{{ route('clinic.vitals.latest', $vitalsAppointment ? ['appointment_id' => $vitalsAppointment->id] : []) }}" aria-label="{{ $vitalsTitle ?? 'Health Snapshot' }}">
+<section class="panel panel-slim vitals-panel" data-live-vitals data-url="{{ route('clinic.vitals.latest', $vitalsAppointment ? ['visit' => $vitalsAppointment->getRouteKey()] : []) }}" aria-label="{{ $vitalsTitle ?? 'Health Snapshot' }}">
     @php($snapshotScreening = $vitalsAppointment?->screening)
     <div class="snapshot-header-row">
         <div class="snapshot-title-group">

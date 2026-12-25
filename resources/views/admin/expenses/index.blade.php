@@ -207,7 +207,7 @@
                                                 <td><strong>RM {{ number_format((float) $expense->amount, 2) }}</strong></td>
                                                 <td class="no-print-ledger">
                                                     <div class="expense-row-actions">
-                                                        <a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index', ['edit' => $expense->id, 'search' => $search ?: null]) }}" aria-label="Edit {{ $expense->title }}"><i data-lucide="pencil"></i></a>
+                                                        <a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index', ['edit' => $expense->getRouteKey(), 'search' => $search ?: null]) }}" aria-label="Edit {{ $expense->title }}"><i data-lucide="pencil"></i></a>
                                                         <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Remove this expense from the ledger?')">
                                                             @csrf @method('DELETE')
                                                             <button class="btn btn-secondary btn-small danger-button" type="submit" aria-label="Remove {{ $expense->title }}"><i data-lucide="trash-2"></i></button>

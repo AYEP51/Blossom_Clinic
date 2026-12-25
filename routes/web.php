@@ -68,11 +68,11 @@ Route::middleware('auth')->prefix('patient')->name('patient.')->group(function (
     Route::get('/records/{medicalRecord}/download', [PatientController::class, 'downloadReport'])->name('records.download');
     Route::get('/clinic-menu', [PatientController::class, 'menu'])->name('menu');
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
-    Route::put('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile', [PatientController::class, 'updateProfile'])->middleware('throttle:10,1')->name('profile.update');
 });
 
 // Payment gateway callback: receives FPX/Billplz payment status update.
-Route::post('/payment-gateway/billplz/callback', [PaymentController::class, 'billplzCallback'])->name('payment.billplz.callback');
+Route::post('/payment-gateway/billplz/callback', [PaymentController::class, 'billplzCallback'])->middleware('throttle:60,1')->name('payment.billplz.callback');
 
 // Doctor routes: appointment list, queue calling, medicine form, records, and profile.
 Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () {
@@ -89,7 +89,7 @@ Route::middleware('auth')->prefix('doctor')->name('doctor.')->group(function () 
     Route::get('/records/{appointment}/print', [DoctorController::class, 'printRecord'])->name('records.print');
     Route::get('/records/{appointment}/download', [DoctorController::class, 'downloadRecord'])->name('records.download');
     Route::get('/profile', [DoctorController::class, 'profile'])->name('profile');
-    Route::put('/profile', [DoctorController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile', [DoctorController::class, 'updateProfile'])->middleware('throttle:10,1')->name('profile.update');
 });
 
 // Admin routes: dashboard, account management, appointments, queue, payments, and reports.
@@ -144,13 +144,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/reports/{appointment}/print', [AdminController::class, 'printReport'])->name('reports.print-one');
     Route::get('/reports/{appointment}/download', [AdminController::class, 'downloadReport'])->name('reports.download-one');
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
-    Route::put('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile', [AdminController::class, 'updateProfile'])->middleware('throttle:10,1')->name('profile.update');
 });
 
 Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\StaffStationController::class, 'dashboard'])->name('dashboard');
     Route::get('/profile', [\App\Http\Controllers\StaffStationController::class, 'profile'])->name('profile');
-    Route::put('/profile', [\App\Http\Controllers\StaffStationController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile', [\App\Http\Controllers\StaffStationController::class, 'updateProfile'])->middleware('throttle:10,1')->name('profile.update');
     Route::post('/profile/password/code', [\App\Http\Controllers\AccountSettingsController::class, 'requestPasswordChangeCode'])->middleware('throttle:3,1')->name('profile.password.code');
     Route::post('/profile/password/confirm', [\App\Http\Controllers\AccountSettingsController::class, 'confirmPasswordChangeCode'])->middleware('throttle:6,1')->name('profile.password.confirm');
     Route::post('/profile/password/forgot-code', [\App\Http\Controllers\AccountSettingsController::class, 'requestInlineForgotCode'])->middleware('throttle:3,1')->name('profile.password.forgot.send');
@@ -176,7 +176,7 @@ Route::get('/clinic/vitals/latest', [\App\Http\Controllers\ClinicActivityControl
 Route::middleware('auth')->group(function () {
     $c = \App\Http\Controllers\AccountSettingsController::class;
     Route::get('/account/settings', [$c,'index'])->name('account.settings');
-    Route::post('/account/preferences', [$c,'preferences'])->name('account.preferences');
+    Route::post('/account/preferences', [$c,'preferences'])->middleware('throttle:6,1')->name('account.preferences');
     Route::post('/account/password/code', [$c,'requestPasswordChangeCode'])->middleware('throttle:3,1')->name('account.password.code');
     Route::post('/account/password/confirm', [$c,'confirmPasswordChangeCode'])->middleware('throttle:6,1')->name('account.password.confirm');
     Route::post('/account/password/forgot-code', [$c,'requestInlineForgotCode'])->middleware('throttle:3,1')->name('account.password.forgot.send');
@@ -190,4 +190,4 @@ Route::middleware('auth')->group(function () {
     Route::post('/account/verify', [$c,'verifyCode'])->middleware('throttle:6,1')->name('account.challenge.verify');
 });
 
-Route::get('/search', [\App\Http\Controllers\ClinicSearchController::class, 'index'])->middleware('auth')->name('clinic.search');
+Route::get('/search', [\App\Http\Controllers\ClinicSearchController::class, 'index'])->middleware(['auth', 'throttle:30,1'])->name('clinic.search');

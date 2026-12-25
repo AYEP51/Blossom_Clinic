@@ -135,13 +135,13 @@ class PostConsultationFlowTest extends TestCase {
   $this->actingAs($doctorUser)->get(route('clinic.vitals.latest'))->assertOk()
    ->assertJsonPath('appointment.prototype_demo_height_cm', 175)
    ->assertJsonPath('appointment.height_cm', null);
-  $this->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id]))
+  $this->getJson(route('clinic.vitals.latest',['visit'=>$appointment->getRouteKey()]))
    ->assertOk()->assertJsonPath('appointment.id',$appointment->id);
-  $this->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id+999]))
+  $this->getJson(route('clinic.vitals.latest',['visit'=>\App\Support\RouteIdCipher::encode('appointments',$appointment->id+999)]))
    ->assertOk()->assertJsonPath('appointment',null);
   $otherDoctor=User::factory()->create(['role'=>'doctor','password'=>'Test-login@123']);
   $otherDoctor->doctor()->create(['doctor_name'=>'Other Doctor','specialization'=>'General','phone_number'=>'0123456789','email'=>$otherDoctor->email,'room'=>'Room 4']);
-  $this->actingAs($otherDoctor)->getJson(route('clinic.vitals.latest',['appointment_id'=>$appointment->id]))
+  $this->actingAs($otherDoctor)->getJson(route('clinic.vitals.latest',['visit'=>$appointment->getRouteKey()]))
    ->assertOk()->assertJsonPath('appointment',null);
   $admin=User::factory()->create(['role'=>'admin','password'=>'Test-login@123']);
   $this->actingAs($admin)->get(route('clinic.vitals.latest'))->assertOk()

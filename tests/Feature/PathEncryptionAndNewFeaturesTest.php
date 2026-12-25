@@ -952,4 +952,110 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_aes256_gcm_route_encryption_and_security_hardening(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        // 1. AES-256-GCM RouteIdCipher produces 48-char URL-safe tokens and rejects tampering/raw IDs/cross-scope.
+        $token = RouteIdCipher::encode('appointments', 42);
+        $this->assertSame(48, strlen($token));
+        $this->assertSame(42, RouteIdCipher::decode('appointments', $token));
+        $this->assertNull(RouteIdCipher::decode('appointments', '42'));
+        $this->assertNull(RouteIdCipher::decode('patients', $token));
+        $flipped = ($token[0] === 'A' ? 'B' : 'A') . substr($token, 1);
+        $this->assertNull(RouteIdCipher::decode('appointments', $flipped));
+
+        // 2. Session encryption enabled & User JSON hides google_id.
+        $this->assertTrue((bool) config('session.encrypt'));
+        $user = User::factory()->create(['role' => 'patient', 'google_id' => 'google-secret-12345', 'password' => 'Test-login@123']);
+        $this->assertArrayNotHasKey('google_id', $user->toArray());
+
+        // 3. Hardened security headers present on responses.
+        $loginRes = $this->get(route('login'))->assertOk();
+        $loginRes->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
+            ->assertHeader('X-Download-Options', 'noopen')
+            ->assertHeader('X-DNS-Prefetch-Control', 'off');
+
+        // 4. Admin expense ?edit= ignores raw numeric IDs and accepts encrypted tokens only.
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create([
+            'admin_name' => 'Clinic Admin Sec',
+            'email' => $admin->email,
+            'phone_number' => '012-1112233',
+        ]);
+        $expense = \App\Models\ClinicExpense::create([
+            'title' => 'Security Audit Gloves',
+            'category' => 'Medical supplies',
+            'amount' => 45.00,
+            'expense_date' => today(),
+            'recorded_by' => $admin->id,
+        ]);
+        $this->actingAs($admin)->get(route('admin.expenses.index', ['edit' => $expense->id]))
+            ->assertOk()
+            ->assertDontSee('Edit expense');
+        $this->actingAs($admin)->get(route('admin.expenses.index', ['edit' => $expense->getRouteKey()]))
+            ->assertOk()
+            ->assertSee('Edit expense');
+
+        // 5. clinic.vitals.latest rejects raw numeric appointment_id / visit and accepts encrypted visit token.
+        $patient = $user->patient()->create([
+            'patient_name' => 'Vitals Cipher Patient',
+            'ic_number' => '940404-10-4455',
+            'phone_number' => '013-2223344',
+            'email' => $user->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+        ]);
+        $this->actingAs($user)->getJson(route('clinic.vitals.latest', ['appointment_id' => $appointment->id]))->assertNotFound();
+        $this->actingAs($user)->getJson(route('clinic.vitals.latest', ['visit' => $appointment->id]))->assertNotFound();
+        $this->actingAs($user)->getJson(route('clinic.vitals.latest', ['visit' => $appointment->getRouteKey()]))
+            ->assertOk()->assertJsonPath('appointment.id', $appointment->id);
+
+        // 6. Changing password/email on Patient profile actually rotates remember_token & resets email_verified_at.
+        $user->forceFill(['remember_token' => 'old-remember-token-123', 'email_verified_at' => now()])->save();
+        $this->actingAs($user)->put(route('patient.profile.update'), [
+            'patient_name' => 'Vitals Cipher Patient',
+            'ic_number' => $patient->ic_number,
+            'phone_number' => $patient->phone_number,
+            'email' => 'changed.sec@gmail.com',
+            'gender' => 'Female',
+            'current_password' => 'Test-login@123',
+            'password' => 'NewSec@1234',
+            'password_confirmation' => 'NewSec@1234',
+        ])->assertRedirect();
+        $freshUser = $user->fresh();
+        $this->assertNotSame('old-remember-token-123', $freshUser->remember_token);
+        $this->assertNull($freshUser->email_verified_at);
+        $this->assertNull($freshUser->google_id);
+
+        // 7. Doctor updateScreening rejects cancelled appointments with 409.
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Guard Screening',
+            'specialization' => 'GP',
+            'phone_number' => '012-3334455',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $cancelledAppt = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '12:00:00',
+            'slot_window' => '12:00-14:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'cancelled',
+        ]);
+        $this->actingAs($doctorUser)->put(route('doctor.appointments.screening.update', $cancelledAppt), [
+            'temperature_c' => 37.0,
+        ])->assertStatus(409);
+    }
 }

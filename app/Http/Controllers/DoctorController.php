@@ -492,6 +492,7 @@ class DoctorController extends Controller
     {
         $doctor = $this->doctor();
         abort_if($appointment->doctor_id && $appointment->doctor_id !== $doctor->id, 403);
+        abort_if($appointment->appointment_status === 'cancelled', 409, 'Cannot update screening for a cancelled appointment.');
         if (! ClinicHours::isOpen() && ! $this->isEveningFinishEligible($appointment)) {
             return back()->with('status', 'Clinic operations are closed until 8:00 AM.');
         }
@@ -606,10 +607,10 @@ class DoctorController extends Controller
 
         $validated = $request->validate([
             'diagnosis' => ['required', 'string', 'max:255'],
-            'treatment' => ['required', 'string'],
-            'medicine' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
-            'prescription_record' => ['nullable', 'string'],
+            'treatment' => ['required', 'string', 'max:2000'],
+            'medicine' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:4000'],
+            'prescription_record' => ['nullable', 'string', 'max:4000'],
             'consultation_fee' => ['nullable', 'numeric', 'min:0', 'max:10000'],
             'follow_up_date' => ['nullable', 'date'],
             'follow_up_at' => ['nullable', 'date'],
@@ -710,19 +711,28 @@ class DoctorController extends Controller
         unset($validated['current_password'], $validated['password'], $validated['password_confirmation']);
 
         $doctor->update($validated);
+        $user = $doctor->user;
+        $emailChanged = $user && strcasecmp((string) $user->email, (string) $validated['email']) !== 0;
         $userData = [
             'name' => $validated['doctor_name'],
             'display_name' => $displayName,
             'email' => $validated['email'],
         ];
 
-        if ($password) {
-            $userData['password'] = Hash::make($password);
-            $userData['remember_token'] = \Illuminate\Support\Str::random(60);
+        if ($user) {
+            if ($password || $emailChanged) {
+                $userData['remember_token'] = \Illuminate\Support\Str::random(60);
+            }
+            if ($password) {
+                $userData['password'] = Hash::make($password);
+            }
+            if ($emailChanged) {
+                $userData['email_verified_at'] = null;
+                $userData['google_id'] = null;
+            }
+            $user->forceFill($userData)->save();
         }
-
-        $doctor->user?->update($userData);
-        if ($password) {
+        if ($password || $emailChanged) {
             $request->session()->regenerate();
         }
 
@@ -772,7 +782,9 @@ class DoctorController extends Controller
         }
 
         $file = $request->file('avatar');
-        $filename = 'doctor-' . $this->doctor()->id . '-' . \Illuminate\Support\Str::random(16) . '.' . $file->extension();
+        $ext = strtolower((string) $file->extension());
+        abort_unless(in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && @getimagesize($file->getRealPath()) !== false, 422, 'Uploaded avatar must be a valid image file.');
+        $filename = 'doctor-' . $this->doctor()->id . '-' . \Illuminate\Support\Str::random(16) . '.' . $ext;
         $file->move($directory, $filename);
 
         return 'uploads/profiles/' . basename($filename);

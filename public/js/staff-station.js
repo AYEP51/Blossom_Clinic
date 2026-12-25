@@ -854,7 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
       resumeBtn.type = 'button';
       resumeBtn.className = 'resume-patient';
       resumeBtn.textContent = 'Resume height';
-      resumeBtn.addEventListener('click', () => action(root.dataset.resumeUrl, { appointment_id: visit.appointment_id }));
+      resumeBtn.addEventListener('click', () => action(root.dataset.resumeUrl, { appointment_route_key: visit.appointment_route_key }));
       wrap.append(resumeBtn);
     }
     if (visit.can_select) {
@@ -910,7 +910,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const response = await fetch(root.dataset.selectUrl, {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ appointment_route_key: visit.appointment_route_key, appointment_id: visit.appointment_id }),
+            body: JSON.stringify({ appointment_route_key: visit.appointment_route_key }),
           });
           const data = await response.json();
           if (manualEditingAppointment?.appointment_id !== snapshot.appointment_id) return;

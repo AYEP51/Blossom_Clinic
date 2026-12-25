@@ -712,7 +712,7 @@ class StaffStationController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ], \App\Support\ClinicInputRules::messages());
         $staff = User::create(['name' => $data['name'], 'email' => strtolower($data['email']),
             'password' => Hash::make($data['password']), 'role' => 'staff',
@@ -901,9 +901,10 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
         $klNow = ClinicHours::now();
-        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        $isActiveOrCompletedToday = in_array($appointment->queue?->queue_status, ['called', 'in_consultation', 'completed'], true)
+            || in_array($appointment->appointment_status, ['in_consultation', 'payment_required', 'completed'], true);
         abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
-        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
+        abort_if(! $isActiveOrCompletedToday && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
 
         \App\Support\ScreeningEditor::saveFromRequest($request, $appointment);
 
@@ -941,7 +942,7 @@ class StaffStationController extends Controller
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $staff->id],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ], \App\Support\ClinicInputRules::messages());
         $updates = ['name' => $data['name'], 'email' => $data['email']];
         if ($request->hasFile('avatar')) $updates['avatar'] = $this->storeAvatar($request, $staff);
@@ -999,8 +1000,11 @@ class StaffStationController extends Controller
         $directory = public_path('uploads/profiles');
         File::ensureDirectoryExists($directory);
         if ($staff->avatar && str_starts_with($staff->avatar, 'uploads/profiles/staff-')) File::delete(public_path($staff->avatar));
-        $filename = 'staff-' . $staff->id . '-' . Str::random(16) . '.' . $request->file('avatar')->extension();
-        $request->file('avatar')->move($directory, $filename);
+        $file = $request->file('avatar');
+        $ext = strtolower((string) $file->extension());
+        abort_unless(in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && @getimagesize($file->getRealPath()) !== false, 422, 'Uploaded avatar must be a valid image file.');
+        $filename = 'staff-' . $staff->id . '-' . Str::random(16) . '.' . $ext;
+        $file->move($directory, $filename);
         return 'uploads/profiles/' . $filename;
     }
 }
