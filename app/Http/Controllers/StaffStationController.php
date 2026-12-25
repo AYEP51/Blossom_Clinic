@@ -83,15 +83,18 @@ class StaffStationController extends Controller
             && filled($visit->queue->queue_number))
             ->sortByDesc(fn ($visit) => $visit->queue->check_in_time)->first()?->queue?->queue_number;
 
-        $cachedFrame = Cache::get('iot_station_1_preview_frame');
+        $previewPath = $this->previewFrameFilePath();
+        $localFileFresh = is_file($previewPath) && (time() - (int) @filemtime($previewPath)) < 25;
+        $cachedFrame = $localFileFresh ? null : Cache::get('iot_station_1_preview_frame');
         $cachedFresh = is_array($cachedFrame)
             && ! empty($cachedFrame['b64'])
             && isset($cachedFrame['at'])
             && (now()->timestamp - (int) $cachedFrame['at']) < 25;
-        $dbFrameFresh = ! empty($station->preview_frame_base64)
+        $dbFrameFresh = ! $localFileFresh && ! $cachedFresh
+            && ! empty($station->preview_frame_base64)
             && ! empty($station->preview_frame_at)
             && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25));
-        $cloudFrameAvailable = $cachedFresh || $dbFrameFresh;
+        $cloudFrameAvailable = $localFileFresh || $cachedFresh || $dbFrameFresh;
 
         return response()->json([
             'status' => $station->status,
@@ -99,7 +102,7 @@ class StaffStationController extends Controller
             'grace_window' => $isGraceWindow,
             'camera_active' => (bool) $station->camera_active,
             'sensor_active' => (bool) $station->sensor_active,
-            'camera_online' => $cachedFresh || ($station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90))),
+            'camera_online' => $localFileFresh || $cachedFresh || ($station->last_camera_seen_at && \Carbon\Carbon::parse($station->last_camera_seen_at)->gt(now()->subSeconds(90))),
             'cloud_frame_available' => $cloudFrameAvailable,
             'sensor_online' => $station->last_sensor_seen_at && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50)),
             'height_calibrated' => (bool) $station->height_calibrated,
@@ -681,23 +684,52 @@ class StaffStationController extends Controller
         return redirect()->route('admin.staff.index')->with('status', 'Staff account created.');
     }
 
+    private function previewFrameFilePath(): string
+    {
+        return storage_path('framework/cache/iot_station_1_preview.jpg');
+    }
+
     public function uploadPreviewFrame(Request $request)
     {
-        $data = $request->validate([
-            'frame' => ['required', 'string', 'max:120000'],
-        ]);
+        $contentType = strtolower((string) $request->header('Content-Type'));
+        $isBinaryJpeg = str_starts_with($contentType, 'image/jpeg');
+        $rawBase64 = null;
 
-        $rawBase64 = $data['frame'];
-        $decoded = base64_decode($rawBase64, true);
-        abort_unless($decoded !== false && strlen($decoded) >= 400 && strlen($decoded) <= 90000
+        if ($isBinaryJpeg) {
+            $decoded = $request->getContent();
+        } else {
+            $data = $request->validate([
+                'frame' => ['required', 'string', 'max:120000'],
+            ]);
+            $rawBase64 = $data['frame'];
+            $decoded = base64_decode($rawBase64, true);
+        }
+
+        abort_unless(is_string($decoded) && strlen($decoded) >= 400 && strlen($decoded) <= 90000
             && substr($decoded, 0, 2) === "\xFF\xD8", 422, 'Invalid JPEG preview frame.');
 
-        Cache::put('iot_station_1_preview_frame', [
-            'b64' => $rawBase64,
-            'at' => now()->timestamp,
-        ], 30);
+        $path = $this->previewFrameFilePath();
+        $dir = dirname($path);
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $tmp = $path . '.tmp.' . getmypid();
+        if (@file_put_contents($tmp, $decoded, LOCK_EX) !== false) {
+            @rename($tmp, $path);
+        } else {
+            @unlink($tmp);
+        }
 
-        if (app()->runningUnitTests() || Cache::add('iot_station_1_preview_db_sync', 1, 3)) {
+        if (app()->runningUnitTests() || config('cache.default') !== 'database') {
+            $rawBase64 ??= base64_encode($decoded);
+            Cache::put('iot_station_1_preview_frame', [
+                'b64' => $rawBase64,
+                'at' => now()->timestamp,
+            ], 30);
+        }
+
+        if (app()->runningUnitTests() || Cache::add('iot_station_1_preview_db_sync', 1, 4)) {
+            $rawBase64 ??= base64_encode($decoded);
             DB::table('iot_stations')->where('id', 1)->update([
                 'preview_frame_base64' => $rawBase64,
                 'preview_frame_at' => now(),
@@ -712,30 +744,53 @@ class StaffStationController extends Controller
     public function cameraFrame(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
-        $cached = Cache::get('iot_station_1_preview_frame');
-        $rawBase64 = null;
-        if (is_array($cached) && ! empty($cached['b64']) && isset($cached['at'])
-            && (now()->timestamp - (int) $cached['at']) < 25) {
-            $rawBase64 = $cached['b64'];
-        } else {
-            $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
-            if ($station && ! empty($station->preview_frame_base64) && ! empty($station->preview_frame_at)
-                && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25))) {
-                $rawBase64 = $station->preview_frame_base64;
+        $bytes = null;
+        $path = $this->previewFrameFilePath();
+
+        if (is_file($path) && (time() - (int) @filemtime($path)) < 25) {
+            $content = @file_get_contents($path);
+            if (is_string($content) && strlen($content) >= 400) {
+                $bytes = $content;
             }
         }
 
-        if (! $rawBase64) {
+        if ($bytes === null) {
+            $cached = Cache::get('iot_station_1_preview_frame');
+            $rawBase64 = null;
+            if (is_array($cached) && ! empty($cached['b64']) && isset($cached['at'])
+                && (now()->timestamp - (int) $cached['at']) < 25) {
+                $rawBase64 = $cached['b64'];
+            } else {
+                $station = DB::table('iot_stations')->where('id', 1)->first(['preview_frame_base64', 'preview_frame_at']);
+                if ($station && ! empty($station->preview_frame_base64) && ! empty($station->preview_frame_at)
+                    && \Carbon\Carbon::parse($station->preview_frame_at)->gt(now()->subSeconds(25))) {
+                    $rawBase64 = $station->preview_frame_base64;
+                }
+            }
+
+            if ($rawBase64) {
+                $decoded = base64_decode($rawBase64, true);
+                if (is_string($decoded) && $decoded !== '') {
+                    $bytes = $decoded;
+                }
+            }
+        }
+
+        if ($bytes === null || $bytes === '') {
             return response('', 204)->header('Cache-Control', 'no-store, no-cache');
         }
 
-        $bytes = base64_decode($rawBase64, true);
-        if ($bytes === false || $bytes === '') {
-            return response('', 204)->header('Cache-Control', 'no-store, no-cache');
+        $etag = '"' . md5($bytes) . '"';
+        if (trim((string) $request->header('If-None-Match')) === $etag) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-cache, must-revalidate',
+            ]);
         }
 
         return response($bytes, 200, [
             'Content-Type' => 'image/jpeg',
+            'ETag' => $etag,
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
             'X-Content-Type-Options' => 'nosniff',
         ]);

@@ -191,46 +191,104 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     node.value = desired;
   }
+  let cloudAbortController = null, lastCloudEtag = '', activeCloudBlobUrl = null, cloudFrameTimes = [];
   function stopCloudRelay() {
     if (cloudRelayTimer) { clearTimeout(cloudRelayTimer); cloudRelayTimer = null; }
+    if (cloudAbortController) { try { cloudAbortController.abort(); } catch (_) {} cloudAbortController = null; }
+    if (activeCloudBlobUrl) {
+      try { URL.revokeObjectURL(activeCloudBlobUrl); } catch (_) {}
+      activeCloudBlobUrl = null;
+    }
+    cloudFrameTimes = [];
   }
-  function fetchCloudFrame() {
+  async function fetchCloudFrame() {
     if (!previewVisible || previewMode !== 'cloud') return;
     const frameBase = root.dataset.cameraFrameUrl;
     if (!frameBase) return;
-    const loader = new Image();
-    loader.decoding = 'async';
-    loader.onload = () => {
+    const controller = new AbortController();
+    cloudAbortController = controller;
+    const timeoutId = setTimeout(() => { try { controller.abort(); } catch (_) {} }, 3500);
+    let nextDelay = 25;
+    try {
+      const headers = { Accept: 'image/jpeg' };
+      if (lastCloudEtag) headers['If-None-Match'] = lastCloudEtag;
+      const res = await fetch(`${frameBase}?t=${Date.now()}`, {
+        headers,
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
       if (!previewVisible || previewMode !== 'cloud') return;
-      if (loader.naturalWidth > 0) {
-        const stream = el('camera-stream');
-        stream.src = loader.src;
-        stream.hidden = false;
-        el('camera-placeholder').hidden = true;
-        if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
-        if (el('camera-fps-pill')) {
-          el('camera-fps-pill').hidden = false;
-          el('camera-fps-pill').textContent = 'CLOUD LIVE · RECEPTION PC';
+      if (res.status === 304) {
+        nextDelay = 45;
+      } else if (res.status === 200) {
+        const etag = res.headers.get('ETag');
+        if (etag) lastCloudEtag = etag;
+        const blob = await res.blob();
+        if (!previewVisible || previewMode !== 'cloud') return;
+        if (blob && blob.size >= 400) {
+          const nextUrl = URL.createObjectURL(blob);
+          const prevUrl = activeCloudBlobUrl;
+          const stream = el('camera-stream');
+          activeCloudBlobUrl = nextUrl;
+          stream.onload = () => {
+            if (prevUrl && prevUrl !== nextUrl) {
+              try { URL.revokeObjectURL(prevUrl); } catch (_) {}
+            }
+          };
+          stream.src = nextUrl;
+          stream.hidden = false;
+          el('camera-placeholder').hidden = true;
+          if (el('camera-reconnect-pill')) el('camera-reconnect-pill').hidden = true;
+          const nowMs = performance.now();
+          cloudFrameTimes.push(nowMs);
+          while (cloudFrameTimes.length > 0 && nowMs - cloudFrameTimes[0] > 2000) {
+            cloudFrameTimes.shift();
+          }
+          const fps = cloudFrameTimes.length >= 2
+            ? Math.round(((cloudFrameTimes.length - 1) / Math.max(0.15, (nowMs - cloudFrameTimes[0]) / 1000)) * 10) / 10
+            : 0;
+          if (el('camera-fps-pill')) {
+            el('camera-fps-pill').hidden = false;
+            el('camera-fps-pill').textContent = fps > 0 ? `CLOUD LIVE · ${fps.toFixed(1)} FPS` : 'CLOUD LIVE';
+          }
+          el('camera-status').textContent = 'Live via Cloud Relay';
+          el('scan-status').textContent = 'Live view from Reception PC camera (Cloud Relay).';
+          previewFailed = false;
+          previewReady = true;
+          nextDelay = 25;
+        } else {
+          nextDelay = 120;
         }
-        el('camera-status').textContent = 'Live via Cloud Relay';
-        el('scan-status').textContent = 'Live view from Reception PC camera (Cloud Relay).';
-        previewFailed = false;
-        previewReady = true;
+      } else if (res.status === 204) {
+        if (!previewReady) {
+          el('camera-stream').hidden = true;
+          el('camera-placeholder').hidden = false;
+          const small = el('camera-placeholder').querySelector('small');
+          if (small) small.textContent = 'Waiting for Reception PC camera to publish a live snapshot…';
+          el('camera-status').textContent = 'Waiting for PC camera';
+        }
+        nextDelay = 350;
+      } else {
+        nextDelay = 350;
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 120);
-    };
-    loader.onerror = () => {
+    } catch (_) {
+      clearTimeout(timeoutId);
       if (!previewVisible || previewMode !== 'cloud') return;
       if (!previewReady) {
         el('camera-stream').hidden = true;
         el('camera-placeholder').hidden = false;
         const small = el('camera-placeholder').querySelector('small');
-        if (small) small.textContent = 'Waiting for Reception PC camera to publish a live snapshot…';
+        if (small) small.textContent = 'Reconnecting to Reception PC camera…';
         el('camera-status').textContent = 'Waiting for PC camera';
       }
-      cloudRelayTimer = setTimeout(fetchCloudFrame, 600);
-    };
-    loader.src = `${frameBase}?t=${Date.now()}`;
+      nextDelay = 350;
+    } finally {
+      if (cloudAbortController === controller) cloudAbortController = null;
+    }
+    if (previewVisible && previewMode === 'cloud') {
+      cloudRelayTimer = setTimeout(fetchCloudFrame, nextDelay);
+    }
   }
   function startCloudRelay() {
     stopCloudRelay();

@@ -622,49 +622,81 @@ def serial_worker():
         time.sleep(1.5)
 
 def cloud_preview_relay_worker():
-    """Upload lightweight snapshots to shared backend so phone/tablet staff can see live video smoothly."""
-    last_sent_seq = -1
-    last_upload_at = 0.0
-    session = requests.Session()
-    session.headers.update(HEADERS)
+    """Upload lightweight raw binary JPEG frames concurrently, dropping stale frames for zero lag."""
+    last_captured_seq = -1
+    last_dispatch_at = 0.0
+    relay_lock = threading.Lock()
+    relay_state = {'latest': None, 'inflight': 0}
+    thread_local = threading.local()
+    relay_url = API + '/station/preview-frame'
+    binary_headers = {
+        'X-Clinic-Scanner-Key': TOKEN,
+        'Accept': 'application/json',
+        'Content-Type': 'image/jpeg',
+    }
+
+    def get_session():
+        sess = getattr(thread_local, 'session', None)
+        if sess is None:
+            sess = requests.Session()
+            sess.headers.update(binary_headers)
+            thread_local.session = sess
+        return sess
+
+    def upload_worker():
+        while True:
+            with relay_lock:
+                payload = relay_state['latest']
+                if payload is None:
+                    relay_state['inflight'] = max(0, relay_state['inflight'] - 1)
+                    return
+                relay_state['latest'] = None
+            try:
+                get_session().post(relay_url, data=payload, timeout=(2, 3))
+            except (requests.RequestException, OSError):
+                pass
+
+    uploader_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='cloud-relay')
     while True:
         with preview_condition:
-            if preview_sequence == last_sent_seq:
-                preview_condition.wait(timeout=0.35)
+            if preview_sequence == last_captured_seq:
+                preview_condition.wait(timeout=0.25)
             seq = preview_sequence
             jpeg = preview_frame
             fresh = bool(jpeg) and (time.monotonic() - preview_at <= 5.0)
-        if not fresh or seq == last_sent_seq:
+        if not fresh or seq == last_captured_seq:
             continue
-        elapsed = time.monotonic() - last_upload_at
-        if elapsed < 0.22:
-            time.sleep(0.22 - elapsed)
+        elapsed = time.monotonic() - last_dispatch_at
+        if elapsed < 0.075:
+            time.sleep(0.075 - elapsed)
+        last_captured_seq = seq
         try:
             arr = np.frombuffer(jpeg, dtype=np.uint8)
             frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
             if frame is None:
                 continue
             h, w = frame.shape[:2]
-            if w > 480:
-                new_h = max(1, int(h * (480.0 / w)))
-                frame = cv2.resize(frame, (480, new_h), interpolation=cv2.INTER_AREA)
-            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 62])
+            if w > 400:
+                new_h = max(1, int(h * (400.0 / w)))
+                frame = cv2.resize(frame, (400, new_h), interpolation=cv2.INTER_AREA)
+            ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 55])
             if not ok:
                 continue
             raw_bytes = encoded.tobytes()
-            if len(raw_bytes) > 85000:
-                ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 50])
+            if len(raw_bytes) > 65000:
+                ok, encoded = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 42])
                 if not ok:
                     continue
                 raw_bytes = encoded.tobytes()
-                if len(raw_bytes) > 85000:
+                if len(raw_bytes) > 65000:
                     continue
-            b64 = base64.b64encode(raw_bytes).decode('ascii')
-            res = session.post(API + '/station/preview-frame', json={'frame': b64}, timeout=(3, 5))
-            if res.ok:
-                last_sent_seq = seq
-                last_upload_at = time.monotonic()
-        except (requests.RequestException, cv2.error, ValueError, OSError):
+            last_dispatch_at = time.monotonic()
+            with relay_lock:
+                relay_state['latest'] = raw_bytes
+                if relay_state['inflight'] < 2:
+                    relay_state['inflight'] += 1
+                    uploader_pool.submit(upload_worker)
+        except (cv2.error, ValueError, OSError):
             pass
 
 

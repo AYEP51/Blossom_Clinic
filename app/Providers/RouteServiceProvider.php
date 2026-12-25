@@ -49,7 +49,9 @@ class RouteServiceProvider extends ServiceProvider
                 'auth/google/callback',
                 'auth/gmail-sender/callback',
                 'forgot-password',
-                'forgot-password/*'
+                'forgot-password/*',
+                'staff/station/camera-frame',
+                'staff/station/status'
             )) {
                 return Limit::none();
             }
@@ -88,6 +90,12 @@ class RouteServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by('pw-reset:'.$sessionKey.':'.$email)->response($friendly),
                 Limit::perMinute(40)->by('pw-reset-ip:'.($request->ip() ?: 'unknown'))->response($friendly),
             ];
+        });
+        RateLimiter::for('clinic-camera-stream', function (Request $request) {
+            return Limit::perMinute(1200)->by('cam-stream:'.($request->user()?->id ?: $request->ip()));
+        });
+        RateLimiter::for('clinic-station-status', function (Request $request) {
+            return Limit::perMinute(180)->by('station-status:'.($request->user()?->id ?: $request->ip()));
         });
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

@@ -613,4 +613,44 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
         ]);
         $this->assertTrue((new \App\Services\GoogleClinicMail())->connected());
     }
+
+    public function test_binary_jpeg_preview_relay_supports_etag_and_high_frequency_burst(): void
+    {
+        config(['services.clinic_scanner.token' => 'test-scanner-key-123']);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $jpeg = "\xFF\xD8\xFF\xE0" . str_repeat('A', 600) . "\xFF\xD9";
+        $framePath = storage_path('framework/cache/iot_station_1_preview.jpg');
+
+        try {
+            $this->call(
+                'POST',
+                '/api/clinic/station/preview-frame',
+                [],
+                [],
+                [],
+                [
+                    'HTTP_X_CLINIC_SCANNER_KEY' => 'test-scanner-key-123',
+                    'CONTENT_TYPE' => 'image/jpeg',
+                    'HTTP_ACCEPT' => 'application/json',
+                ],
+                $jpeg
+            )->assertOk()->assertJson(['ok' => true]);
+
+            $first = $this->actingAs($staff)->get(route('staff.station.camera.frame'));
+            $first->assertOk();
+            $etag = $first->headers->get('ETag');
+            $this->assertNotEmpty($etag);
+
+            // Rapid burst of 15 frame fetches must NOT trigger the 5/sec global clinic-browser 429 limiter.
+            for ($i = 0; $i < 15; $i++) {
+                $this->actingAs($staff)->get(route('staff.station.camera.frame'))->assertOk();
+            }
+
+            $this->actingAs($staff)
+                ->get(route('staff.station.camera.frame'), ['If-None-Match' => $etag])
+                ->assertStatus(304);
+        } finally {
+            @unlink($framePath);
+        }
+    }
 }

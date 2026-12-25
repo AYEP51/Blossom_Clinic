@@ -255,8 +255,10 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 }
 
 /* Crisp table row alignment & sleeker laptop proportions (camera/sensor behavior untouched) */
-.clinic-station .arrivals-table{border-collapse:collapse!important}
-.clinic-station .arrivals-table th,.clinic-station .arrivals-table td{vertical-align:middle!important}
+.clinic-station .arrivals-table{border-collapse:collapse!important;border-spacing:0!important}
+.clinic-station .arrivals-table th,.clinic-station .arrivals-table td{display:table-cell!important;vertical-align:middle!important}
+.clinic-station .arrivals-table tbody tr td{border-bottom:1px solid #f0dbe5!important}
+.clinic-station .arrivals-table tbody tr:last-child td{border-bottom:0!important}
 @media(min-width:769px){
     .clinic-station .station-header{padding:.52rem max(16px,2vw)!important}
     .clinic-station main{padding:.62rem max(16px,2vw)!important;max-width:1560px!important}

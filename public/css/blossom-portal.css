@@ -1294,8 +1294,7 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .appointment-summary-slim,
     .slot-window-grid,
     .fpx-bank-grid,
-    .doc-ach-strip,
-    .admin-inspector-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+    .doc-ach-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
     .slot-tile{padding:7px 8px!important;border-radius:11px!important;gap:3px}
     .slot-tile-head strong{font-size:.74rem}
     .slot-tile-pill{font-size:.6rem;padding:1px 5px}
@@ -2640,7 +2639,6 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 }
 
 /* 4. Crisp Inline Icon-Only Action Buttons Inside Data Tables & Toolbars */
-.clinic-portal .data-table td.action-bar,
 .clinic-portal .data-table td .action-bar{
     display:inline-flex!important;
     flex-wrap:nowrap!important;
@@ -2961,5 +2959,222 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     .clinic-portal .appointment-summary-slim strong{
         font-size:.74rem!important;
         line-height:1.22!important;
+    }
+}
+
+/* ========================================================================
+   FINAL TABLE DIVIDER LOCK, MOBILE QUEUE TIMELINE & ADMIN INSPECTOR CONTAINMENT
+   Fixes: stepped/broken action column lines (IMG_7689/7690/7692),
+          vertical text wrapping in Queue Timeline (IMG_7691),
+          clipped Admin Dashboard / Inspector cards on phone (IMG_7688).
+   ======================================================================== */
+.clinic-portal .data-table,
+.clinic-station .arrivals-table{
+    border-collapse:collapse!important;
+    border-spacing:0!important;
+    width:100%;
+}
+.clinic-portal .data-table th,
+.clinic-portal .data-table td,
+.clinic-portal td.action-bar,
+.clinic-portal td.row-actions,
+.clinic-portal td.expense-row-actions,
+.clinic-portal td.table-actions,
+.clinic-station .arrivals-table th,
+.clinic-station .arrivals-table td{
+    display:table-cell!important;
+    vertical-align:middle!important;
+}
+.clinic-portal .data-table tbody tr td{
+    border-bottom:1px solid #f0dbe5!important;
+}
+.clinic-portal .data-table tbody tr:last-child td{
+    border-bottom:0!important;
+}
+.clinic-portal .data-table td.action-bar,
+.clinic-portal .data-table td.row-actions,
+.clinic-portal .data-table td.expense-row-actions{
+    white-space:nowrap!important;
+}
+.clinic-portal .data-table td.action-bar>*,
+.clinic-portal .data-table td.row-actions>*,
+.clinic-portal .data-table td.expense-row-actions>*{
+    display:inline-flex!important;
+    align-items:center;
+    vertical-align:middle;
+    margin-right:4px;
+}
+.clinic-portal .data-table td.action-bar>:last-child,
+.clinic-portal .data-table td.row-actions>:last-child,
+.clinic-portal .data-table td.expense-row-actions>:last-child{
+    margin-right:0;
+}
+.clinic-portal .data-table td.action-bar form,
+.clinic-portal .data-table td.row-actions form{
+    display:inline-flex!important;
+    margin:0!important;
+}
+@media(min-width:768px){
+    .clinic-portal .timeline.timeline-slim .timeline-meta::before{
+        content:"· ";
+    }
+}
+@media(max-width:767px){
+    /* Slim 2-row Queue Timeline card on phone (zero vertical stacking) */
+    .clinic-portal .timeline.timeline-slim .timeline-item{
+        display:grid!important;
+        grid-template-columns:auto minmax(0,1fr)!important;
+        align-items:center!important;
+        gap:5px 8px!important;
+        padding:8px 10px!important;
+    }
+    .clinic-portal .timeline.timeline-slim .timeline-dot{
+        grid-column:1;
+        grid-row:1;
+        min-width:48px!important;
+        height:24px!important;
+        padding:0 8px!important;
+        font-size:.72rem!important;
+    }
+    .clinic-portal .timeline.timeline-slim .timeline-item>.status-pill{
+        grid-column:2;
+        grid-row:1;
+        justify-self:end;
+        max-width:100%;
+        white-space:nowrap!important;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        font-size:.62rem!important;
+        padding:2px 8px!important;
+    }
+    .clinic-portal .timeline.timeline-slim .timeline-copy{
+        grid-column:1/-1!important;
+        grid-row:2!important;
+        display:flex!important;
+        flex-wrap:wrap!important;
+        align-items:baseline!important;
+        justify-content:space-between!important;
+        gap:2px 8px!important;
+        min-width:0!important;
+        width:100%!important;
+    }
+    .clinic-portal .timeline.timeline-slim .timeline-doctor{
+        font-size:.78rem!important;
+        color:#2f1c28;
+        white-space:nowrap;
+    }
+    .clinic-portal .timeline.timeline-slim .timeline-meta{
+        font-size:.7rem!important;
+        white-space:nowrap;
+    }
+
+    /* Neat slim mini-list rows on phone (Doctor & Admin dashboards) */
+    .clinic-portal .doc-mini-row{
+        gap:6px!important;
+        padding:6px 8px!important;
+        align-items:center!important;
+    }
+    .clinic-portal .doc-mini-row>div{
+        flex:1 1 0;
+        min-width:0;
+    }
+    .clinic-portal .doc-mini-row strong,
+    .clinic-portal .doc-mini-row small{
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+    }
+    .clinic-portal .doc-mini-row .status-pill{
+        flex:0 0 auto;
+        white-space:nowrap!important;
+    }
+
+    /* Admin Dashboard & Deep-Dive Inspector mobile containment */
+    .clinic-portal .admin-inspector{
+        padding:8px!important;
+        overflow:hidden!important;
+        max-width:100%!important;
+    }
+    .clinic-portal .admin-inspector-grid{
+        display:grid!important;
+        grid-template-columns:minmax(0,1fr)!important;
+        gap:7px!important;
+        width:100%!important;
+    }
+    .clinic-portal .admin-inspector-card{
+        min-width:0!important;
+        max-width:100%!important;
+        width:100%!important;
+        overflow:hidden!important;
+        padding:8px 10px!important;
+        gap:3px!important;
+        box-sizing:border-box!important;
+    }
+    .clinic-portal .ai-card-title,
+    .clinic-portal .ai-sub-title{
+        white-space:normal!important;
+        overflow-wrap:break-word!important;
+        word-break:break-word!important;
+        font-size:.74rem!important;
+        line-height:1.25!important;
+    }
+    .clinic-portal .ai-kv{
+        display:flex!important;
+        align-items:baseline!important;
+        justify-content:space-between!important;
+        gap:8px!important;
+        min-width:0!important;
+        font-size:.72rem!important;
+        padding:3px 0!important;
+    }
+    .clinic-portal .ai-kv span{
+        white-space:normal!important;
+        min-width:0!important;
+        flex:1 1 auto!important;
+        overflow-wrap:break-word!important;
+        line-height:1.25!important;
+    }
+    .clinic-portal .ai-kv strong{
+        white-space:nowrap!important;
+        flex:0 0 auto!important;
+        text-align:right!important;
+        font-size:.72rem!important;
+    }
+    .clinic-portal .ai-doc-row{
+        min-width:0!important;
+        gap:8px!important;
+    }
+    .clinic-portal .ai-doc-row>div{
+        min-width:0!important;
+        flex:1 1 auto!important;
+    }
+    .clinic-portal .ai-doc-row strong,
+    .clinic-portal .ai-doc-row small{
+        overflow-wrap:break-word!important;
+        white-space:normal!important;
+    }
+    .clinic-portal .admin-dashboard .panel,
+    .clinic-portal .admin-dashboard .metric-card,
+    .clinic-portal .admin-dashboard .doc-flow-bar-row,
+    .clinic-portal .admin-dashboard .operations-bottom,
+    .clinic-portal .admin-dashboard .admin-consulting-list>div{
+        min-width:0!important;
+        max-width:100%!important;
+        overflow:hidden!important;
+    }
+    .clinic-portal .admin-dashboard .doc-recent-head{
+        flex-wrap:wrap!important;
+        gap:4px!important;
+    }
+    .clinic-portal .admin-dashboard .operations-bottom{
+        flex-wrap:wrap!important;
+        gap:6px!important;
+        font-size:.7rem!important;
+    }
+    .clinic-portal .admin-dashboard .print-range-inline{
+        gap:6px!important;
+    }
+    .clinic-portal .admin-dashboard .print-range-inline>*{
+        max-width:100%!important;
     }
 }

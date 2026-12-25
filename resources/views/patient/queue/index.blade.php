@@ -60,8 +60,8 @@
                     <div class="timeline-item">
                         <span class="timeline-dot">{{ $appointment->queue?->queue_number ?? '—' }}</span>
                         <div class="timeline-copy">
-                            <strong>{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong>
-                            <span class="muted">· {{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</span>
+                            <strong class="timeline-doctor">{{ $appointment->doctor?->doctor_name ?? 'Next available doctor' }}</strong>
+                            <span class="timeline-meta muted">{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</span>
                         </div>
                         <span class="status-pill pill-compact {{ $appointment->appointment_status === 'cancelled' || $appointment->missed_check_in_at ? 'warning' : ($appointment->appointment_status === 'completed' ? 'success' : '') }}">
                             @if ($appointment->appointment_status === 'cancelled' || $appointment->missed_check_in_at)

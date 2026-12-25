@@ -155,8 +155,8 @@ Route::middleware('auth')->prefix('staff')->name('staff.')->group(function () {
     Route::post('/profile/password/confirm', [\App\Http\Controllers\AccountSettingsController::class, 'confirmPasswordChangeCode'])->middleware('throttle:6,1')->name('profile.password.confirm');
     Route::post('/profile/password/forgot-code', [\App\Http\Controllers\AccountSettingsController::class, 'requestInlineForgotCode'])->middleware('throttle:3,1')->name('profile.password.forgot.send');
     Route::post('/profile/password/forgot-reset', [\App\Http\Controllers\AccountSettingsController::class, 'completeInlineForgotPassword'])->middleware('throttle:6,1')->name('profile.password.forgot.complete');
-    Route::get('/station/status', [\App\Http\Controllers\StaffStationController::class, 'status'])->name('station.status');
-    Route::get('/station/camera-frame', [\App\Http\Controllers\StaffStationController::class, 'cameraFrame'])->name('station.camera.frame');
+    Route::get('/station/status', [\App\Http\Controllers\StaffStationController::class, 'status'])->middleware('throttle:clinic-station-status')->name('station.status');
+    Route::get('/station/camera-frame', [\App\Http\Controllers\StaffStationController::class, 'cameraFrame'])->middleware('throttle:clinic-camera-stream')->name('station.camera.frame');
     Route::post('/station/camera/start', [\App\Http\Controllers\StaffStationController::class, 'startCamera'])->name('station.camera.start');
     Route::post('/station/camera/stop', [\App\Http\Controllers\StaffStationController::class, 'stopCamera'])->name('station.camera.stop');
     Route::post('/station/activate', [\App\Http\Controllers\StaffStationController::class, 'activate'])->name('station.activate');
