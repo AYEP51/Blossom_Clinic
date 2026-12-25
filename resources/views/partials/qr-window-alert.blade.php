@@ -20,25 +20,38 @@
                 ? 'Valid window opens in ' . ($diffHours ? "{$diffHours} hr " : '') . "{$remMinutes} min"
                 : 'Scan within ' . ($diffHours ? "{$diffHours} hr " : '') . "{$remMinutes} min (before {$deadline->format('h:i A')})");
     @endphp
-    <section class="slim-alert-ribbon is-amber" role="status">
-        <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
-        <div class="slim-alert-copy">
-            <strong>Arrive and scan before {{ $deadline->format('h:i A') }}</strong>
-            <span class="muted">· Slot {{ $pendingQrVisit->slotWindowLabel() }}</span>
+    <section class="slim-alert-ribbon is-amber is-structured" role="status">
+        <div class="slim-alert-top">
+            <div class="slim-alert-lead">
+                <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
+                <span class="status-pill pill-compact warning">QR Check-In Window</span>
+            </div>
+            <strong class="status-pill pill-compact warning" data-qr-countdown data-server-now="{{ $nowAtView->toIso8601String() }}" data-window-start="{{ $windowStart?->toIso8601String() ?? '' }}" data-window-end="{{ $deadline->toIso8601String() }}" data-slot-label="{{ $pendingQrVisit->slotWindowLabel() }}">{{ $countdownLabel }}</strong>
         </div>
-        <strong class="status-pill pill-compact warning" data-qr-countdown data-server-now="{{ $nowAtView->toIso8601String() }}" data-window-start="{{ $windowStart?->toIso8601String() ?? '' }}" data-window-end="{{ $deadline->toIso8601String() }}" data-slot-label="{{ $pendingQrVisit->slotWindowLabel() }}">{{ $countdownLabel }}</strong>
+        <div class="slim-alert-list">
+            <div class="slim-alert-row">
+                <strong>Arrive &amp; scan before {{ $deadline->format('h:i A') }}</strong>
+                <span class="muted">Slot {{ $pendingQrVisit->slotWindowLabel() }}</span>
+            </div>
+        </div>
     </section>
 @endif
 
 @if ($missedQrVisit)
-    <section class="slim-alert-ribbon is-rose" role="status">
-        <span class="slim-alert-icon"><i data-lucide="qr-code" aria-hidden="true"></i></span>
-        <div class="slim-alert-copy">
-            <span class="status-pill pill-compact warning">Cancelled · missed check-in</span>
-            <strong>Your earlier QR scan window ({{ $missedQrVisit->slotWindowLabel() }}) has expired</strong>
-            <span class="muted">· Deadline {{ $missedQrVisit->checkInDeadline()->format('h:i A') }}</span>
+    <section class="slim-alert-ribbon is-rose is-structured" role="status">
+        <div class="slim-alert-top">
+            <div class="slim-alert-lead">
+                <span class="slim-alert-icon"><i data-lucide="qr-code" aria-hidden="true"></i></span>
+                <span class="status-pill pill-compact warning">Cancelled · missed check-in</span>
+            </div>
+            <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus" aria-hidden="true"></i> Book Another Slot</a>
         </div>
-        <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}"><i data-lucide="calendar-plus" aria-hidden="true"></i> Book Another Slot</a>
+        <div class="slim-alert-list">
+            <div class="slim-alert-row">
+                <strong>Earlier QR window ({{ $missedQrVisit->slotWindowLabel() }}) expired</strong>
+                <span class="muted">Deadline {{ $missedQrVisit->checkInDeadline()->format('h:i A') }}</span>
+            </div>
+        </div>
     </section>
 @endif
 

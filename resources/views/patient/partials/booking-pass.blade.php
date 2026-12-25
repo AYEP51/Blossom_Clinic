@@ -10,10 +10,10 @@
             <h2>{{ $appointment->qrCode->status === 'active' ? 'Show this QR at Blossom Clinic' : 'Checked in · queue ready' }}</h2>
             <p class="muted">{{ $appointment->qrCode->status === 'active' ? 'Scan at clinic reception during your booked 2-hour slot window.' : 'Check-in confirmed. Follow your live visit stage below.' }}</p>
             <div class="booking-pass-details">
-                <span><strong>Slot Window</strong> {{ $appointment->appointment_date->format('M d, Y') }} · {{ $appointment->slotWindowLabel() }}</span>
-                <span class="booking-pass-queue-detail"><strong>Queue number</strong> <b data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</b></span>
+                <div class="booking-pass-row"><strong>Slot Window</strong><span>{{ $appointment->appointment_date->format('d M Y') }} · {{ $appointment->slotWindowLabel() }}</span></div>
+                <div class="booking-pass-row booking-pass-queue-detail"><strong>Queue Number</strong><span data-queue-number>{{ $appointment->queue->queue_number ?? 'Assigned at check-in' }}</span></div>
                 @if ($appointment->qrCode->status === 'active')
-                <span><strong>QR reference</strong> #{{ $appointment->qrCode->id }}</span>
+                <div class="booking-pass-row"><strong>QR Reference</strong><span>#{{ $appointment->qrCode->id }}</span></div>
                 @endif
             </div>
             @if ($appointment->qrCode->status === 'active')

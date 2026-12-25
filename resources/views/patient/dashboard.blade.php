@@ -90,19 +90,23 @@
         </section>
 
         @if (!empty($upcomingFollowUps) && $upcomingFollowUps->isNotEmpty())
-            <section class="slim-alert-ribbon is-followup" role="status" aria-label="Follow-Up Appointment Reminder">
-                <span class="slim-alert-icon"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
-                <div class="slim-alert-copy">
-                    <span class="status-pill pill-compact warning">Follow-Up Appointment Reminder</span>
+            <section class="slim-alert-ribbon is-followup is-structured" role="status" aria-label="Follow-Up Appointment Reminder">
+                <div class="slim-alert-top">
+                    <div class="slim-alert-lead">
+                        <span class="slim-alert-icon"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
+                        <span class="status-pill pill-compact warning">Follow-Up Appointment Reminder</span>
+                    </div>
+                    <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}">Book Follow-Up Slot</a>
+                </div>
+                <div class="slim-alert-list">
                     @foreach ($upcomingFollowUps as $followUpRecord)
                         @php($followDate = $followUpRecord->follow_up_date ?? $followUpRecord->follow_up_at)
-                        <span class="slim-alert-item">
-                            <strong>Follow-up on {{ $followDate->format('l, d M Y') }}</strong>
-                            <span class="muted">· {{ $followUpRecord->doctor?->doctor_name ?? 'Blossom Clinic Doctor' }} ({{ $followUpRecord->appointment?->serviceTypeLabel() ?? 'Consultation' }})</span>
-                        </span>
+                        <div class="slim-alert-row">
+                            <strong>{{ $followDate->format('l, d M Y') }}</strong>
+                            <span class="muted">{{ $followUpRecord->doctor?->doctor_name ?? 'Blossom Clinic Doctor' }} · {{ $followUpRecord->appointment?->serviceTypeLabel() ?? 'Consultation' }}</span>
+                        </div>
                     @endforeach
                 </div>
-                <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create') }}">Book Follow-Up Slot</a>
             </section>
         @endif
 

@@ -330,7 +330,7 @@
                     </div>
                     <div class="arrivals-table-wrap">
                         <table class="arrivals-table">
-                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Measurement (H / W / BMI)</th><th>Checkup Screening (VS · Blood · Urine · Eye)</th><th>Care / Doctor</th><th>Action</th></tr></thead>
+                            <thead><tr><th>Date &amp; Time</th><th>Queue</th><th>Patient</th><th>QR</th><th>Sensor</th><th>Height / Weight / BMI</th><th>Screening</th><th>Care / Doctor</th><th>Action</th></tr></thead>
                             <tbody id="checkup-arrivals"><tr><td colspan="9">No medical checkup bookings today.</td></tr></tbody>
                         </table>
                     </div>
