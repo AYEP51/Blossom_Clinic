@@ -865,4 +865,91 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_staff_can_view_and_edit_completed_earlier_slot_today_but_not_expired_waiting_or_after_hours(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 15:00:00', ClinicHours::TIMEZONE));
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Earlier Completed Patient',
+            'ic_number' => '960202-10-5566',
+            'phone_number' => '012-7776655',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // 1. Earlier 10:00-12:00 slot that was already completed today MUST remain selectable & editable before 10:30 PM.
+        $completedVisit = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'completed',
+            'height_cm' => 162.5,
+        ]);
+        ClinicQueue::create([
+            'appointment_id' => $completedVisit->id,
+            'queue_number' => 'A001',
+            'queue_status' => 'completed',
+            'check_in_time' => Carbon::parse('2031-02-05 10:05:00', ClinicHours::TIMEZONE),
+            'completed_at' => Carbon::parse('2031-02-05 10:45:00', ClinicHours::TIMEZONE),
+        ]);
+        AppointmentScreening::create([
+            'appointment_id' => $completedVisit->id,
+            'temperature_c' => 36.6,
+            'temperature_recorded_at' => now(),
+            'recorded_by' => $staff->id,
+        ]);
+
+        // 2. Untouched earlier 10:00-12:00 waiting visit MUST still return 409 (expired slot).
+        $expiredWaiting = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+        ]);
+        ClinicQueue::create([
+            'appointment_id' => $expiredWaiting->id,
+            'queue_number' => 'A002',
+            'queue_status' => 'waiting',
+            'check_in_time' => Carbon::parse('2031-02-05 10:10:00', ClinicHours::TIMEZONE),
+        ]);
+
+        $this->actingAs($staff)->postJson(route('staff.station.select'), [
+            'appointment_route_key' => $completedVisit->getRouteKey(),
+        ])->assertOk()->assertJsonPath('patient.appointment_id', $completedVisit->id);
+
+        $this->actingAs($staff)->postJson(url('/staff/appointments/' . $completedVisit->getRouteKey() . '/vital-signs'), [
+            'temperature_c' => 36.9,
+            'spo2_percent' => 98,
+            'blood_pressure_systolic' => 118,
+            'blood_pressure_diastolic' => 76,
+            'heart_rate_bpm' => 74,
+            'pulse_bpm' => 72,
+            'pain_score' => 1,
+            'temperature_status' => 'normal',
+            'vital_signs_status' => 'normal',
+        ])->assertOk();
+
+        $this->assertEquals(36.9, (float) $completedVisit->fresh()->screening->temperature_c);
+        $this->assertSame(98, (int) $completedVisit->fresh()->screening->spo2_percent);
+
+        $this->actingAs($staff)->postJson(route('staff.station.select'), [
+            'appointment_route_key' => $expiredWaiting->getRouteKey(),
+        ])->assertStatus(409);
+
+        // After 10:30 PM cutoff, even completed today visits are closed for editing.
+        $this->travelTo(Carbon::parse('2031-02-05 22:35:00', ClinicHours::TIMEZONE));
+        $this->actingAs($staff)->postJson(route('staff.station.select'), [
+            'appointment_route_key' => $completedVisit->getRouteKey(),
+        ])->assertStatus(409);
+
+        $this->travelBack();
+    }
 }

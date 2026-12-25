@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let previewVisible = false, previewFailed = false, previewReady = false, previewHiddenByStaff = false, retryTimer = null;
   let currentStatus = 'ready', scanActive = false, selectedSlotFilter = '', selectedSessionFilter = 'all', lastSlotWindows = [], lastAllBookings = [];
   let sensorRequestPending = false, localMeasurementStep = null, localStepAt = 0, currentAppointment = null, currentAppointmentKey = null, loadedFormAppointment = null;
-  let dismissedScreeningAppointmentId = null;
+  let dismissedScreeningAppointmentId = null, manualEditingAppointment = null, refreshSeq = 0;
   let audioCtx = null, soundEnabled = true, lastHandledScanEventId = null, previewAlive = null, toastTimer = null;
   let localBridgeReachable = localWebsite ? true : null, previewMode = null, cloudRelayTimer = null, cloudFrameAvailable = false;
   let liveStreamUrl = null, activeTunnelUrl = null, tunnelRetryCount = 0;
@@ -623,11 +623,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   watchPreview();
   async function refresh() {
+    const mySeq = ++refreshSeq;
     try {
       const response = await fetch(root.dataset.statusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
       if (!response.ok) throw new Error('Session unavailable. Refresh or sign in again.');
       const data = await response.json(), patient = data.patient;
-      if (currentAppointment !== patient?.appointment_id || currentStatus !== data.status) {
+      if (mySeq !== refreshSeq) return;
+      if (!manualEditingAppointment && (currentAppointment !== patient?.appointment_id || currentStatus !== data.status)) {
         if (currentAppointment !== patient?.appointment_id) {
           dismissedScreeningAppointmentId = null;
         }
@@ -691,20 +693,56 @@ document.addEventListener('DOMContentLoaded', () => {
       renderSlotStrip();
       renderSessionStrip();
       renderArrivalsTable();
-      el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
-      if (patient) {
-        value('patient-name', patient.name); value('queue-number', patient.queue_number);
-        value('appointment-id', '#' + patient.appointment_id);
-        value('patient-slot', patient.date_time_label || patient.slot_label || 'Today');
+      if (manualEditingAppointment) {
+        const latestMatch = (patient && patient.appointment_id === manualEditingAppointment.appointment_id)
+          ? patient
+          : lastAllBookings.find(v => v.appointment_id === manualEditingAppointment.appointment_id);
+        if (latestMatch) {
+          manualEditingAppointment = {
+            ...manualEditingAppointment,
+            height_cm: latestMatch.height_cm,
+            height_source: latestMatch.height_source,
+            prototype_demo_height_cm: latestMatch.prototype_demo_height_cm,
+            weight_kg: latestMatch.weight_kg,
+            bmi: latestMatch.bmi,
+            screening: latestMatch.screening || manualEditingAppointment.screening || {},
+            slot_label: latestMatch.slot_label || latestMatch.slot || manualEditingAppointment.slot_label,
+            date_time_label: latestMatch.date_time_label || manualEditingAppointment.date_time_label,
+            queue_number: latestMatch.queue_number || latestMatch.queue || manualEditingAppointment.queue_number,
+          };
+        }
+        const editDemoHeight = (data.sensor_online && data.height_prototype_mode && patient?.appointment_id === manualEditingAppointment.appointment_id)
+          ? data.prototype_demo_height_cm
+          : (manualEditingAppointment.prototype_demo_height_cm ?? null);
+        el('patient-empty').hidden = true;
+        el('patient-details').hidden = false;
+        value('patient-name', manualEditingAppointment.name);
+        value('queue-number', manualEditingAppointment.queue_number);
+        value('appointment-id', '#' + manualEditingAppointment.appointment_id);
+        value('patient-slot', manualEditingAppointment.date_time_label || manualEditingAppointment.slot_label || 'Today');
         const typeEl = el('patient-service-type');
-        typeEl.textContent = patient.service_type_label || 'Outpatient';
-        typeEl.className = 'visit-type-pill ' + (patient.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
-        value('height', patient.height_cm ?? demoHeight); value('weight', patient.weight_kg); value('bmi', patient.bmi);
-        renderScreeningPanel(patient);
+        typeEl.textContent = manualEditingAppointment.service_type_label || 'Outpatient';
+        typeEl.className = 'visit-type-pill ' + (manualEditingAppointment.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
+        value('height', manualEditingAppointment.height_cm ?? editDemoHeight);
+        value('weight', manualEditingAppointment.weight_kg);
+        value('bmi', manualEditingAppointment.bmi);
+        renderScreeningPanel(manualEditingAppointment, false);
       } else {
-        ['height','weight','bmi'].forEach(id => value(id, null));
-        loadedFormAppointment = null;
-        renderScreeningPanel(null);
+        el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
+        if (patient) {
+          value('patient-name', patient.name); value('queue-number', patient.queue_number);
+          value('appointment-id', '#' + patient.appointment_id);
+          value('patient-slot', patient.date_time_label || patient.slot_label || 'Today');
+          const typeEl = el('patient-service-type');
+          typeEl.textContent = patient.service_type_label || 'Outpatient';
+          typeEl.className = 'visit-type-pill ' + (patient.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
+          value('height', patient.height_cm ?? demoHeight); value('weight', patient.weight_kg); value('bmi', patient.bmi);
+          renderScreeningPanel(patient);
+        } else {
+          ['height','weight','bmi'].forEach(id => value(id, null));
+          loadedFormAppointment = null;
+          renderScreeningPanel(null);
+        }
       }
       // Let staff arm the measurement after a valid QR even if USB is
       // reconnecting; the bridge will save the reading when it returns.
@@ -825,10 +863,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const screenBtn = document.createElement('button');
       screenBtn.type = 'button';
       screenBtn.className = 'resume-patient';
-      screenBtn.textContent = (currentAppointment === visit.appointment_id && dismissedScreeningAppointmentId !== visit.appointment_id)
+      screenBtn.textContent = ((manualEditingAppointment?.appointment_id === visit.appointment_id) || (currentAppointment === visit.appointment_id && dismissedScreeningAppointmentId !== visit.appointment_id))
         ? 'Editing'
         : (hasSaved ? 'View / Edit' : (sensorMissing ? 'Select / Sensor' : 'Screen'));
       screenBtn.addEventListener('click', async () => {
+        refreshSeq += 1;
         dismissedScreeningAppointmentId = null;
         const snapshot = {
           name: visit.name,
@@ -848,6 +887,7 @@ document.addEventListener('DOMContentLoaded', () => {
           bmi: visit.bmi,
           screening: visit.screening || {},
         };
+        manualEditingAppointment = snapshot;
         currentAppointment = snapshot.appointment_id;
         currentAppointmentKey = snapshot.appointment_route_key || null;
         el('patient-empty').hidden = true;
@@ -863,6 +903,7 @@ document.addEventListener('DOMContentLoaded', () => {
         value('weight', snapshot.weight_kg);
         value('bmi', snapshot.bmi);
         renderScreeningPanel(snapshot, true);
+        renderArrivalsTable();
         el('screening-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         try {
@@ -872,12 +913,14 @@ document.addEventListener('DOMContentLoaded', () => {
             body: JSON.stringify({ appointment_route_key: visit.appointment_route_key, appointment_id: visit.appointment_id }),
           });
           const data = await response.json();
+          if (manualEditingAppointment?.appointment_id !== snapshot.appointment_id) return;
           if (!response.ok) throw new Error(data.message || 'Unable to load patient.');
           message(data.message);
           if (data.patient) {
+            manualEditingAppointment = data.patient;
             currentAppointment = data.patient.appointment_id;
             currentAppointmentKey = data.patient.appointment_route_key || currentAppointmentKey;
-            renderScreeningPanel(data.patient, true);
+            renderScreeningPanel(data.patient, loadedFormAppointment !== data.patient.appointment_id);
           }
           await refresh();
         } catch (error) {
@@ -1124,14 +1167,16 @@ document.addEventListener('DOMContentLoaded', () => {
   el('form-vital-signs')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!currentAppointment && !currentAppointmentKey) return;
+    refreshSeq += 1;
     const savedAppointmentId = currentAppointment;
-    const prevDismissed = dismissedScreeningAppointmentId;
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
     const routeKey = currentAppointmentKey || currentAppointment;
     const url = `${root.dataset.screeningBaseUrl}/${routeKey}/vital-signs`;
-    dismissedScreeningAppointmentId = savedAppointmentId;
     const ok = await action(url, payload, { queueOffline: true, queueLabel: 'Vital Signs & Screening' });
     if (ok) {
+      refreshSeq += 1;
+      manualEditingAppointment = null;
+      dismissedScreeningAppointmentId = savedAppointmentId;
       loadedFormAppointment = null;
       const wrap = el('screening-forms-wrap');
       const gate = el('screening-sensor-gate');
@@ -1141,21 +1186,23 @@ document.addEventListener('DOMContentLoaded', () => {
         el('screening-guidance').textContent = 'Vital signs saved and form closed. Tap View / Edit on any patient below to reopen.';
       }
       await refresh();
-    } else {
-      dismissedScreeningAppointmentId = prevDismissed;
     }
   });
   el('cancel-vital-signs-btn')?.addEventListener('click', () => {
-    dismissedScreeningAppointmentId = currentAppointment;
+    refreshSeq += 1;
+    const cancelledAppointmentId = manualEditingAppointment?.appointment_id ?? currentAppointment;
+    manualEditingAppointment = null;
+    dismissedScreeningAppointmentId = cancelledAppointmentId;
+    loadedFormAppointment = null;
+    el('form-vital-signs')?.reset();
     const wrap = el('screening-forms-wrap');
     const gate = el('screening-sensor-gate');
     if (wrap) wrap.hidden = true;
     if (gate) gate.hidden = true;
-    loadedFormAppointment = null;
     if (el('screening-guidance')) {
-      el('screening-guidance').textContent = 'Form closed. Tap View / Edit or Screen on any patient below to reopen.';
+      el('screening-guidance').textContent = 'Edit cancelled. No changes were saved. Tap View / Edit or Screen on any patient below to reopen.';
     }
-    message('Form closed.');
+    message('Edit cancelled. No changes were saved.');
     renderArrivalsTable();
   });
   async function action(url, body = null, options = {}) {
@@ -1205,7 +1252,13 @@ document.addEventListener('DOMContentLoaded', () => {
     el('activate-label').textContent = currentStatus === 'measuring' ? 'Sensors active' : currentStatus === 'done' ? 'Measurement saved' : 'Activate sensors';
     el('activate-sensors').disabled = ['measuring', 'done'].includes(currentStatus) || !currentAppointment;
   });
-  el('reset-station').addEventListener('click', () => action(root.dataset.resetUrl));
+  el('reset-station').addEventListener('click', () => {
+    refreshSeq += 1;
+    manualEditingAppointment = null;
+    dismissedScreeningAppointmentId = null;
+    loadedFormAppointment = null;
+    action(root.dataset.resetUrl);
+  });
   async function poll() {
     if (!document.hidden) {
       await flushOfflineQueue();

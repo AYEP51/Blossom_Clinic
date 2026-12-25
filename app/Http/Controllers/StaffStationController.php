@@ -297,12 +297,13 @@ class StaffStationController extends Controller
                 && $appointment->appointment_status !== 'cancelled', 409,
                 'Only checked-in patients for today can be loaded into screening.');
 
-            $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
-            if (! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30))) {
+            $isActiveOrCompletedToday = in_array($appointment->queue?->queue_status, ['called', 'in_consultation', 'completed'], true)
+                || in_array($appointment->appointment_status, ['in_consultation', 'payment_required', 'completed'], true);
+            if (! $isActiveOrCompletedToday && $klNow->gte($appointment->checkInDeadline()->addMinutes(30))) {
                 abort(409, 'This visit slot has ended (30 min past close). Editing is closed for expired slots.');
             }
 
-            if (ClinicHours::isGraceWindow()) {
+            if (ClinicHours::isGraceWindow() && ! $isActiveOrCompletedToday) {
                 abort_unless($appointment->resolvedSlotWindow() === '20:00-22:00', 409,
                     'After 10:00 PM, only 8:00 PM – 10:00 PM slot patients may be completed.');
             }
@@ -332,9 +333,10 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
         $klNow = ClinicHours::now();
-        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        $isActiveOrCompletedToday = in_array($appointment->queue?->queue_status, ['called', 'in_consultation', 'completed'], true)
+            || in_array($appointment->appointment_status, ['in_consultation', 'payment_required', 'completed'], true);
         abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
-        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
+        abort_if(! $isActiveOrCompletedToday && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
 
         $allowedSteps = $appointment->isMedicalCheckup()
             ? ['temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
@@ -472,9 +474,10 @@ class StaffStationController extends Controller
         abort_unless($request->user()->role === 'staff', 403);
         abort_unless(ClinicHours::isOperationsOpen(), 409, 'Clinic operations are closed (10:30 PM – 8:00 AM). Operations resume at 8:00 AM.');
         $klNow = ClinicHours::now();
-        $isActiveConsult = in_array($appointment->queue?->queue_status, ['called', 'in_consultation'], true);
+        $isActiveOrCompletedToday = in_array($appointment->queue?->queue_status, ['called', 'in_consultation', 'completed'], true)
+            || in_array($appointment->appointment_status, ['in_consultation', 'payment_required', 'completed'], true);
         abort_unless($appointment->appointment_date->toDateString() === $klNow->toDateString() && $appointment->appointment_status !== 'cancelled', 409, 'Cannot edit screening for a past or cancelled visit.');
-        abort_if(! $isActiveConsult && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
+        abort_if(! $isActiveOrCompletedToday && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
 
         $existing = $appointment->screening;
 
