@@ -1,4 +1,4 @@
-@if ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+@if ($appointment->appointment_status !== 'completed' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
     <section class="panel booking-pass {{ $appointment->qrCode->status === 'checked_in' ? 'booking-pass-checked-in' : '' }}" data-queue-live-url="{{ route('patient.queue.live', $appointment) }}" data-qr-status="{{ $appointment->qrCode->status }}">
         <div class="booking-pass-copy">
             @if ($appointment->queue->queue_number)

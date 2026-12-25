@@ -21,36 +21,36 @@
         ];
     @endphp
     <div class="grid">
-        <section class="panel panel-slim">
-            <div class="panel-title">
-                <div>
-                    <h2>Medical Checkup Journey (11 Stages)</h2>
-                    <span class="muted">Queue B001+ · Comprehensive Screening Flow</span>
-                </div>
-                <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create', ['service_type' => 'medical_checkup']) }}">
-                    <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Medical Checkup
-                </a>
-            </div>
-            <div class="mini-flow-strip is-eleven" aria-label="Medical checkup 11-stage flow">
-                @foreach ($checkupIcons as $idx => [$icon, $label])
-                    @php
-                        $stepState = ($activeVisit && isset($progress['steps'][$idx]['state']))
-                            ? $progress['steps'][$idx]['state']
-                            : 'pending';
-                        $stateCls = $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : 'is-pending');
-                    @endphp
-                    <div class="mini-flow-node {{ $stateCls }}">
-                        <span class="mini-flow-circle"><i data-lucide="{{ $icon }}" aria-hidden="true"></i></span>
-                        <span>{{ $label }}</span>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="mini-flow-connector {{ $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : '') }}" aria-hidden="true"></span>
-                    @endif
-                @endforeach
-            </div>
-        </section>
-
         @if ($activeVisit && $progress)
+            <section class="panel panel-slim">
+                <div class="panel-title">
+                    <div>
+                        <h2>Medical Checkup Journey (11 Stages)</h2>
+                        <span class="muted">Queue B001+ · Comprehensive Screening Flow</span>
+                    </div>
+                    <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create', ['service_type' => 'medical_checkup']) }}">
+                        <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Medical Checkup
+                    </a>
+                </div>
+                <div class="mini-flow-strip is-eleven" aria-label="Medical checkup 11-stage flow">
+                    @foreach ($checkupIcons as $idx => [$icon, $label])
+                        @php
+                            $stepState = isset($progress['steps'][$idx]['state'])
+                                ? $progress['steps'][$idx]['state']
+                                : 'pending';
+                            $stateCls = $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : 'is-pending');
+                        @endphp
+                        <div class="mini-flow-node {{ $stateCls }}">
+                            <span class="mini-flow-circle"><i data-lucide="{{ $icon }}" aria-hidden="true"></i></span>
+                            <span>{{ $label }}</span>
+                        </div>
+                        @if (! $loop->last)
+                            <span class="mini-flow-connector {{ $stepState === 'done' ? 'is-done' : ($stepState === 'active' ? 'is-active' : '') }}" aria-hidden="true"></span>
+                        @endif
+                    @endforeach
+                </div>
+            </section>
+
             @include('partials.qr-window-alert', ['pendingVisit' => $activeVisit, 'missedVisit' => null])
             @include('patient.partials.booking-pass', ['appointment' => $activeVisit])
             @include('patient.queue.tracker', ['appointment' => $activeVisit, 'progress' => $progress])
@@ -117,17 +117,19 @@
                     </table>
                 </div>
             </section>
-        @else
-            <section class="slim-alert-ribbon is-rose">
-                <span class="slim-alert-icon"><i data-lucide="info" aria-hidden="true"></i></span>
-                <div class="slim-alert-copy"><span class="muted">No active Medical Checkup today. Book an open 2-hour slot to begin your screening journey.</span></div>
-            </section>
         @endif
 
         <section class="panel panel-slim">
             <div class="panel-title">
-                <h2>Medical Checkup History</h2>
-                <span class="status-pill pill-compact">{{ $appointments->count() }} {{ $appointments->count() === 1 ? 'visit' : 'visits' }}</span>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <h2 style="margin:0;">Medical Checkup History</h2>
+                    <span class="status-pill pill-compact">{{ $appointments->count() }} {{ $appointments->count() === 1 ? 'visit' : 'visits' }}</span>
+                </div>
+                @if (! ($activeVisit && $progress))
+                    <a class="btn btn-primary btn-small" href="{{ route('patient.appointments.create', ['service_type' => 'medical_checkup']) }}">
+                        <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Medical Checkup
+                    </a>
+                @endif
             </div>
             <form class="search-form search-bar-wide" method="GET" action="{{ route('patient.medical-checkup') }}">
                 <div class="search-input-wrap">
@@ -199,7 +201,7 @@
                                         <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $appointment) }}">Pay</a>
                                     @elseif ($appointment->medicalRecord)
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.records.report', $appointment->medicalRecord) }}">Report</a>
-                                    @elseif ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+                                    @elseif ($appointment->appointment_status !== 'completed' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                                         <a class="btn btn-secondary btn-small" href="{{ route('patient.queue.status', $appointment) }}">QR &amp; Status</a>
                                     @else
                                         <span class="muted">—</span>

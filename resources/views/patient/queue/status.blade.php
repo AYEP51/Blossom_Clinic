@@ -6,7 +6,9 @@
 
 @section('content')
     <div class="grid">
-        @include('patient.queue.tracker', ['appointment' => $appointment, 'progress' => $progress])
+        @if ($appointment->appointment_status !== 'completed')
+            @include('patient.queue.tracker', ['appointment' => $appointment, 'progress' => $progress])
+        @endif
 
         @include('partials.qr-window-alert', [
             'pendingVisit' => $appointment->appointment_status === 'awaiting_qr_scan' ? $appointment : null,

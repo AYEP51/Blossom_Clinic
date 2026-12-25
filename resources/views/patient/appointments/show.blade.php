@@ -20,7 +20,7 @@
                     @elseif ($appointment->payment?->payment_status === 'paid')
                         <a class="btn btn-secondary btn-icon-only" href="{{ route('patient.payments.receipt', $appointment->payment) }}" title="Print Receipt" aria-label="Print Receipt"><i data-lucide="printer" aria-hidden="true"></i></a>
                     @endif
-                    @if ($appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
+                    @if ($appointment->appointment_status !== 'completed' && $appointment->queue && in_array($appointment->qrCode?->status, ['active', 'checked_in'], true))
                         <a class="btn btn-secondary btn-compact" href="{{ route('patient.queue.status', $appointment) }}"><i data-lucide="qr-code" aria-hidden="true"></i> QR &amp; Status</a>
                     @endif
                     @if ($appointment->medicalRecord)

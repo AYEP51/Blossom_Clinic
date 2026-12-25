@@ -18,71 +18,44 @@
     <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}">
         @csrf
 
-        <section class="panel">
+        <section class="panel panel-slim booking-vertical-panel">
             <div class="panel-title">
-                <h2>Book Appointment &amp; Symptom Pre-Check</h2>
-                <span class="status-pill">{{ count($availableWindows ?? []) }} / {{ count($slotWindows ?? []) }} time windows open</span>
-            </div>
-            <div class="stepper" style="--steps:3">
-                <div class="step active">1. Visit Type &amp; Symptoms</div>
-                <div class="step active">2. Independent 2-Hour Slot (10 Max)</div>
-                <div class="step">3. Receive your booking QR</div>
-            </div>
-
-            <div class="two-column booking-columns">
-                <div class="grid">
-                    <div class="field">
-                        <label for="service_type">Visit Type</label>
-                        <select id="service_type" name="service_type" required>
-                            @if ($outpatientBookingOpen ?? true)
-                                <option value="outpatient" @selected(($selectedServiceType ?? 'outpatient') === 'outpatient')>Outpatient Consultation</option>
-                            @endif
-                            <option value="medical_checkup" @selected(($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false))>Medical Checkup (Full Screening)</option>
-                        </select>
-                        <p class="muted" id="serviceFlowPreview"></p>
-                    </div>
-
-                    <div>
-                        <h3>Symptom / Visit Selection</h3>
-                        <div class="symptom-grid">
-                            @foreach ($symptoms as $symptom)
-                                <label class="symptom-option">
-                                    <input type="checkbox" name="symptom_details[]" value="{{ $symptom }}" @checked(in_array($symptom, old('symptom_details', ['Fever'])))>
-                                    <span>{{ $symptom }}</span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="field">
-                        <label for="reason">Reason / Notes</label>
-                        <textarea id="reason" name="reason" placeholder="Consultation or checkup purpose">{{ old('reason') }}</textarea>
-                    </div>
+                <div>
+                    <h2>Book Appointment &amp; Symptom Pre-Check</h2>
+                    <span class="muted">Monday to Saturday · 8:00 AM – 10:00 PM · Independent 2-hour windows</span>
                 </div>
+                <span class="status-pill pill-compact">{{ count($availableWindows ?? []) }} / {{ count($slotWindows ?? []) }} time windows open</span>
+            </div>
+            <div class="stepper booking-stepper-slim" style="--steps:3">
+                <div class="step active">1. Visit Type &amp; Date</div>
+                <div class="step active">2. 2-Hour Slot (10 Max)</div>
+                <div class="step">3. Symptoms &amp; QR</div>
+            </div>
 
-                <aside class="grid">
-                    <div class="panel">
-                        <div class="panel-title">
-                            <h3>Doctor Assignment</h3>
-                        </div>
-                        <h2>Assigned by Queue</h2>
-                        <p class="muted">Room 1 to Room 4 · First Come, First Served</p>
-                        <p>The first available doctor handles either your Outpatient consultation or Medical Checkup report once clinic screening is complete.</p>
-                    </div>
-
-                    <div class="panel">
-                        <div class="panel-title">
-                            <h3>Independent 2-Hour Booking Windows</h3>
-                            <span class="status-pill">10 Patients / Slot</span>
-                        </div>
-                        <div class="form-grid">
-                            <div class="field">
-                                <label for="appointment_date">Visit Date</label>
+            <div class="kv-table-wrap booking-section-block">
+                <table class="kv-table">
+                    <tbody>
+                        <tr class="kv-section-row">
+                            <th colspan="4">1. Visit Details &amp; Doctor Assignment</th>
+                        </tr>
+                        <tr>
+                            <th><label for="service_type">Visit Type</label></th>
+                            <td>
+                                <select id="service_type" name="service_type" required>
+                                    @if ($outpatientBookingOpen ?? true)
+                                        <option value="outpatient" @selected(($selectedServiceType ?? 'outpatient') === 'outpatient')>Outpatient Consultation</option>
+                                    @endif
+                                    <option value="medical_checkup" @selected(($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false))>Medical Checkup (Full Screening)</option>
+                                </select>
+                            </td>
+                            <th><label for="appointment_date">Visit Date</label></th>
+                            <td>
                                 <input id="appointment_date" name="appointment_date" type="date" value="{{ old('appointment_date', $selectedDate ?? $today) }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" required>
-                                <p class="muted">Monday to Saturday · 8:00 AM – 10:00 PM. Each window is tracked separately.</p>
-                            </div>
-                            <div class="field">
-                                <label for="slot_window">Available 2-hour slot</label>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="slot_window">Available 2-Hour Slot</label></th>
+                            <td>
                                 <select id="slot_window" class="booking-slot-select" name="slot_window" required aria-describedby="slotWindowHelp">
                                     <option value="">Choose an open 2-hour slot</option>
                                     @foreach (($availableWindows ?? []) as $window)
@@ -91,68 +64,109 @@
                                         </option>
                                     @endforeach
                                 </select>
-                                <p class="muted" id="slotWindowHelp">Booking one window only counts toward that slot. Other 2-hour windows remain independently open up to 10 patients each.</p>
-                            </div>
-                        </div>
+                            </td>
+                            <th>Doctor Assignment</th>
+                            <td>
+                                <strong>Assigned by Queue</strong> · <span class="muted">Room 1–4, FCFS</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="booking-flow-preview" id="serviceFlowPreview"></p>
 
-                        @if ($selectedDateIsSunday ?? false)
-                            <div class="status-pill warning" style="margin-top:10px;">Clinic is closed on Sundays. Please pick a Monday–Saturday date above.</div>
-                        @elseif (!empty($slotWindows))
-                            <p class="muted" id="slotTileReadout" style="margin:10px 0 6px;font-weight:600;color:#7a1f4a;">Tap any open time window card below to select it:</p>
-                            <div class="slot-window-grid" role="group" aria-label="2-hour time slot windows">
-                                @foreach ($slotWindows as $window)
-                                    @php
-                                        $pct = (int) min(100, round(($window['booked'] / max(1, $window['capacity'])) * 100));
-                                        $isOldSelected = old('slot_window') === $window['key'];
-                                    @endphp
-                                    <button
-                                        type="button"
-                                        class="slot-tile {{ $window['is_available'] ? 'is-open' : 'is-closed' }} {{ $isOldSelected ? 'is-selected' : '' }}"
-                                        data-slot-tile="{{ $window['key'] }}"
-                                        data-slot-label="{{ $window['label'] }}"
-                                        data-slot-remaining="{{ $window['remaining'] }}"
-                                        @disabled(! $window['is_available'])
-                                    >
-                                        <div class="slot-tile-head">
-                                            <strong>{{ $window['label'] }}</strong>
-                                            <span class="slot-tile-pill">
-                                                @if ($window['is_full'])
-                                                    Closed (10/10 Full)
-                                                @elseif ($window['is_past'])
-                                                    Closed (Ended)
-                                                @elseif (! $window['is_available'])
-                                                    Closed
-                                                @else
-                                                    {{ $window['remaining'] }}/10 left
-                                                @endif
-                                            </span>
-                                        </div>
-                                        <span class="slot-tile-meta">
-                                            {{ $window['booked'] }}/{{ $window['capacity'] }} booked
-                                        </span>
-                                        <span class="slot-meter" aria-hidden="true"><span class="slot-meter-fill" style="width:{{ $pct }}%"></span></span>
-                                    </button>
-                                @endforeach
-                            </div>
-                        @endif
-
-                        {{-- Hidden compatibility control for legacy arrival-time tests without cluttering patient booking UI. --}}
-                        @if ($outpatientBookingOpen ?? true)
-                            <div hidden aria-hidden="true">
-                                <select id="appointment_time" class="booking-slot-select" name="appointment_time">
-                                    <option value="">Use selected 2-hour window</option>
-                                    @foreach ($timeSlots as $slot)
-                                        <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        @endif
+            <div class="booking-section-block">
+                <div class="booking-section-head">
+                    <h3>2. Choose a 2-Hour Time Window</h3>
+                    <span class="status-pill pill-compact">Max 10 Patients / Slot</span>
+                </div>
+                <span class="muted" id="slotWindowHelp" style="display:block;font-size:.7rem;margin-bottom:6px;">Each window is tracked independently — booking one slot does not affect other windows.</span>
+                @if ($selectedDateIsSunday ?? false)
+                    <div class="status-pill warning">Clinic is closed on Sundays. Please pick a Monday–Saturday date above.</div>
+                @elseif (!empty($slotWindows))
+                    <p class="booking-slot-readout" id="slotTileReadout">Tap any open time window card below to select it:</p>
+                    <div class="slot-window-grid booking-slot-grid-slim" role="group" aria-label="2-hour time slot windows">
+                        @foreach ($slotWindows as $window)
+                            @php
+                                $pct = (int) min(100, round(($window['booked'] / max(1, $window['capacity'])) * 100));
+                                $isOldSelected = old('slot_window') === $window['key'];
+                            @endphp
+                            <button
+                                type="button"
+                                class="slot-tile {{ $window['is_available'] ? 'is-open' : 'is-closed' }} {{ $isOldSelected ? 'is-selected' : '' }}"
+                                data-slot-tile="{{ $window['key'] }}"
+                                data-slot-label="{{ $window['label'] }}"
+                                data-slot-remaining="{{ $window['remaining'] }}"
+                                @disabled(! $window['is_available'])
+                            >
+                                <div class="slot-tile-head">
+                                    <strong>{{ $window['label'] }}</strong>
+                                    <span class="slot-tile-pill">
+                                        @if ($window['is_full'])
+                                            Closed (10/10 Full)
+                                        @elseif ($window['is_past'])
+                                            Closed (Ended)
+                                        @elseif (! $window['is_available'])
+                                            Closed
+                                        @else
+                                            {{ $window['remaining'] }}/10 left
+                                        @endif
+                                    </span>
+                                </div>
+                                <span class="slot-tile-meta">
+                                    {{ $window['booked'] }}/{{ $window['capacity'] }} booked
+                                </span>
+                                <span class="slot-meter" aria-hidden="true"><span class="slot-meter-fill" style="width:{{ $pct }}%"></span></span>
+                            </button>
+                        @endforeach
                     </div>
-                </aside>
+                @endif
+
+                {{-- Hidden compatibility control for legacy arrival-time tests without cluttering patient booking UI. --}}
+                @if ($outpatientBookingOpen ?? true)
+                    <div hidden aria-hidden="true">
+                        <select id="appointment_time" class="booking-slot-select" name="appointment_time">
+                            <option value="">Use selected 2-hour window</option>
+                            @foreach ($timeSlots as $slot)
+                                <option value="{{ $slot }}" @selected(old('appointment_time') === $slot)>{{ $slot }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+            </div>
+
+            <div class="booking-section-block">
+                <div class="booking-section-head">
+                    <h3>3. Symptom / Visit Selection</h3>
+                    <span class="muted" style="font-size:.7rem;">Select at least 1 symptom or checkup reason</span>
+                </div>
+                <div class="symptom-grid booking-symptom-grid-slim">
+                    @foreach ($symptoms as $symptom)
+                        <label class="symptom-option">
+                            <input type="checkbox" name="symptom_details[]" value="{{ $symptom }}" @checked(in_array($symptom, old('symptom_details', ['Fever'])))>
+                            <span>{{ $symptom }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="kv-table-wrap" style="margin-top:8px;">
+                    <table class="kv-table">
+                        <tbody>
+                            <tr>
+                                <th><label for="reason">Reason / Notes</label></th>
+                                <td colspan="3">
+                                    <textarea id="reason" name="reason" rows="2" placeholder="Consultation or checkup purpose (optional)">{{ old('reason') }}</textarea>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('patient.appointments.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </section>
-
-        <button class="btn btn-primary" type="submit"><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
     </form>
 
     <section class="panel" id="booking-closed-notice" hidden role="status"><h2>Bookings are closed</h2><p>Please return on the next clinic day from 8:00 AM (Malaysia time).</p></section>

@@ -7,14 +7,14 @@
 @section('content')
     @php
         $dynamicSteps = $journeyProgress['steps'] ?? [];
-        $currentStage = 'Booking';
+        $currentStage = $journeyAppointment ? 'Booking' : 'Ready';
         foreach ($dynamicSteps as $step) {
             if (($step['state'] ?? null) === 'active') {
                 $currentStage = $step['title'];
                 break;
             }
         }
-        if (($journeyProgress['endState'] ?? null) === 'done') {
+        if ($journeyAppointment && ($journeyProgress['endState'] ?? null) === 'done') {
             $currentStage = 'Complete';
         }
         $firstName = \Illuminate\Support\Str::before(auth()->user()->preferredDisplayName(), ' ');
@@ -116,7 +116,7 @@
             @include('patient.queue.tracker', ['appointment' => $journeyAppointment, 'progress' => $journeyProgress])
         @endif
 
-        @include('partials.visit-vitals', ['vitalsAppointment' => $journeyAppointment, 'vitalsTitle' => 'Health Snapshot', 'showLabStatus' => true])
+        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitalsAppointment ?? $journeyAppointment, 'vitalsTitle' => 'Health Snapshot', 'showLabStatus' => true])
 
         @if ($activeAppointment)
             @include('patient.partials.booking-pass', ['appointment' => $activeAppointment])

@@ -44,8 +44,10 @@ class PatientController extends Controller
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
         $activeQueue = $activeAppointment?->queue;
         $missedAppointment = $appointments->first(fn ($appointment) => $appointment->missed_check_in_at?->isToday());
-        $journeyAppointment = $activeAppointment ?? $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
-            && $appointment->appointment_status === 'completed');
+        $journeyAppointment = $activeAppointment;
+        $latestVitalsAppointment = $activeAppointment ?? $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
+            && $appointment->appointment_status === 'completed'
+            && $appointment->payment?->payment_status !== 'paid');
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
         $upcomingFollowUps = $patient->medicalRecords()
             ->with(['doctor', 'appointment'])
@@ -68,6 +70,7 @@ class PatientController extends Controller
             'activeQueue' => $activeQueue,
             'missedAppointment' => $missedAppointment,
             'journeyAppointment' => $journeyAppointment,
+            'latestVitalsAppointment' => $latestVitalsAppointment,
             'journeyProgress' => $journeyProgress,
             'upcomingFollowUps' => $upcomingFollowUps,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
@@ -301,7 +304,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
         $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
-            && $appointment->appointment_status !== 'cancelled');
+            && ! in_array($appointment->appointment_status, ['completed', 'cancelled'], true));
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -328,7 +331,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
         $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
-            && $appointment->appointment_status !== 'cancelled');
+            && ! in_array($appointment->appointment_status, ['completed', 'cancelled'], true));
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -503,8 +506,6 @@ class PatientController extends Controller
         $appointments = $query->orderByDesc('appointment_date')->orderByDesc('appointment_time')->orderByDesc('id')->get();
         $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
-        $activeAppointment ??= $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
-            && $appointment->appointment_status === 'completed');
         $activeQueue = $activeAppointment?->queue;
         $progress = $activeAppointment ? QueueProgress::build($activeAppointment) : null;
 

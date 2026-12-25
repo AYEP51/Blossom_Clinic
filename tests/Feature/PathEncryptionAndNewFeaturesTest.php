@@ -1149,4 +1149,152 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             $this->actingAs($admin)->get($url)->assertOk()->assertSee('kv-table', false);
         }
     }
+
+    public function test_patient_booking_vertical_layout_and_completed_flows_auto_hide(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 10:30:00', ClinicHours::TIMEZONE));
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'email' => 'doc.flowhide@gmail.com', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr. Flow Hide',
+            'specialization' => 'General Medicine',
+            'phone_number' => '012-3004099',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pt.flowhide@gmail.com', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient Flow Hide',
+            'ic_number' => '960606-10-6677',
+            'phone_number' => '012-3004088',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // Vertical booking layout (no right-aside two-column split).
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('booking-vertical-panel', false)
+            ->assertDontSee('two-column booking-columns', false);
+
+        $outpatient = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+            'symptom_details' => ['Fever'],
+        ]);
+        $outpatient->queue()->create([
+            'queue_number' => 'A001',
+            'queue_status' => 'waiting',
+            'room' => 'Room 1',
+            'check_in_time' => now(),
+        ]);
+        $outpatient->qrCode()->create([
+            'patient_id' => $patient->id,
+            'qr_code' => 'BC-ACTIVE-OUTPATIENT-1',
+            'status' => 'checked_in',
+        ]);
+
+        $checkup = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '12:00:00',
+            'slot_window' => '12:00-14:00',
+            'service_type' => 'medical_checkup',
+            'appointment_status' => 'waiting',
+            'symptom_details' => ['Fatigue'],
+        ]);
+        $checkup->queue()->create([
+            'queue_number' => 'B002',
+            'queue_status' => 'waiting',
+            'room' => 'Room 1',
+            'check_in_time' => now(),
+        ]);
+        $checkup->qrCode()->create([
+            'patient_id' => $patient->id,
+            'qr_code' => 'BC-ACTIVE-CHECKUP-2',
+            'status' => 'checked_in',
+        ]);
+
+        // Active visits STILL show journey strip and big queue pass.
+        $this->actingAs($patientUser)->get(route('patient.outpatient'))
+            ->assertOk()
+            ->assertSee('Outpatient Consultation Journey')
+            ->assertSee('Your queue number', false)
+            ->assertSee('A001');
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertSee('Medical Checkup Journey (11 Stages)')
+            ->assertSee('Your queue number', false)
+            ->assertSee('B002');
+        $this->actingAs($patientUser)->get(route('patient.queue.index'))
+            ->assertOk()
+            ->assertSee('Live Queue Status')
+            ->assertSee('Your care journey');
+
+        // Mark both completed & paid -> flows and big queue cards auto-hide everywhere, lists remain.
+        foreach ([$outpatient, $checkup] as $visit) {
+            $visit->update(['appointment_status' => 'completed']);
+            $visit->queue()->update(['queue_status' => 'completed', 'completed_at' => now()]);
+            \App\Models\MedicalRecord::create([
+                'appointment_id' => $visit->id,
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'diagnosis' => 'Completed Check',
+                'treatment' => 'Rest',
+                'consultation_fee' => 80.00,
+                'record_date' => today(),
+            ]);
+            Payment::create([
+                'appointment_id' => $visit->id,
+                'payment_amount' => 80.00,
+                'payment_method' => 'FPX Online Banking',
+                'payment_status' => 'paid',
+                'payment_date' => now(),
+            ]);
+        }
+
+        $this->actingAs($patientUser)->get(route('patient.outpatient'))
+            ->assertOk()
+            ->assertDontSee('Outpatient Consultation Journey')
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('booking-pass', false)
+            ->assertSee('Outpatient Visit History')
+            ->assertSee('Book Outpatient');
+
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertDontSee('Medical Checkup Journey (11 Stages)')
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('booking-pass', false)
+            ->assertSee('Medical Checkup History')
+            ->assertSee('Book Medical Checkup');
+
+        $this->actingAs($patientUser)->get(route('patient.queue.index'))
+            ->assertOk()
+            ->assertDontSee('Live Queue Status')
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('booking-pass', false)
+            ->assertSee('Queue Timeline')
+            ->assertSee('Book Appointment');
+
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('booking-pass', false)
+            ->assertSee('Recent Visits');
+
+        $this->actingAs($patientUser)->get(route('patient.queue.status', $outpatient))
+            ->assertOk()
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('booking-pass', false);
+
+        $this->travelBack();
+    }
 }
