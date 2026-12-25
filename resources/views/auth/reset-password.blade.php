@@ -9,17 +9,11 @@
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
             <div>
                 <h1>Create New Password</h1>
-                <p class="subtitle">Step 3 of 3 · Set a strong new password</p>
+                <p class="subtitle">Set a strong new password for your account</p>
             </div>
         </div>
 
         <a class="auth-home-link" href="{{ route('login') }}"><i data-lucide="arrow-left"></i> Back to Sign In</a>
-
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;font-size:.66rem;font-weight:700;text-align:center;">
-            <span style="padding:4px;border-radius:999px;background:#ecfdf5;border:1px solid #86efac;color:#166534;">1. Gmail ✓</span>
-            <span style="padding:4px;border-radius:999px;background:#ecfdf5;border:1px solid #86efac;color:#166534;">2. Code ✓</span>
-            <span style="padding:4px;border-radius:999px;background:#e11d74;color:#fff;">3. Password</span>
-        </div>
 
         @if (session('status'))
             <div class="alert-toast success" style="margin-bottom:12px;">

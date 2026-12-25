@@ -533,6 +533,14 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertSee('Back to Sign In')
             ->assertSee(route('login'), false);
 
+        // Standalone forgot-password page must not display flow highlight badges.
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertDontSee('1. Gmail')
+            ->assertDontSee('2. Code')
+            ->assertDontSee('3. Password')
+            ->assertDontSee('Step 1 of 3');
+
         // Non-Gmail email rejected with friendly popup error.
         $this->post(route('password.email'), ['email' => 'fake@yahoo.com'])
             ->assertRedirect()
@@ -545,15 +553,64 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertSessionHasErrors('email');
         $this->assertStringContainsString('not registered', session('errors')->first('email'));
 
-        // Valid registered Gmail works smoothly even on repeated submits (no raw 429 crash page).
+        // Valid registered Gmail works smoothly, never leaks the code on screen, and has no step bar.
         $user = User::factory()->create(['role' => 'patient', 'email' => 'forgot.ok@gmail.com', 'password' => 'OldPass@123']);
-        $this->mock(\App\Services\GoogleClinicMail::class, function ($mock) {
-            $mock->shouldReceive('send')->andReturnNull();
+        $capturedCode = null;
+        $this->mock(\App\Services\GoogleClinicMail::class, function ($mock) use (&$capturedCode) {
+            $mock->shouldReceive('send')->andReturnUsing(function ($to, $subject, $body) use (&$capturedCode) {
+                if (preg_match('/code is (\d{6})/', $body, $m)) {
+                    $capturedCode = $m[1];
+                }
+            });
         });
 
         for ($i = 0; $i < 4; $i++) {
             $this->post(route('password.email'), ['email' => $user->email])
-                ->assertRedirect(route('password.verify'));
+                ->assertRedirect(route('password.verify'))
+                ->assertSessionMissing('local_verification_code');
         }
+
+        $this->assertNotNull($capturedCode);
+        $this->get(route('password.verify'))
+            ->assertOk()
+            ->assertDontSee('1. Gmail')
+            ->assertDontSee('Step 2 of 3')
+            ->assertDontSee($capturedCode);
+
+        // When Gmail delivery fails, delete the token and never leak a fallback code on screen.
+        $this->mock(\App\Services\GoogleClinicMail::class, function ($mock) {
+            $mock->shouldReceive('send')->andThrow(new \RuntimeException('Mail disconnected'));
+        });
+
+        $this->post(route('password.email'), ['email' => $user->email])
+            ->assertRedirect()
+            ->assertSessionHasErrors('email')
+            ->assertSessionMissing('local_verification_code');
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+    }
+
+    public function test_google_clinic_mail_persists_encrypted_token_in_database(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        config(['services.gmail.from' => 'arifhaziq5155@gmail.com']);
+
+        $mail = new \App\Services\GoogleClinicMail();
+        $this->assertFalse($mail->connected());
+
+        $mail->save([
+            'access_token' => 'fake-access-token',
+            'refresh_token' => 'fake-refresh-token',
+            'expires_in' => 3600,
+        ]);
+
+        // Delete local file to prove DB persistence alone keeps Gmail connected.
+        \Illuminate\Support\Facades\Storage::disk('local')->delete('private/gmail-sender.enc');
+
+        $this->assertDatabaseHas('clinic_mail_tokens', [
+            'provider' => 'gmail_sender',
+            'sender_email' => 'arifhaziq5155@gmail.com',
+        ]);
+        $this->assertTrue((new \App\Services\GoogleClinicMail())->connected());
     }
 }

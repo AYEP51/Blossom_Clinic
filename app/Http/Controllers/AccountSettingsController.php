@@ -81,21 +81,15 @@ class AccountSettingsController extends Controller {
   ]);
 
   $code = (string) random_int(100000, 999999);
-  $deliveredByMail = false;
   try {
    $mail->send(
     $request->user()->email,
     'Blossom Clinic Password Verification Code',
     "Your Blossom Clinic password change verification code is {$code}. It expires in 10 minutes."
    );
-   $deliveredByMail = true;
   } catch (\Throwable $e) {
-   // Fall back cleanly to on-screen clinic session notice when Gmail sender is disconnected locally.
-  }
-
-  $allowDemoFallback = app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
-  if (! $deliveredByMail && ! $allowDemoFallback) {
-   return back()->withErrors(['password' => 'Email delivery is unavailable. Please contact the clinic administrator.']);
+   report($e);
+   return back()->withErrors(['password' => 'Unable to send the verification code to your Gmail right now. Please contact the clinic administrator.']);
   }
 
   session([
@@ -107,11 +101,7 @@ class AccountSettingsController extends Controller {
    ],
   ]);
 
-  $status = $deliveredByMail
-   ? 'Verification code sent to ' . $request->user()->email . '. Enter the 6-digit code below to save your new password.'
-   : 'Verification code generated for ' . $request->user()->email . '. Enter code ' . $code . ' below to save your new password.';
-
-  return back()->with('status', $status)->with('pw_change_demo_code', $deliveredByMail ? null : $code);
+  return back()->with('status', 'Verification code sent to ' . $request->user()->email . '. Enter the 6-digit code below to save your new password.');
  }
 
  public function confirmPasswordChangeCode(Request $request)
@@ -152,22 +142,16 @@ class AccountSettingsController extends Controller {
   }
 
   $code = (string) random_int(100000, 999999);
-  $deliveredByMail = false;
   try {
    $mail->send(
     $user->email,
     'Blossom Clinic Password Reset Code',
     "Your password reset code is {$code}. It expires in 15 minutes."
    );
-   $deliveredByMail = true;
   } catch (\Throwable $e) {
-   // Fall back cleanly when clinic Gmail is unavailable locally/FYP.
-  }
-
-  $allowDemoFallback = app()->environment(['local', 'testing']) || config('deployment.mode') === 'fyp';
-  if (! $deliveredByMail && ! $allowDemoFallback) {
+   report($e);
    DB::table('password_reset_tokens')->where('email', $user->email)->delete();
-   return back()->withErrors(['password' => 'Email delivery is unavailable. Please contact the clinic administrator.']);
+   return back()->withErrors(['password' => 'Unable to send the verification code to your Gmail right now. Please contact the clinic administrator.']);
   }
 
   DB::table('password_reset_tokens')->updateOrInsert(
@@ -179,11 +163,8 @@ class AccountSettingsController extends Controller {
    'inline_forgot_open_' . $user->id => true,
    'inline_forgot_attempts_' . $user->id => 0,
   ]);
-  $status = $deliveredByMail
-   ? 'Reset code sent to ' . $user->email . '. Enter it below with your new password.'
-   : 'Reset code generated for ' . $user->email . ' (Demo code: ' . $code . '). Enter it below with your new password.';
 
-  return back()->with('status', $status)->with('inline_forgot_demo_code', $deliveredByMail ? null : $code);
+  return back()->with('status', 'Reset code sent to ' . $user->email . '. Enter it below with your new password.');
  }
 
  public function completeInlineForgotPassword(Request $request)

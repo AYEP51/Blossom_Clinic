@@ -192,14 +192,11 @@
                         </div>
                     </form>
 
-                    @if ($hasPendingPwCode || session('pw_change_demo_code') || $errors->has('verification_code'))
+                    @if ($hasPendingPwCode || $errors->has('verification_code'))
                         <div class="settings-section-divider"></div>
                         <form class="form-stack" method="POST" action="{{ $pwConfirmRoute }}" style="padding:14px;border-radius:14px;border:1px solid #86efac;background:#f4fbf6;">
                             @csrf
-                            <h3 style="margin:0 0 6px;color:#14532d;font-size:.92rem;">Step 2 · Enter 6-Digit Email Verification Code</h3>
-                            @if (session('pw_change_demo_code'))
-                                <p class="muted" style="margin:0 0 8px;">Local verification code: <strong>{{ session('pw_change_demo_code') }}</strong></p>
-                            @endif
+                            <h3 style="margin:0 0 6px;color:#14532d;font-size:.92rem;">Enter 6-Digit Email Verification Code</h3>
                             <div class="form-grid">
                                 <div class="field">
                                     <label for="sec_verification_code">6-Digit Verification Code</label>
@@ -222,10 +219,6 @@
                             @csrf
                             <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="send" aria-hidden="true"></i> Send 6-Digit Reset Code</button>
                         </form>
-
-                        @if (session('inline_forgot_demo_code'))
-                            <p class="muted" style="margin:0 0 8px;">Reset code: <strong>{{ session('inline_forgot_demo_code') }}</strong></p>
-                        @endif
 
                         <form class="form-stack" method="POST" action="{{ $forgotCompleteRoute }}">
                             @csrf

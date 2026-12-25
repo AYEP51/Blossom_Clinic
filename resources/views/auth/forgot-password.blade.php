@@ -9,17 +9,11 @@
             <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
             <div>
                 <h1>Reset Password</h1>
-                <p class="subtitle">Step 1 of 3 · Verify your registered Google Gmail</p>
+                <p class="subtitle">Enter your registered Google Gmail address</p>
             </div>
         </div>
 
         <a class="auth-home-link" href="{{ route('login') }}"><i data-lucide="arrow-left"></i> Back to Sign In</a>
-
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px;font-size:.66rem;font-weight:700;text-align:center;">
-            <span style="padding:4px;border-radius:999px;background:#e11d74;color:#fff;">1. Gmail</span>
-            <span style="padding:4px;border-radius:999px;background:#fff4f9;border:1px solid #efd5e2;color:#7c5669;">2. Code</span>
-            <span style="padding:4px;border-radius:999px;background:#fff4f9;border:1px solid #efd5e2;color:#7c5669;">3. Password</span>
-        </div>
 
         @if (session('status'))
             <div class="alert-toast info" style="margin-bottom:12px;">
