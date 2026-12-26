@@ -1902,4 +1902,191 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
         $this->assertStringContainsString('.clinic-portal select.fpx-bank-select', $css);
         $this->travelBack();
     }
+
+    public function test_admin_marking_pending_payment_paid_completes_visit_and_hides_care_journey(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin', 'name' => 'Clinic Admin', 'password' => 'Test-login@123']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Settle',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456555',
+            'email' => $doctorUser->email,
+            'room' => 'Room 5',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Admin Paid Patient',
+            'ic_number' => '960101109911',
+            'phone_number' => '0123456556',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appt = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '14:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'symptom_details' => ['Fever'],
+            'reason' => 'Follow up',
+            'appointment_status' => 'payment_required',
+        ]);
+        $queue = ClinicQueue::create([
+            'appointment_id' => $appt->id,
+            'queue_number' => 'A055',
+            'queue_status' => 'in_consultation',
+            'check_in_time' => now()->subMinutes(20),
+            'called_at' => now()->subMinutes(10),
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $appt->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Viral Fever',
+            'treatment' => 'Fluids and rest',
+            'consultation_fee' => 45.00,
+            'record_date' => '2031-02-05',
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appt->id,
+            'payment_amount' => 45.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-ADM-01',
+            'payment_status' => 'pending',
+        ]);
+
+        // Before admin update, Care Journey is visible.
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertSee('Your care journey');
+
+        // Admin flips payment status from pending to paid.
+        $this->actingAs($admin)->put(route('admin.payments.update', $payment), [
+            'payment_amount' => '45.00',
+            'payment_method' => 'Cash',
+            'payment_status' => 'paid',
+        ])->assertRedirect(route('admin.payments.show', $payment));
+
+        $appt->refresh();
+        $queue->refresh();
+        $payment->refresh();
+
+        $this->assertSame('paid', $payment->payment_status);
+        $this->assertSame('completed', $appt->appointment_status);
+        $this->assertSame('completed', $queue->queue_status);
+        $this->assertNull($appt->active_slot_key);
+
+        // Care Journey disappears immediately on Dashboard, Outpatient & My Queue.
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Your care journey');
+
+        $this->actingAs($patientUser)->get(route('patient.outpatient'))
+            ->assertOk()
+            ->assertDontSee('Outpatient Consultation Journey');
+
+        $this->actingAs($patientUser)->get(route('patient.queue.index'))
+            ->assertOk()
+            ->assertDontSee('Your care journey');
+
+        $this->travelBack();
+    }
+
+    public function test_patient_dashboard_latest_clinical_summary_hides_missing_metrics_and_merges_across_visits(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-10 10:00:00', ClinicHours::TIMEZONE));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Merged Summary Patient',
+            'ic_number' => '970202104433',
+            'phone_number' => '0123456771',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // 1. Fresh patient with zero recordings: no "Awaiting" filler chips.
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertSee('No data yet')
+            ->assertSee('No clinical measurements recorded yet.')
+            ->assertDontSee('Blood Result')
+            ->assertDontSee('Urine Result')
+            ->assertDontSee('>Awaiting<', false);
+
+        // 2. Older completed Medical Checkup with all 6 metrics (incl. Blood & Urine).
+        $checkup = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-01',
+            'appointment_time' => '09:00',
+            'slot_window' => '08:00-10:00',
+            'service_type' => 'medical_checkup',
+            'height_cm' => 165.0,
+            'height_source' => 'measured',
+            'weight_kg' => 60.0,
+            'bmi' => 22.04,
+            'vitals_recorded_at' => Carbon::parse('2031-02-01 09:20:00', ClinicHours::TIMEZONE),
+            'appointment_status' => 'completed',
+        ]);
+        AppointmentScreening::create([
+            'appointment_id' => $checkup->id,
+            'temperature_c' => 36.6,
+            'temperature_recorded_at' => Carbon::parse('2031-02-01 09:25:00', ClinicHours::TIMEZONE),
+            'temperature_status' => 'normal',
+            'blood_fbc_result' => 'FBC-SECRET-14.0',
+            'blood_test_recorded_at' => Carbon::parse('2031-02-01 09:30:00', ClinicHours::TIMEZONE),
+            'blood_test_status' => 'normal',
+            'urine_result' => 'URINE-SECRET-TRACE',
+            'urine_recorded_at' => Carbon::parse('2031-02-01 09:35:00', ClinicHours::TIMEZONE),
+            'urine_test_status' => 'abnormal',
+        ]);
+
+        // 3. Newer Outpatient visit updating ONLY Height, Weight, BMI & Temp (no Blood/Urine).
+        $outpatient = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-10',
+            'appointment_time' => '09:00',
+            'slot_window' => '08:00-10:00',
+            'service_type' => 'outpatient',
+            'height_cm' => 166.0,
+            'height_source' => 'measured',
+            'weight_kg' => 62.5,
+            'bmi' => 22.68,
+            'vitals_recorded_at' => Carbon::parse('2031-02-10 09:15:00', ClinicHours::TIMEZONE),
+            'appointment_status' => 'completed',
+        ]);
+        AppointmentScreening::create([
+            'appointment_id' => $outpatient->id,
+            'temperature_c' => 37.9,
+            'temperature_recorded_at' => Carbon::parse('2031-02-10 09:20:00', ClinicHours::TIMEZONE),
+            'temperature_status' => 'abnormal',
+        ]);
+
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertSee('166 cm')
+            ->assertSee('62.5 kg')
+            ->assertSee('22.68')
+            ->assertSee('37.9 °C')
+            ->assertSee('Outpatient · 10 Feb 2031')
+            ->assertSee('Blood Result')
+            ->assertSee('Urine Result')
+            ->assertSee('Complete · Normal')
+            ->assertSee('Abnormal · Complete')
+            ->assertSee('Medical Checkup · 01 Feb 2031')
+            ->assertDontSee('165 cm')
+            ->assertDontSee('60.0 kg')
+            ->assertDontSee('36.6 °C')
+            ->assertDontSee('FBC-SECRET-14.0')
+            ->assertDontSee('URINE-SECRET-TRACE');
+
+        $this->travelBack();
+    }
 }

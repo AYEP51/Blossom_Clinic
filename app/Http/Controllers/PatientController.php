@@ -40,14 +40,14 @@ class PatientController extends Controller
             ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
 
-        $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
-            && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeAppointment = $appointments->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: true));
         $activeQueue = $activeAppointment?->queue;
         $missedAppointment = $appointments->first(fn ($appointment) => $appointment->missed_check_in_at?->isToday());
         $journeyAppointment = $activeAppointment;
         $latestVitalsAppointment = $activeAppointment ?? $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
             && $appointment->appointment_status === 'completed'
             && $appointment->payment?->payment_status !== 'paid');
+        $latestClinicalSummary = $this->buildLatestClinicalSummary($appointments);
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
         $upcomingFollowUps = $patient->medicalRecords()
             ->with(['doctor', 'appointment'])
@@ -71,6 +71,7 @@ class PatientController extends Controller
             'missedAppointment' => $missedAppointment,
             'journeyAppointment' => $journeyAppointment,
             'latestVitalsAppointment' => $latestVitalsAppointment,
+            'latestClinicalSummary' => $latestClinicalSummary,
             'journeyProgress' => $journeyProgress,
             'upcomingFollowUps' => $upcomingFollowUps,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
@@ -318,8 +319,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
-            && ! in_array($appointment->appointment_status, ['completed', 'cancelled'], true));
+        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: false));
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -345,8 +345,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $appointment->appointment_date->gte(today())
-            && ! in_array($appointment->appointment_status, ['completed', 'cancelled'], true));
+        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: false));
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -519,8 +518,7 @@ class PatientController extends Controller
         $query = $patient->appointments()->with(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
         $this->applyAppointmentSearch($query, $search);
         $appointments = $query->orderByDesc('appointment_date')->orderByDesc('appointment_time')->orderByDesc('id')->get();
-        $activeAppointment = $appointments->first(fn ($appointment) => $appointment->appointment_date->isToday()
-            && ! in_array($appointment->appointment_status, ['completed', 'cancelled']));
+        $activeAppointment = $appointments->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: true));
         $activeQueue = $activeAppointment?->queue;
         $progress = $activeAppointment ? QueueProgress::build($activeAppointment) : null;
 
@@ -724,6 +722,78 @@ class PatientController extends Controller
         abort_unless($user && $user->role === 'patient' && $user->patient, 403);
 
         return $user->patient;
+    }
+
+    private function isActiveVisit(Appointment $appointment, bool $todayOnly = true): bool
+    {
+        $dateOk = $todayOnly
+            ? $appointment->appointment_date->isToday()
+            : $appointment->appointment_date->gte(today());
+
+        if (! $dateOk) {
+            return false;
+        }
+
+        if (in_array($appointment->appointment_status, ['completed', 'cancelled'], true)) {
+            return false;
+        }
+
+        if ($appointment->medicalRecord && $appointment->payment?->payment_status === 'paid') {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Merge each clinical metric independently across the patient's newest non-cancelled visits
+     * so an Outpatient visit refreshes Height/Weight/BMI/Temp without wiping prior Medical Checkup labs.
+     */
+    private function buildLatestClinicalSummary($appointments): array
+    {
+        $eligible = $appointments->filter(fn (Appointment $a) => $a->appointment_status !== 'cancelled');
+        $sourceLabel = fn (Appointment $a): string => $a->serviceTypeLabel() . ' · ' . $a->appointment_date->format('d M Y');
+
+        $heightAppt = $eligible->first(fn (Appointment $a) => $a->height_cm !== null || $a->prototype_demo_height_cm !== null);
+        $weightAppt = $eligible->first(fn (Appointment $a) => $a->weight_kg !== null);
+        $bmiAppt = $eligible->first(fn (Appointment $a) => $a->bmi !== null);
+        $tempAppt = $eligible->first(fn (Appointment $a) => $a->screening?->temperature_c !== null);
+        $bloodAppt = $eligible->first(fn (Appointment $a) => $a->screening && $a->screening->hasBloodTest());
+        $urineAppt = $eligible->first(fn (Appointment $a) => $a->screening && $a->screening->hasUrineTest());
+
+        $bloodBadge = $bloodAppt?->screening?->patientPanelBadge('blood_test');
+        $urineBadge = $urineAppt?->screening?->patientPanelBadge('urine_test');
+
+        return [
+            'height' => $heightAppt ? [
+                'value' => $heightAppt->height_cm !== null
+                    ? $heightAppt->displayHeight()
+                    : $heightAppt->prototype_demo_height_cm . ' cm',
+                'source' => $sourceLabel($heightAppt),
+            ] : null,
+            'weight' => $weightAppt ? [
+                'value' => number_format((float) $weightAppt->weight_kg, 1) . ' kg',
+                'source' => $sourceLabel($weightAppt),
+            ] : null,
+            'bmi' => $bmiAppt ? [
+                'value' => (string) $bmiAppt->bmi,
+                'source' => $sourceLabel($bmiAppt),
+            ] : null,
+            'temp' => $tempAppt ? [
+                'value' => number_format((float) $tempAppt->screening->temperature_c, 1) . ' °C',
+                'source' => $sourceLabel($tempAppt),
+            ] : null,
+            'blood' => ($bloodAppt && $bloodBadge) ? [
+                'label' => $bloodBadge['label'],
+                'tone' => $bloodBadge['tone'],
+                'source' => $sourceLabel($bloodAppt),
+            ] : null,
+            'urine' => ($urineAppt && $urineBadge) ? [
+                'label' => $urineBadge['label'],
+                'tone' => $urineBadge['tone'],
+                'source' => $sourceLabel($urineAppt),
+            ] : null,
+        ];
     }
 
     private function authorizePatientAppointment(Appointment $appointment): void

@@ -414,7 +414,7 @@ motion.add('(prefers-reduced-motion: reduce)', () => {
     track.appendChild(afterFrag);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const speedPxPerFrame = 0.65; // smoothly drifts rightward (ke kanan)
+    const speedPxPerFrame = 0.65; // Advances smoothly in sequence 01 -> 02 -> ... -> 10 -> 01
     let gap = 20;
     let stepW = 360;
     let loopW = stepW * count;
@@ -567,7 +567,7 @@ motion.add('(prefers-reduced-motion: reduce)', () => {
     let rafId = null;
     const tick = () => {
         if (!reducedMotion && !isHovered && !isFocused && !isDragging && !isTweening) {
-            offset += speedPxPerFrame; // Auto-slide smoothly to the right (ke kanan)
+            offset -= speedPxPerFrame; // Sequence flows forward: 01 -> 02 -> ... -> 10 -> 01
             render();
         }
         rafId = window.requestAnimationFrame(tick);

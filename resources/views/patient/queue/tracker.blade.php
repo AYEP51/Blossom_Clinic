@@ -110,6 +110,18 @@
                                 document.querySelectorAll('[data-current-stage]').forEach((node) => {
                                     node.textContent = complete ? 'Complete' : (activeStage || 'Booking');
                                 });
+                                if (complete) {
+                                    tracker.style.transition = 'opacity .35s ease';
+                                    tracker.style.opacity = '0';
+                                    window.setTimeout(() => {
+                                        tracker.remove();
+                                        const path = window.location.pathname;
+                                        if (/\/patient\/(dashboard|outpatient|medical-checkup|queue)(\/)?$/.test(path)) {
+                                            window.location.reload();
+                                        }
+                                    }, 380);
+                                    return;
+                                }
                                 if (window.lucide) window.lucide.createIcons();
                             }
                         } catch (_) {

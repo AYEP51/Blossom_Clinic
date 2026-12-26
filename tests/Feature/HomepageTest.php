@@ -46,9 +46,15 @@ class HomepageTest extends TestCase
             ->assertDontSee('videos/blossom-clinic-film.mp4')
             ->assertSee('clinic-gallery-shell')
             ->assertSee('clinic-gallery-card')
+            ->assertDontSee('Auto-sliding')
+            ->assertSee('doctor-card')
             ->assertSee('images/homepage/gallery-building.jpg')
             ->assertSee('images/homepage/gallery-qr-checkin.jpg')
             ->assertSee('images/homepage/gallery-iot-sensor.jpg')
+            ->assertSee('images/homepage/gallery-vital-signs.jpg')
+            ->assertSee('images/homepage/gallery-blood-test.jpg')
+            ->assertSee('images/homepage/gallery-urine-test.jpg')
+            ->assertSee('images/homepage/gallery-eye-test.jpg')
             ->assertSee('images/homepage/gallery-treatment-room.jpg')
             ->assertSee('images/homepage/gallery-consultation.jpg')
             ->assertSee('images/homepage/gallery-payment.jpg')
@@ -59,15 +65,18 @@ class HomepageTest extends TestCase
 
         $this->assertSame(1, substr_count((string) $response->getContent(), 'blossom-care-team-cutout.png'));
 
-        // Login page renders its dedicated background video; Register page stays untouched.
+        // Login page uses the crisp static ambulance/clinic photo with gentle falling petals (no video).
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('login-bg-video')
-            ->assertSee('videos/blossom-login-bg.mp4');
+            ->assertSee('login-bg-scene-layer')
+            ->assertSee('images/blossom-login-video-poster.jpg')
+            ->assertSee('login-petal')
+            ->assertDontSee('login-bg-video')
+            ->assertDontSee('blossom-login-bg.mp4');
 
         $this->get(route('register'))
             ->assertOk()
-            ->assertDontSee('login-bg-video');
+            ->assertDontSee('login-bg-scene-layer');
     }
 
     public function test_visitor_can_submit_homepage_feedback_and_see_comment_listed(): void

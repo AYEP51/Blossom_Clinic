@@ -1,20 +1,20 @@
-/* Login-only full-viewport cinema background video (Blossom Clinic hospital, moving ambulance & blossoms) */
+/* Login-only crisp static Blossom Clinic + ambulance photo background with gentle falling petals */
 .clinic-portal.auth-page {
     position: relative;
     overflow-x: clip;
     background: #f9edf2 !important;
 }
 
-.login-bg-video-layer {
+.login-bg-scene-layer {
     position: fixed;
     inset: 0;
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
-    background: #f9edf2 url('/images/blossom-login-video-poster.jpg') center / cover no-repeat;
+    background: #f9edf2;
 }
 
-.login-bg-video {
+.login-bg-photo {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -25,18 +25,69 @@
     filter: saturate(1.04) brightness(1.02);
 }
 
-.login-bg-video-scrim {
+.login-bg-scrim {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(255, 245, 249, .34) 0%, rgba(250, 224, 236, .26) 55%, rgba(235, 198, 216, .42) 100%);
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(255, 245, 249, .30) 0%, rgba(250, 224, 236, .24) 55%, rgba(235, 198, 216, .38) 100%);
+}
+
+.login-petals-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.login-petal {
+    position: absolute;
+    top: -32px;
+    display: block;
+    opacity: 0;
+    animation: loginPetalFall linear infinite;
+    will-change: transform, opacity;
+}
+
+.login-petal svg {
+    display: block;
+    filter: drop-shadow(0 2px 4px rgba(154, 48, 96, .18));
+}
+
+.login-petal.is-p1 { left: 6%;  width: 16px; animation-duration: 13s; animation-delay: -1s; }
+.login-petal.is-p2 { left: 17%; width: 14px; animation-duration: 16s; animation-delay: -6s; }
+.login-petal.is-p3 { left: 29%; width: 18px; animation-duration: 14.5s; animation-delay: -10s; }
+.login-petal.is-p4 { left: 42%; width: 13px; animation-duration: 17s; animation-delay: -3s; }
+.login-petal.is-p5 { left: 61%; width: 17px; animation-duration: 15s; animation-delay: -8s; }
+.login-petal.is-p6 { left: 74%; width: 15px; animation-duration: 13.8s; animation-delay: -4.5s; }
+.login-petal.is-p7 { left: 85%; width: 18px; animation-duration: 16.5s; animation-delay: -11.5s; }
+.login-petal.is-p8 { left: 93%; width: 14px; animation-duration: 14s; animation-delay: -2.2s; }
+
+@keyframes loginPetalFall {
+    0% {
+        transform: translate3d(0, -4vh, 0) rotate(0deg);
+        opacity: 0;
+    }
+    12% {
+        opacity: .72;
+    }
+    50% {
+        transform: translate3d(28px, 50vh, 0) rotate(165deg);
+        opacity: .68;
+    }
+    85% {
+        opacity: .55;
+    }
+    100% {
+        transform: translate3d(-22px, 108vh, 0) rotate(340deg);
+        opacity: 0;
+    }
 }
 
 html[data-theme="dark"] .clinic-portal.auth-page {
     background: #1c1319 !important;
 }
 
-html[data-theme="dark"] .login-bg-video-scrim {
-    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(28, 17, 24, .58) 0%, rgba(28, 17, 24, .70) 100%);
+html[data-theme="dark"] .login-bg-scrim {
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(28, 17, 24, .56) 0%, rgba(28, 17, 24, .68) 100%);
 }
 
 .clinic-portal .auth-card {
@@ -59,7 +110,7 @@ html[data-theme="dark"] .clinic-portal .auth-card {
 }
 
 @media (max-width: 767px) {
-    .login-bg-video {
+    .login-bg-photo {
         object-position: center center;
     }
     .clinic-portal .auth-card {
@@ -68,7 +119,8 @@ html[data-theme="dark"] .clinic-portal .auth-card {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .login-bg-video {
-        opacity: .9;
+    .login-petal {
+        display: none;
+        animation: none !important;
     }
 }

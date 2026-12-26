@@ -879,16 +879,38 @@ class AdminController extends Controller
         $payment->update([
             'payment_amount' => $validated['payment_amount'],
             'payment_method' => $validated['payment_method'],
-            'payment_status' => $validated['payment_status'],
-            'payment_date' => $validated['payment_status'] === 'paid'
-                ? ($validated['payment_date'] ?? now())
-                : null,
         ]);
 
         if ($validated['payment_status'] === 'paid') {
-            app(AppointmentPaymentService::class)->markPaid($payment->refresh(), $validated['payment_method']);
-        } elseif (in_array($validated['payment_status'], ['cancelled', 'failed'])) {
-            app(AppointmentPaymentService::class)->cancel($payment->refresh(), $validated['payment_status']);
+            $paidAt = filled($validated['payment_date'] ?? null)
+                ? \Carbon\Carbon::parse($validated['payment_date'])
+                : ($payment->payment_date ?? now());
+            $appointment = $payment->appointment()->with(['queue', 'medicalRecord'])->first();
+
+            if ($appointment?->medicalRecord && $appointment->appointment_status !== 'cancelled') {
+                app(AppointmentPaymentService::class)->markPaid($payment->refresh(), $validated['payment_method'], $paidAt);
+            } else {
+                $payment->update([
+                    'payment_status' => 'paid',
+                    'payment_date' => $paidAt,
+                    'cancelled_at' => null,
+                    'expires_at' => null,
+                ]);
+                if ($appointment && $appointment->appointment_status !== 'cancelled') {
+                    $appointment->update(['appointment_status' => 'completed', 'active_slot_key' => null]);
+                    if ($appointment->queue) {
+                        $appointment->queue->update(['queue_status' => 'completed']);
+                    }
+                }
+            }
+        } else {
+            $payment->update([
+                'payment_status' => $validated['payment_status'],
+                'payment_date' => null,
+            ]);
+            if (in_array($validated['payment_status'], ['cancelled', 'failed'], true)) {
+                app(AppointmentPaymentService::class)->cancel($payment->refresh(), $validated['payment_status']);
+            }
         }
 
         return redirect()->route('admin.payments.show', $payment)->with('status', 'Payment record updated successfully.');

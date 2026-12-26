@@ -7,8 +7,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const response = await fetch(card.dataset.url, {headers: {Accept: 'application/json'}, cache: 'no-store'});
         if (!response.ok) return;
         const visit = (await response.json()).appointment;
+        const merged = card.dataset.summaryMode === 'merged';
         const demo = visit?.height_source === 'prototype_scaled' ||
           (visit?.height_source !== 'measured' && visit?.prototype_demo_height_cm != null);
+        if (merged) {
+          const heightEl = part('height');
+          const weightEl = part('weight');
+          const bmiEl = part('bmi');
+          if (heightEl && (visit?.height_cm || visit?.prototype_demo_height_cm)) {
+            heightEl.textContent = (demo ? (visit.prototype_demo_height_cm ?? visit.height_cm) : visit.height_cm) + ' cm';
+          }
+          if (weightEl && visit?.weight_kg != null) {
+            weightEl.textContent = Number(visit.weight_kg).toFixed(1) + ' kg';
+          }
+          if (bmiEl && !demo && visit?.bmi != null) {
+            bmiEl.textContent = String(visit.bmi);
+          }
+          return;
+        }
         part('state').textContent = visit?.recorded_at ? 'Height saved' : 'Awaiting measurement';
         part('state').classList.toggle('success', !demo && !!visit?.recorded_at);
         part('state').classList.toggle('warning', demo || !visit?.recorded_at);

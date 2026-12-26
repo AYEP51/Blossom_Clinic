@@ -1274,18 +1274,54 @@ p{font-size:14.5px;line-height:1.62}
     width:24px;
     background:linear-gradient(90deg,#f43f8e,#d41c6b);
 }
-.clinic-gallery-hint{
-    display:inline-flex;
-    align-items:center;
-    gap:6px;
-    font-size:.73rem;
-    font-weight:700;
-    color:#7a5869;
-}
-.clinic-gallery-hint .live-pulse-dot{width:6px;height:6px}
 
 @keyframes galleryFloatA{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @keyframes galleryFloatB{0%,100%{transform:translateY(-4px)}50%{transform:translateY(5px)}}
+
+/* Premium Floating Rose-Gold Framed Doctor Cards (#team) */
+.team-grid .doctor-card{
+    padding:8px;
+    border-radius:24px;
+    background:linear-gradient(155deg,#fff 0%,#fff6fa 100%);
+    border:1.5px solid #e9b9cf;
+    box-shadow:
+        0 20px 44px rgba(128,28,72,.13),
+        0 4px 14px rgba(212,28,107,.07),
+        inset 0 0 0 4px rgba(255,255,255,.94),
+        inset 0 0 0 5px rgba(232,169,198,.42);
+    overflow:visible;
+    display:flex;
+    flex-direction:column;
+    transition:box-shadow .28s ease,border-color .28s ease,transform .28s ease;
+    animation:doctorFloat 4.8s ease-in-out infinite;
+    will-change:translate,transform;
+}
+.team-grid .doctor-card:nth-child(1){animation-delay:0s}
+.team-grid .doctor-card:nth-child(2){animation-delay:-1.6s}
+.team-grid .doctor-card:nth-child(3){animation-delay:-3.2s}
+.team-grid .doctor-card:hover{
+    border-color:#d86a9c;
+    box-shadow:
+        0 28px 56px rgba(154,28,82,.22),
+        0 8px 20px rgba(212,28,107,.14),
+        inset 0 0 0 4px rgba(255,255,255,.98),
+        inset 0 0 0 5px rgba(212,28,107,.28);
+    transform:translateY(-6px);
+}
+.team-grid .doctor-card .doctor-photo{
+    border-radius:16px;
+    overflow:hidden;
+    border:1px solid rgba(232,176,204,.45);
+}
+.team-grid .doctor-card .doctor-caption{
+    background:transparent;
+    padding:14px 8px 6px;
+    border-radius:0 0 16px 16px;
+}
+@keyframes doctorFloat{
+    0%,100%{translate:0 0}
+    50%{translate:0 -10px}
+}
 
 @media(max-width:767px){
     .clinic-gallery-viewport{
@@ -1305,9 +1341,12 @@ p{font-size:14.5px;line-height:1.62}
     .clinic-gallery-arrow.is-next{right:4px}
     .clinic-gallery-arrow svg{width:15px;height:15px}
     .clinic-gallery-nav{gap:8px}
-    .clinic-gallery-hint{font-size:.68rem}
+    .team-grid .doctor-card{padding:6px;border-radius:19px}
+    .team-grid .doctor-card .doctor-photo{border-radius:13px}
+    .team-grid .doctor-card .doctor-caption{padding:10px 6px 4px}
 }
 
 @media(prefers-reduced-motion:reduce){
-    .clinic-gallery-card .clinic-gallery-frame{animation:none!important}
+    .clinic-gallery-card .clinic-gallery-frame,
+    .team-grid .doctor-card{animation:none!important}
 }

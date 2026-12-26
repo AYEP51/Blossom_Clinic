@@ -116,7 +116,12 @@
             @include('patient.queue.tracker', ['appointment' => $journeyAppointment, 'progress' => $journeyProgress])
         @endif
 
-        @include('partials.visit-vitals', ['vitalsAppointment' => $latestVitalsAppointment ?? $journeyAppointment, 'vitalsTitle' => 'Health Snapshot', 'showLabStatus' => true])
+        @include('partials.visit-vitals', [
+            'vitalsAppointment' => $latestVitalsAppointment ?? $journeyAppointment,
+            'vitalsTitle' => 'Health Snapshot',
+            'showLabStatus' => true,
+            'clinicalSummary' => $latestClinicalSummary,
+        ])
 
         @if ($activeAppointment)
             @include('patient.partials.booking-pass', ['appointment' => $activeAppointment])

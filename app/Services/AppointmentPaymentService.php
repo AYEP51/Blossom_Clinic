@@ -5,16 +5,38 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 class AppointmentPaymentService
 {
-    public function markPaid(Payment $payment, string $method = 'FPX Online Banking'): void
+    public function markPaid(Payment $payment, string $method = 'FPX Online Banking', ?\Carbon\CarbonInterface $paidAt = null): void
     {
-        DB::transaction(function () use ($payment, $method) {
+        DB::transaction(function () use ($payment, $method, $paidAt) {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            if ($payment->payment_status === 'paid') return;
-            if (! $payment->appointment->medicalRecord || $payment->appointment->appointment_status === 'cancelled') {
+            $appointment = $payment->appointment()->with(['queue', 'medicalRecord'])->first();
+
+            if ($payment->payment_status === 'paid') {
+                // Keep appointment and queue status in sync if a prior update wrote payment_status directly.
+                if ($appointment && $appointment->appointment_status !== 'cancelled' && $appointment->medicalRecord) {
+                    $appointment->update(['appointment_status' => 'completed', 'active_slot_key' => null]);
+                    if ($appointment->queue && $appointment->queue->queue_status !== 'completed') {
+                        $appointment->queue->update(['queue_status' => 'completed']);
+                    }
+                }
+                return;
+            }
+
+            if (! $appointment || ! $appointment->medicalRecord || $appointment->appointment_status === 'cancelled') {
                 throw ValidationException::withMessages(['payment' => 'Payment is available after consultation is completed.']);
             }
-            $payment->update(['payment_status'=>'paid', 'payment_method'=>$method, 'payment_date'=>now(), 'cancelled_at'=>null, 'expires_at'=>null]);
-            $payment->appointment->update(['appointment_status'=>'completed', 'active_slot_key'=>null]);
+
+            $payment->update([
+                'payment_status' => 'paid',
+                'payment_method' => $method,
+                'payment_date' => $paidAt ?? now(),
+                'cancelled_at' => null,
+                'expires_at' => null,
+            ]);
+            $appointment->update(['appointment_status' => 'completed', 'active_slot_key' => null]);
+            if ($appointment->queue) {
+                $appointment->queue->update(['queue_status' => 'completed']);
+            }
         });
     }
     public function cancel(Payment $payment, string $status = 'cancelled'): void

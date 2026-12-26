@@ -1424,18 +1424,28 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             'consultation_fee' => 180.00,
             'record_date' => '2031-06-09',
         ]);
+        // 2a. While payment is still pending, Patient Medical Checkup shows active screening checklist badges (no confidential strings).
         $checkup->payment()->create([
             'payment_amount' => 180.00,
             'payment_method' => 'FPX Online Banking (Maybank2u)',
-            'payment_status' => 'paid',
-            'payment_date' => now(),
+            'payment_status' => 'pending',
         ]);
 
-        // 2. Patient Medical Checkup page & Report show Complete · Normal AND Abnormal · Complete (no confidential strings).
         $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
             ->assertOk()
             ->assertSee('✓ Complete · Normal')
             ->assertSee('! Abnormal · Complete')
+            ->assertDontSee('FBC-SECRET-LOW-HB');
+
+        // 2b. Once paid, the active journey hides on Medical Checkup while the Report retains PDPA-safe badges.
+        $checkup->payment()->update([
+            'payment_status' => 'paid',
+            'payment_date' => now(),
+        ]);
+
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertDontSee('Medical Checkup Journey (11 Stages)')
             ->assertDontSee('FBC-SECRET-LOW-HB');
 
         $this->actingAs($patientUser)->get(route('patient.records.report', $record))

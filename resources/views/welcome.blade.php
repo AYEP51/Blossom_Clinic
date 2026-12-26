@@ -634,31 +634,63 @@
                 'tags' => ['Mon–Sat · 8 AM–10 PM', '7 Slots × 10 Patients'],
             ],
             [
-                'badge' => '02 · QR Check-In',
-                'title' => 'Luxury Lobby & QR Scan',
-                'desc' => 'Flash your slot-timed booking QR at reception for instant FCFS queue assignment.',
+                'badge' => '02 · QR Code Scan',
+                'title' => 'Instant QR Check-In',
+                'desc' => 'Flash your slot-timed booking QR at reception for fast one-time FCFS queue assignment.',
                 'image' => 'images/homepage/gallery-qr-checkin.jpg',
-                'alt' => 'Blossom Clinic marble reception lobby with instant QR check-in kiosk',
-                'tags' => ['ESP32-CAM Scanner', 'Zero Overcrowding'],
+                'alt' => 'Blossom Clinic marble reception lobby with instant QR code scan kiosk',
+                'tags' => ['ESP32-CAM Scanner', 'One-Time Pass'],
             ],
             [
                 'badge' => '03 · IoT Sensor Scan',
-                'title' => 'Automated Height & Weight',
-                'desc' => 'Calibrated reception sensors sync height, weight, BMI, and temperature live.',
+                'title' => 'Smart Height & Weight',
+                'desc' => 'Calibrated reception sensors sync height, weight, and BMI live to your clinic profile.',
                 'image' => 'images/homepage/gallery-iot-sensor.jpg',
-                'alt' => 'Blossom Clinic smart IoT height, weight, and vitals sensor kiosk station',
+                'alt' => 'Blossom Clinic smart IoT height, weight, and BMI sensor kiosk station',
                 'tags' => ['HC-SR04 & Load Cell', 'Live Cloud Sync'],
             ],
             [
-                'badge' => '04 · Private Rooms',
-                'title' => 'Screening & Treatment Suites',
-                'desc' => 'Calm private suites equipped for 11-stage checkups, blood, urine, and eye tests.',
-                'image' => 'images/homepage/gallery-treatment-room.jpg',
-                'alt' => 'Blossom Clinic private soft-pink screening and outpatient treatment room',
-                'tags' => ['11-Stage Checkup', 'PDPA Private'],
+                'badge' => '04 · Vital Signs',
+                'title' => 'Vital Signs Station',
+                'desc' => 'Records temperature, blood pressure, SpO2, heart rate, pulse rate, and pain score.',
+                'image' => 'images/homepage/gallery-vital-signs.jpg',
+                'alt' => 'Blossom Clinic blush-pink vital signs screening suite with ECG wall monitor',
+                'tags' => ['BP · Temp · SpO2', 'HR · Pulse · Pain'],
             ],
             [
-                'badge' => '05 · Consultation',
+                'badge' => '05 · Blood Test',
+                'title' => 'Blood Test Screening',
+                'desc' => 'Full Blood Count (FBC), Blood Sugar Profile, and Lipid Profile reviewed confidentially.',
+                'image' => 'images/homepage/gallery-blood-test.jpg',
+                'alt' => 'Blossom Clinic luxury blood test laboratory panel featuring FBC, Blood Sugar and Lipid Profile',
+                'tags' => ['FBC · Sugar · Lipid', 'PDPA Private'],
+            ],
+            [
+                'badge' => '06 · Urine Test',
+                'title' => 'Urine Test Analysis',
+                'desc' => 'Rapid urinalysis screening kidney function and metabolic markers under private review.',
+                'image' => 'images/homepage/gallery-urine-test.jpg',
+                'alt' => 'Blossom Clinic luxury urine test analysis showcase for kidney function and metabolic markers',
+                'tags' => ['Kidney Function', 'Metabolic Markers'],
+            ],
+            [
+                'badge' => '07 · Eye Test',
+                'title' => 'Eye Test & Colour Vision',
+                'desc' => 'Left & Right Snellen 6/6 visual acuity check paired with Ishihara colour-blindness plate.',
+                'image' => 'images/homepage/gallery-eye-test.jpg',
+                'alt' => 'Blossom Clinic luxury eye test showcase with Snellen 6/6 chart and Ishihara colour plate',
+                'tags' => ['Snellen 6/6', 'Ishihara Plate'],
+            ],
+            [
+                'badge' => '08 · Private Rooms',
+                'title' => 'Screening & Treatment Suites',
+                'desc' => 'Calm private suites designed for comfortable outpatient care and 11-stage checkups.',
+                'image' => 'images/homepage/gallery-treatment-room.jpg',
+                'alt' => 'Blossom Clinic private soft-pink screening and outpatient treatment room',
+                'tags' => ['11-Stage Checkup', 'Quiet Sanctuary'],
+            ],
+            [
+                'badge' => '09 · Consultation',
                 'title' => 'Personal Doctor Consultation',
                 'desc' => 'One-on-one care with Dr. Ilyana, Dr. Arif & Dr. Batrisya backed by live vitals.',
                 'image' => 'images/homepage/gallery-consultation.jpg',
@@ -666,7 +698,7 @@
                 'tags' => ['3 Dedicated Rooms', 'Digital Prescription'],
             ],
             [
-                'badge' => '06 · FPX Payment',
+                'badge' => '10 · FPX Payment',
                 'title' => 'FPX & Flower-Seal Receipt',
                 'desc' => 'Verified 2-step FPX banking checkout with crisp 1-page printable clinical reports.',
                 'image' => 'images/homepage/gallery-payment.jpg',
@@ -717,9 +749,6 @@
                     <button type="button" class="clinic-gallery-dot {{ $loop->first ? 'is-active' : '' }}" role="tab" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-gallery-dot="{{ $loop->index }}" aria-label="View {{ $card['title'] }}"></button>
                 @endforeach
             </div>
-            <span class="clinic-gallery-hint" aria-hidden="true">
-                <span class="live-pulse-dot"></span> Auto-sliding &rarr; &middot; Drag or swipe
-            </span>
         </div>
     </div>
 </section>
