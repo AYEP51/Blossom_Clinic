@@ -665,30 +665,6 @@ p{font-size:14.5px;line-height:1.62}
     z-index:0;
     overflow:visible;
 }
-.hero-bg-video-wrap{
-    position:absolute;
-    inset:0 -26px 8px;
-    z-index:0;
-    pointer-events:none;
-    overflow:hidden;
-    -webkit-mask-image:radial-gradient(ellipse 86% 80% at 50% 50%,#000 54%,transparent 98%);
-    mask-image:radial-gradient(ellipse 86% 80% at 50% 50%,#000 54%,transparent 98%);
-}
-.hero-bg-video{
-    width:100%;
-    height:100%;
-    object-fit:cover;
-    object-position:center 58%;
-    opacity:.74;
-    filter:saturate(1.06) brightness(1.03);
-    display:block;
-}
-.hero-bg-video-veil{
-    position:absolute;
-    inset:0;
-    background:linear-gradient(180deg,rgba(255,244,248,.46) 0%,rgba(255,242,247,.16) 46%,rgba(251,245,241,.42) 100%);
-    pointer-events:none;
-}
 .hero-aura-orb{
     position:absolute;
     border-radius:50%;
@@ -1036,7 +1012,6 @@ p{font-size:14.5px;line-height:1.62}
         overflow-x:clip!important;
     }
     .hero-ambient-layer{inset:-8px -4px 0}
-    .hero-bg-video-wrap{inset:0 -6px 46%;opacity:.92}
     .hero-aura-orb.is-1{width:180px;height:180px}
     .hero-aura-orb.is-2{width:150px;height:150px}
     .hero-ecg-ribbon{bottom:48%}
@@ -1092,4 +1067,138 @@ p{font-size:14.5px;line-height:1.62}
         animation:none!important;
     }
     .hero-petal,.orbit-petal{transform:none!important}
+}
+
+/* 06 Official Clinic Film Theater */
+.clinic-film-theater{
+    background:linear-gradient(165deg,#fff 0%,#fff7fa 100%);
+    border:1px solid #efd2df;
+    border-radius:26px;
+    padding:12px;
+    box-shadow:0 22px 54px rgba(120,28,72,.12),inset 0 1px 0 rgba(255,255,255,.95);
+    display:grid;
+    gap:10px;
+}
+.clinic-film-stage{
+    position:relative;
+    width:100%;
+    aspect-ratio:16 / 9;
+    border-radius:18px;
+    overflow:hidden;
+    background:#ead8d4;
+    border:1px solid rgba(242,190,214,.65);
+}
+.clinic-film-video{
+    width:100%;
+    height:100%;
+    display:block;
+    object-fit:cover;
+    background:#ead8d4;
+}
+.clinic-film-controls{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 10px;
+    border-radius:14px;
+    background:#fff;
+    border:1px solid #f2dce7;
+}
+.clinic-film-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    height:34px;
+    min-width:34px;
+    padding:0 10px;
+    border-radius:999px;
+    border:1px solid #edd0de;
+    background:#fff8fb;
+    color:#5a243b;
+    font:inherit;
+    font-size:.78rem;
+    font-weight:700;
+    cursor:pointer;
+    flex-shrink:0;
+    transition:background .18s ease,border-color .18s ease,color .18s ease,transform .15s ease;
+}
+.clinic-film-btn:hover{background:#ffeef5;border-color:#e89fc0;color:#b91c63}
+.clinic-film-btn.is-primary{
+    background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);
+    border-color:transparent;
+    color:#fff;
+    padding:0 14px;
+    box-shadow:0 6px 16px rgba(212,28,107,.22);
+}
+.clinic-film-btn.is-primary:hover{filter:brightness(1.04);color:#fff}
+.clinic-film-btn svg{width:14px;height:14px}
+.clinic-film-scrubber{
+    flex:1;
+    min-width:60px;
+    height:6px;
+    accent-color:#d41c6b;
+    cursor:pointer;
+}
+.clinic-film-time{
+    font-size:.75rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    color:#735666;
+    white-space:nowrap;
+    flex-shrink:0;
+}
+.clinic-film-chapters{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    padding:0 2px 2px;
+}
+.clinic-film-chapter{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:6px 12px;
+    border-radius:999px;
+    border:1px solid #eed6e2;
+    background:#fff;
+    color:#5a3347;
+    font:inherit;
+    font-size:.74rem;
+    font-weight:700;
+    cursor:pointer;
+    white-space:nowrap;
+    flex-shrink:0;
+    transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.clinic-film-chapter span{
+    font-size:.66rem;
+    font-weight:800;
+    color:#c11f6b;
+    opacity:.85;
+}
+.clinic-film-chapter:hover{background:#fff0f6;border-color:#e5a8c5}
+.clinic-film-chapter.is-active{
+    background:#3a1728;
+    border-color:#3a1728;
+    color:#fff;
+}
+.clinic-film-chapter.is-active span{color:#f9a8d4}
+
+@media(max-width:767px){
+    .clinic-film-theater{padding:8px;border-radius:18px;gap:8px}
+    .clinic-film-stage{border-radius:12px}
+    .clinic-film-controls{padding:5px 6px;gap:6px;border-radius:11px}
+    .clinic-film-btn{height:30px;min-width:30px;padding:0 8px;font-size:.72rem}
+    .clinic-film-btn.is-primary{padding:0 10px}
+    .clinic-film-time{font-size:.68rem}
+    .clinic-film-chapters{
+        flex-wrap:nowrap;
+        overflow-x:auto;
+        -webkit-overflow-scrolling:touch;
+        scrollbar-width:none;
+        padding-bottom:2px;
+    }
+    .clinic-film-chapters::-webkit-scrollbar{display:none}
+    .clinic-film-chapter{padding:5px 10px;font-size:.7rem}
 }

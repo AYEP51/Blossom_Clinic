@@ -168,7 +168,6 @@ function initInteractiveFlows(animate) {
 
 const motion = gsap.matchMedia();
 motion.add('(prefers-reduced-motion: no-preference)', () => {
-    document.querySelectorAll('.hero-bg-video').forEach((v) => v.play && v.play().catch(() => {}));
     const lenis = new Lenis({ autoRaf: false, anchors: true, smoothWheel: true, syncTouch: false, lerp: 0.1 });
     const tick = (time) => lenis.raf(time * 1000);
     lenis.on('scroll', ScrollTrigger.update);
@@ -384,7 +383,148 @@ motion.add('(prefers-reduced-motion: no-preference)', () => {
 
 motion.add('(prefers-reduced-motion: reduce)', () => {
     initInteractiveFlows(false);
-    document.querySelectorAll('.hero-bg-video').forEach((v) => v.pause && v.pause());
 });
+
+// Official Clinic Film Theater Controls (auto-play on scroll, respect pause & reduced motion)
+(() => {
+    const video = document.getElementById('blossom-clinic-film');
+    const theater = document.querySelector('[data-film-theater]');
+    if (!video || !theater) return;
+
+    const toggleBtn = theater.querySelector('[data-film-toggle]');
+    const toggleLabel = theater.querySelector('[data-film-toggle-label]');
+    const restartBtn = theater.querySelector('[data-film-restart]');
+    const fullscreenBtn = theater.querySelector('[data-film-fullscreen]');
+    const scrubber = theater.querySelector('[data-film-scrubber]');
+    const timeEl = theater.querySelector('[data-film-time]');
+    const chapters = [...theater.querySelectorAll('[data-film-chapter]')];
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let userPaused = reducedMotion;
+    let isSeeking = false;
+
+    const fmt = (sec) => {
+        const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+
+    const syncToggleUi = () => {
+        const paused = video.paused;
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-pressed', String(paused));
+            toggleBtn.setAttribute('aria-label', paused ? 'Play film' : 'Pause film');
+            const icon = toggleBtn.querySelector('svg, i');
+            if (icon) {
+                const newIcon = document.createElement('i');
+                newIcon.setAttribute('data-lucide', paused ? 'play' : 'pause');
+                newIcon.setAttribute('aria-hidden', 'true');
+                icon.replaceWith(newIcon);
+                window.lucide?.createIcons({ nodes: [toggleBtn] });
+            }
+        }
+        if (toggleLabel) toggleLabel.textContent = paused ? 'Play' : 'Pause';
+    };
+
+    const syncChapterUi = (time) => {
+        let activeIdx = 0;
+        chapters.forEach((btn, idx) => {
+            const start = Number(btn.dataset.filmChapter || 0);
+            if (time + 0.25 >= start) activeIdx = idx;
+        });
+        chapters.forEach((btn, idx) => {
+            const active = idx === activeIdx;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+        });
+    };
+
+    const syncProgress = () => {
+        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 106;
+        if (scrubber && !isSeeking) {
+            scrubber.max = String(Math.round(duration));
+            scrubber.value = String(video.currentTime || 0);
+        }
+        if (timeEl) timeEl.textContent = `${fmt(video.currentTime || 0)} / ${fmt(duration)}`;
+        syncChapterUi(video.currentTime || 0);
+    };
+
+    video.addEventListener('loadedmetadata', syncProgress);
+    video.addEventListener('timeupdate', syncProgress);
+    video.addEventListener('play', syncToggleUi);
+    video.addEventListener('pause', syncToggleUi);
+
+    if (reducedMotion) {
+        video.pause();
+    }
+
+    toggleBtn?.addEventListener('click', () => {
+        if (video.paused) {
+            userPaused = false;
+            video.play().catch(() => {});
+        } else {
+            userPaused = true;
+            video.pause();
+        }
+    });
+
+    restartBtn?.addEventListener('click', () => {
+        userPaused = false;
+        video.currentTime = 0;
+        video.play().catch(() => {});
+        syncProgress();
+    });
+
+    scrubber?.addEventListener('input', () => {
+        isSeeking = true;
+        const target = Number(scrubber.value || 0);
+        video.currentTime = target;
+        if (timeEl) {
+            const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 106;
+            timeEl.textContent = `${fmt(target)} / ${fmt(dur)}`;
+        }
+        syncChapterUi(target);
+    });
+    scrubber?.addEventListener('change', () => {
+        isSeeking = false;
+    });
+
+    chapters.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = Number(btn.dataset.filmChapter || 0);
+            userPaused = false;
+            video.currentTime = target;
+            video.play().catch(() => {});
+            syncProgress();
+        });
+    });
+
+    fullscreenBtn?.addEventListener('click', () => {
+        if (document.fullscreenElement) {
+            document.exitFullscreen?.().catch(() => {});
+        } else if (theater.requestFullscreen) {
+            theater.requestFullscreen().catch(() => {});
+        } else if (typeof video.webkitEnterFullscreen === 'function') {
+            video.webkitEnterFullscreen();
+        }
+    });
+
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        if (!userPaused) video.play().catch(() => {});
+                    } else if (!video.paused) {
+                        video.pause();
+                    }
+                });
+            },
+            { threshold: 0.25 }
+        );
+        io.observe(theater);
+    }
+
+    syncProgress();
+    syncToggleUi();
+})();
 
 window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });

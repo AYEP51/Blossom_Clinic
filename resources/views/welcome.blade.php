@@ -51,12 +51,6 @@
     <div class="hero-visual" data-reveal>
         <div class="hero-pulse-stage hero-frameless-stage">
             <div class="hero-ambient-layer" aria-hidden="true">
-                <div class="hero-bg-video-wrap">
-                    <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="{{ asset('images/homepage/blossom-hero-video-poster.jpg') }}">
-                        <source src="{{ asset('videos/blossom-hero-bg.mp4') }}?v={{ file_exists(public_path('videos/blossom-hero-bg.mp4')) ? filemtime(public_path('videos/blossom-hero-bg.mp4')) : '1' }}" type="video/mp4">
-                    </video>
-                    <span class="hero-bg-video-veil"></span>
-                </div>
                 <span class="hero-aura-orb is-1"></span>
                 <span class="hero-aura-orb is-2"></span>
                 <svg class="hero-petal is-p1" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(244,114,182,0.52)"/></svg>
@@ -620,8 +614,67 @@
     </div>
 </section>
 
+<section class="section-shell section-space clinic-film-section" id="clinic-film" data-reveal>
+    <div class="section-heading" data-reveal>
+        <div>
+            <span class="eyebrow">06 / Official Clinic Film · 1m 46s</span>
+            <h2>Step inside Blossom Clinic.<br><em>Care in motion.</em></h2>
+        </div>
+        <p>Take a guided visual tour from our porcelain blossom emblem and canopy-stop ambulance with spinning wheels to QR check-in, live ESP32 vitals, and our dedicated doctors.</p>
+    </div>
+
+    <div class="clinic-film-theater" data-film-theater>
+        <div class="clinic-film-stage">
+            <video
+                id="blossom-clinic-film"
+                class="clinic-film-video"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="metadata"
+                poster="{{ asset('images/homepage/blossom-film-poster.jpg') }}">
+                <source src="{{ asset('videos/blossom-clinic-film.mp4') }}?v={{ file_exists(public_path('videos/blossom-clinic-film.mp4')) ? filemtime(public_path('videos/blossom-clinic-film.mp4')) : '1' }}" type="video/mp4">
+            </video>
+        </div>
+
+        <div class="clinic-film-controls" aria-label="Clinic film playback controls">
+            <button type="button" class="clinic-film-btn is-primary" data-film-toggle aria-pressed="false" aria-label="Pause film">
+                <i data-lucide="pause" aria-hidden="true"></i>
+                <span data-film-toggle-label>Pause</span>
+            </button>
+            <button type="button" class="clinic-film-btn" data-film-restart aria-label="Restart film">
+                <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+            </button>
+            <input
+                type="range"
+                class="clinic-film-scrubber"
+                data-film-scrubber
+                min="0"
+                max="106"
+                step="0.1"
+                value="0"
+                aria-label="Seek clinic film">
+            <span class="clinic-film-time" data-film-time>0:00 / 1:46</span>
+            <button type="button" class="clinic-film-btn" data-film-fullscreen aria-label="Toggle fullscreen">
+                <i data-lucide="maximize-2" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="clinic-film-chapters" role="tablist" aria-label="Clinic film chapters">
+            <button type="button" class="clinic-film-chapter is-active" role="tab" aria-selected="true" data-film-chapter="0"><span>01</span> Brand</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="11"><span>02</span> Ambulance</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="27"><span>03</span> Reception</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="43"><span>04</span> IoT Vitals</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="60"><span>05</span> Courtyard</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="76"><span>06</span> Doctors</button>
+            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="92"><span>07</span> Portal</button>
+        </div>
+    </div>
+</section>
+
 <section class="section-shell section-space" id="visit">
-    <div class="section-heading" data-reveal><div><span class="eyebrow">06 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Clinic contact details and live Google Maps integrated seamlessly inside one card so you can navigate straight to reception.</p></div>
+    <div class="section-heading" data-reveal><div><span class="eyebrow">07 / Find us</span><h2>Your next visit<br><em>starts here.</em></h2></div><p>Clinic contact details and live Google Maps integrated seamlessly inside one card so you can navigate straight to reception.</p></div>
 
     <div class="unified-location-card" data-reveal>
         <div class="unified-location-info">
