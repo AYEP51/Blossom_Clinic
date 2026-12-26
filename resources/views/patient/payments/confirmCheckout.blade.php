@@ -19,7 +19,7 @@
     $otpSentEmail = session('payment_otp_email_' . $payment->id);
     $hasActiveOtp = $existingExpires > time() && ! empty($otpSentEmail);
     $existingUsername = old('fpx_username', session('payment_username_' . $payment->id, ''));
-    $recipientPreview = $otpSentEmail ?: auth()->user()?->email;
+    $recipientPreview = $otpSentEmail ?: \App\Http\Controllers\PaymentController::maskEmailAddress(auth()->user()?->email);
 @endphp
 
 <div class="payment-workspace">

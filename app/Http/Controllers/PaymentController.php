@@ -94,28 +94,47 @@ class PaymentController extends Controller
             return back()->withInput($request->except('fpx_pin'))->withErrors(['otp' => $errorMsg]);
         }
 
+        $maskedEmail = self::maskEmailAddress($recipientEmail);
+
         session([
             'payment_otp_' . $payment->id => $otp,
             'payment_otp_expires_' . $payment->id => $expiresAt,
             'payment_otp_attempts_' . $payment->id => 0,
             'payment_bank_' . $payment->id => $bank,
             'payment_username_' . $payment->id => $username,
-            'payment_otp_email_' . $payment->id => $recipientEmail,
+            'payment_otp_email_' . $payment->id => $maskedEmail,
         ]);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
                 'expires_at' => $expiresAt,
-                'email' => $recipientEmail,
+                'email' => $maskedEmail,
                 'username' => $username ?: 'Authorized User',
                 'bank' => $bank,
                 'amount' => $amount,
-                'message' => '6-digit TAC code sent to ' . $recipientEmail . '.',
+                'message' => '6-digit TAC code sent to ' . $maskedEmail . '.',
             ]);
         }
 
-        return back()->with('status', '6-digit TAC code sent to ' . $recipientEmail . '. Check your Gmail inbox to complete payment.');
+        return back()->with('status', '6-digit TAC code sent to ' . $maskedEmail . '. Check your Gmail inbox to complete payment.');
+    }
+
+    public static function maskEmailAddress(?string $email): string
+    {
+        $email = trim((string) $email);
+        if ($email === '' || ! str_contains($email, '@')) {
+            return '***';
+        }
+
+        [$local, $domain] = explode('@', $email, 2);
+        $len = mb_strlen($local);
+        if ($len <= 1) {
+            return '*@' . $domain;
+        }
+
+        $visible = $len <= 5 ? 1 : 2;
+        return str_repeat('*', max(1, $len - $visible)) . mb_substr($local, -$visible) . '@' . $domain;
     }
 
     public function completeLocalCheckout(Request $request, Payment $payment, AppointmentPaymentService $payments)

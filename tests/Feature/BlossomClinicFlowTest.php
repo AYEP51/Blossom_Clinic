@@ -304,7 +304,7 @@ class BlossomClinicFlowTest extends TestCase
 
         $this->postJson(route('api.clinic.check-in'), ['qr_code' => $qrCode->qr_code], [
             'X-Clinic-Scanner-Key' => 'test-camera-secret',
-        ])->assertStatus(409)->assertJsonPath('message', 'This booking QR has already been used for check-in.');
+        ])->assertStatus(409)->assertJsonPath('message', 'This QR code has already been scanned and is no longer valid. Please book the next available slot.');
         $this->assertSame($queueNumber, $appointment->queue()->firstOrFail()->queue_number);
         $this->travelBack();
     }

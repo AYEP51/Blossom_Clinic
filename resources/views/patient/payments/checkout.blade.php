@@ -77,7 +77,7 @@
 
                 <div class="field" style="max-width:260px;">
                     <label for="payment-bank" style="font-size:.66rem;">Selected Bank</label>
-                    <select id="payment-bank" name="bank" required style="height:32px;min-height:32px;font-size:.76rem;">
+                    <select id="payment-bank" class="fpx-bank-select" name="bank" required>
                         <option value="">-- Choose your bank --</option>
                         @foreach ($banks as $bank)
                             <option value="{{ $bank }}">{{ $bank }}</option>
@@ -111,7 +111,12 @@
         tiles.forEach((tile) => {
             tile.addEventListener('click', () => {
                 if (!selectEl) return;
-                selectEl.value = tile.dataset.bankTile;
+                const targetBank = tile.dataset.bankTile || '';
+                selectEl.value = targetBank;
+                Array.from(selectEl.options).forEach((opt) => {
+                    opt.selected = opt.value === targetBank;
+                });
+                selectEl.dispatchEvent(new Event('change', { bubbles: true }));
                 syncTiles();
             });
         });

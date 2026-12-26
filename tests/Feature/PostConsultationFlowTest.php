@@ -89,8 +89,8 @@ class PostConsultationFlowTest extends TestCase {
   $this->postJson('/api/clinic/station/replay-measurement',[
    'qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,
   ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
-  // Retried delivery at the same station is safe and never issues another queue.
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
+  // A second scan of an already-used QR is rejected (one-time use) and never issues another queue.
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409)->assertJsonPath('already_used',true)->assertJsonPath('message','This QR code has already been scanned and is no longer valid. Please book the next available slot.');
   $this->assertSame(1,$appointment->queue()->count());
   $this->get(route('staff.station.status'))->assertJsonPath('sensor_active',true)->assertJsonPath('height_calibrated',true)->assertJsonPath('weight_connected',false);
   $this->postJson('/api/clinic/vitals',['qr_code'=>$appointment->qrCode->qr_code,'station_id'=>1,'height_cm'=>168.4],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',null);
@@ -209,7 +209,7 @@ class PostConsultationFlowTest extends TestCase {
    'weight_connected'=>true,'weight_calibrated'=>true,
    'height_prototype_mode'=>false,'live_height_cm'=>170,'live_weight_kg'=>65,
   ],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk();
-  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'auto_measure'=>true],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('already_checked_in',true)->assertJsonPath('queue_number',$number);
+  $this->postJson('/api/clinic/check-in',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'auto_measure'=>true],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertStatus(409)->assertJsonPath('already_used',true)->assertJsonPath('message','This QR code has already been scanned and is no longer valid. Please book the next available slot.');
   $this->postJson('/api/clinic/vitals',['qr_code'=>$a->qrCode->qr_code,'station_id'=>1,'height_cm'=>170,'weight_kg'=>65],['X-Clinic-Scanner-Key'=>'test-scanner'])->assertOk()->assertJsonPath('bmi',22.49);
   $this->assertEquals(22.49,$a->fresh()->bmi);
   $this->get(route('admin.dashboard'))->assertRedirect(route('staff.dashboard'));
@@ -288,7 +288,8 @@ class PostConsultationFlowTest extends TestCase {
   $this->postJson('/api/clinic/check-in',$scan+['captured_at'=>'2031-02-05T17:01:00+08:00'],$headers)->assertStatus(409);
   $scan['captured_at'] = '2031-02-05T16:59:00+08:00';
   $number = $this->postJson('/api/clinic/check-in',$scan,$headers)->assertOk()->assertJsonPath('sensor_active',true)->json('queue_number');
-  $this->postJson('/api/clinic/check-in',$scan,$headers)->assertOk()->assertJsonPath('queue_number',$number);
+  $this->postJson('/api/clinic/check-in',$scan,$headers)->assertStatus(409)->assertJsonPath('already_used',true)->assertJsonPath('message','This QR code has already been scanned and is no longer valid. Please book the next available slot.');
+  $this->assertSame($number,$appointment->queue()->firstOrFail()->queue_number);
   $this->assertNull($appointment->fresh()->missed_check_in_at);
   $this->travelBack();
  }

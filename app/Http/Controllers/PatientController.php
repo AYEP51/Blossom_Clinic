@@ -112,6 +112,8 @@ class PatientController extends Controller
             : (in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
                 ? $request->query('service_type')
                 : old('service_type', 'outpatient'));
+        $patient = $this->patient();
+        $pendingPayment = $this->pendingPaymentForPatient($patient->id);
 
         return view('patient.appointments.create', [
             'bookingOpen' => true,
@@ -119,7 +121,8 @@ class PatientController extends Controller
             'afterHoursCheckupOnly' => $afterHoursCheckupOnly,
             'nextOpenDate' => $nextOpenDate,
             'nextOpening' => ClinicHours::nextOpening(),
-            'patient' => $this->patient(),
+            'patient' => $patient,
+            'pendingPayment' => $pendingPayment,
             'symptoms' => ['Fever', 'Cough', 'Sore Throat', 'Headache', 'Muscle Ache', 'Fatigue', 'Nausea', 'Shortness of Breath'],
             'timeSlots' => $outpatientOpen
                 ? array_values(array_diff($this->todayTimeSlots(), $bookedSlots->get($today, collect())->all()))
@@ -167,6 +170,14 @@ class PatientController extends Controller
 
     public function storeAppointment(Request $request)
     {
+        app(AppointmentPaymentService::class)->cancelExpiredPendingPayments();
+        $pendingPayment = $this->pendingPaymentForPatient($this->patient()->id);
+        if ($pendingPayment) {
+            return redirect()->route('patient.appointments.create')
+                ->withErrors(['payment' => 'Please complete your pending payment to proceed with booking.'])
+                ->with('pending_payment_block', true);
+        }
+
         $outpatientOpen = ClinicHours::isOutpatientBookingOpen();
         $requestedService = $request->input('service_type');
         if (! $outpatientOpen && $requestedService !== 'medical_checkup') {
@@ -734,6 +745,18 @@ class PatientController extends Controller
     private function todayTimeSlots(): array
     {
         return \App\Support\ClinicHours::availableTimes();
+    }
+
+    private function pendingPaymentForPatient(int $patientId): ?Payment
+    {
+        return Payment::query()
+            ->with(['appointment.queue'])
+            ->where('payment_status', 'pending')
+            ->whereHas('appointment', fn ($query) => $query
+                ->where('patient_id', $patientId)
+                ->where('appointment_status', '!=', 'cancelled'))
+            ->latest('id')
+            ->first();
     }
 
     private function nowServingQueueNumber(): string

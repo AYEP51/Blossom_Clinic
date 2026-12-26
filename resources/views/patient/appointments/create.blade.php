@@ -17,8 +17,42 @@
     @endif
     @php
         $isInitiallyCheckup = ($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false);
+        $hasPendingPayment = ! empty($pendingPayment);
     @endphp
-    <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}">
+    @if ($hasPendingPayment)
+        <section class="slim-alert-ribbon is-amber" role="alert" style="margin-bottom:10px;border-color:#fb7185;background:#fff1f2;">
+            <span class="slim-alert-icon" style="color:#be123c;"><i data-lucide="credit-card" aria-hidden="true"></i></span>
+            <div class="slim-alert-copy" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%;">
+                <div>
+                    <strong style="color:#9f1239;">Pending Payment Required</strong> ·
+                    <span>Please complete your pending payment to proceed with booking. (RM {{ number_format($pendingPayment->payment_amount, 2) }})</span>
+                </div>
+                <a class="btn btn-primary btn-small" href="{{ route('patient.payment', $pendingPayment->appointment) }}">
+                    <i data-lucide="credit-card" aria-hidden="true"></i> Pay Now
+                </a>
+            </div>
+        </section>
+
+        <dialog id="pending-payment-dialog" class="pending-payment-dialog" aria-labelledby="pending-payment-title">
+            <div class="pending-payment-dialog-head">
+                <i data-lucide="alert-circle" aria-hidden="true" style="color:#be123c;width:20px;height:20px;flex:0 0 20px;"></i>
+                <h3 id="pending-payment-title">Pending Payment</h3>
+            </div>
+            <p style="margin:0;font-size:.82rem;line-height:1.45;color:#4a2b3a;">
+                Please complete your pending payment to proceed with booking.
+            </p>
+            <p class="muted" style="margin:6px 0 0;font-size:.76rem;">
+                Outstanding amount: <strong style="color:#881337;">RM {{ number_format($pendingPayment->payment_amount, 2) }}</strong>
+            </p>
+            <div class="pending-payment-dialog-actions">
+                <a class="btn btn-primary btn-compact" href="{{ route('patient.payment', $pendingPayment->appointment) }}">
+                    <i data-lucide="credit-card" aria-hidden="true"></i> Pay Now
+                </a>
+                <button class="btn btn-secondary btn-compact" type="button" data-close-pending-dialog>Close</button>
+            </div>
+        </dialog>
+    @endif
+    <form id="patient-booking-form" class="grid booking-compact" method="POST" action="{{ route('patient.appointments.store') }}" @if($hasPendingPayment) data-pending-payment-blocked="true" @endif>
         @csrf
 
         <section class="panel panel-slim booking-vertical-panel">
@@ -171,7 +205,7 @@
             </div>
 
             <div class="kv-action-bar">
-                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
+                <button class="btn btn-primary btn-compact" type="submit" @disabled($hasPendingPayment)><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
                 <a class="btn btn-secondary btn-compact" href="{{ route('patient.appointments.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </section>
@@ -285,6 +319,32 @@
                     windowSelect.reportValidity();
                 }
             });
+        }
+        const pendingDialog = document.getElementById('pending-payment-dialog');
+        const bookingForm = document.getElementById('patient-booking-form');
+        if (pendingDialog) {
+            const openPendingDialog = () => {
+                if (typeof pendingDialog.showModal === 'function' && !pendingDialog.open) {
+                    pendingDialog.showModal();
+                }
+            };
+            document.querySelectorAll('[data-close-pending-dialog]').forEach((btn) => {
+                btn.addEventListener('click', () => pendingDialog.close());
+            });
+            pendingDialog.addEventListener('click', (event) => {
+                if (event.target === pendingDialog) pendingDialog.close();
+            });
+            bookingForm?.addEventListener('submit', (event) => {
+                if (bookingForm.dataset.pendingPaymentBlocked === 'true') {
+                    event.preventDefault();
+                    openPendingDialog();
+                }
+            });
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', openPendingDialog, { once: true });
+            } else {
+                openPendingDialog();
+            }
         }
     </script>
 @endsection

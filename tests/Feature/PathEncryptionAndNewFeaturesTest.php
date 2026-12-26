@@ -841,16 +841,18 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->assertNotNull($sentCode);
         $response->assertJsonPath('ok', true)
-            ->assertJsonPath('email', 'tac.patient@gmail.com')
+            ->assertJsonPath('email', '*********nt@gmail.com')
             ->assertJsonMissingPath('otp');
+        $this->assertStringNotContainsString('tac.patient@gmail.com', $response->getContent());
         $this->assertStringNotContainsString($sentCode, $response->getContent());
 
-        // Confirm checkout page shows Gmail notice and NEVER renders the secret code or Auto-Fill button.
+        // Confirm checkout page shows masked Gmail notice and NEVER renders the full email, secret code, or Auto-Fill button.
         $confirmPage = $this->actingAs($patientUser)->post(route('patient.payment.checkout.confirm', $payment), [
             'bank' => 'Maybank2u',
         ])->assertOk();
         $confirmPage->assertSee('Verification Code Sent to Gmail')
-            ->assertSee('tac.patient@gmail.com')
+            ->assertSee('*********nt@gmail.com')
+            ->assertDontSee('tac.patient@gmail.com')
             ->assertDontSee($sentCode)
             ->assertDontSee('autofill-tac-btn', false);
 
@@ -1620,5 +1622,284 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+    }
+
+    public function test_email_masking_hides_full_address_for_short_and_long_emails(): void
+    {
+        $this->assertSame('**p@gmail.com', \App\Http\Controllers\PaymentController::maskEmailAddress('yep@gmail.com'));
+        $this->assertSame('******51@gmail.com', \App\Http\Controllers\PaymentController::maskEmailAddress('ripziq51@gmail.com'));
+        $this->assertSame('*@gmail.com', \App\Http\Controllers\PaymentController::maskEmailAddress('a@gmail.com'));
+        $this->assertSame('****e@gmail.com', \App\Http\Controllers\PaymentController::maskEmailAddress('alice@gmail.com'));
+        $this->assertSame('****er@example.com', \App\Http\Controllers\PaymentController::maskEmailAddress('sender@example.com'));
+        $this->assertSame('***', \App\Http\Controllers\PaymentController::maskEmailAddress(''));
+
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Mask',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456111',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $patientUser = User::factory()->create([
+            'role' => 'patient',
+            'email' => 'ripziq51@gmail.com',
+            'password' => 'Test-login@123',
+        ]);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Mask Patient',
+            'ic_number' => '980101105555',
+            'phone_number' => '0123456777',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '14:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'symptom_details' => ['Fever'],
+            'reason' => 'Mask test',
+            'appointment_status' => 'payment_required',
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $appointment->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Fever',
+            'treatment' => 'Rest',
+            'consultation_fee' => 45.00,
+            'record_date' => '2031-02-05',
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appointment->id,
+            'payment_amount' => 45.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-MASK-01',
+            'payment_status' => 'pending',
+        ]);
+
+        $gmailMock = \Mockery::mock(\App\Services\GoogleClinicMail::class);
+        $gmailMock->shouldReceive('send')
+            ->once()
+            ->withArgs(fn (string $to) => $to === 'ripziq51@gmail.com');
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $gmailMock);
+
+        $res = $this->actingAs($patientUser)->postJson(route('patient.payment.checkout.sendOtp', $payment), [
+            'bank' => 'Maybank2u',
+            'fpx_username' => 'ripziq_user',
+            'fpx_pin' => 'SecretPin123',
+        ])->assertOk();
+
+        $res->assertJsonPath('email', '******51@gmail.com');
+        $this->assertStringNotContainsString('ripziq51@gmail.com', $res->getContent());
+        $this->travelBack();
+    }
+
+    public function test_patient_with_pending_payment_is_blocked_from_new_outpatient_and_checkup_bookings(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Paywall',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456222',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Pending Pay Patient',
+            'ic_number' => '990101106666',
+            'phone_number' => '0123456888',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'symptom_details' => ['Cough'],
+            'reason' => 'Previous visit',
+            'appointment_status' => 'payment_required',
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $appointment->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Cough',
+            'treatment' => 'Syrup',
+            'consultation_fee' => 60.00,
+            'record_date' => '2031-02-05',
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appointment->id,
+            'payment_amount' => 60.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-BLK-01',
+            'payment_status' => 'pending',
+            'cancelled_at' => now(),
+        ]);
+
+        // GET booking page shows warning banner, popup dialog, and Pay Now link.
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('Please complete your pending payment to proceed with booking.')
+            ->assertSee('Pay Now')
+            ->assertSee('pending-payment-dialog', false);
+
+        // POST outpatient booking is blocked.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'outpatient',
+            'slot_window' => '16:00-18:00',
+            'symptom_details' => ['Fever'],
+        ])->assertRedirect(route('patient.appointments.create'))
+            ->assertSessionHasErrors('payment');
+
+        // POST medical_checkup booking is also blocked.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'slot_window' => '16:00-18:00',
+            'reason' => 'Annual checkup',
+        ])->assertRedirect(route('patient.appointments.create'))
+            ->assertSessionHasErrors('payment');
+
+        $this->assertSame(1, Appointment::where('patient_id', $patient->id)->count());
+
+        // Once pending payment is settled, booking succeeds again.
+        $payment->update(['payment_status' => 'paid', 'payment_date' => now(), 'cancelled_at' => null]);
+        $appointment->update(['appointment_status' => 'completed']);
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'slot_window' => '16:00-18:00',
+            'reason' => 'Annual checkup',
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        $this->assertSame(2, Appointment::where('patient_id', $patient->id)->count());
+        $this->travelBack();
+    }
+
+    public function test_outpatient_and_medical_checkup_pages_show_only_single_journey_flow(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Single Flow Patient',
+            'ic_number' => '970101107777',
+            'phone_number' => '0123456999',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+
+        foreach (['outpatient' => '14:00-16:00', 'medical_checkup' => '16:00-18:00'] as $type => $slot) {
+            $appt = Appointment::create([
+                'patient_id' => $patient->id,
+                'doctor_id' => null,
+                'appointment_date' => '2031-02-05',
+                'appointment_time' => explode('-', $slot)[0],
+                'slot_window' => $slot,
+                'service_type' => $type,
+                'symptom_details' => $type === 'outpatient' ? ['Fever'] : [],
+                'reason' => 'Flow check',
+                'appointment_status' => 'awaiting_qr_scan',
+            ]);
+            $appt->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Pending doctor']);
+            $appt->qrCode()->create([
+                'patient_id' => $patient->id,
+                'qr_code' => 'BC-FLOW-' . strtoupper($type),
+                'status' => 'active',
+            ]);
+        }
+
+        $this->actingAs($patientUser)->get(route('patient.outpatient'))
+            ->assertOk()
+            ->assertSee('Outpatient Consultation Journey')
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('Single-row connected visit tracker');
+
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertSee('Medical Checkup Journey (11 Stages)')
+            ->assertDontSee('Your care journey')
+            ->assertDontSee('Single-row connected visit tracker');
+
+        $this->travelBack();
+    }
+
+    public function test_fpx_checkout_uses_fpx_bank_select_class_and_desktop_qr_modal_is_centered_in_css(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Select',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456333',
+            'email' => $doctorUser->email,
+            'room' => 'Room 4',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Select Bank Patient',
+            'ic_number' => '960101108888',
+            'phone_number' => '0123456444',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appt = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '14:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'symptom_details' => ['Fever'],
+            'reason' => 'Checkout check',
+            'appointment_status' => 'payment_required',
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $appt->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Fever',
+            'treatment' => 'Rest',
+            'consultation_fee' => 35.00,
+            'record_date' => '2031-02-05',
+        ]);
+        $payment = Payment::create([
+            'appointment_id' => $appt->id,
+            'payment_amount' => 35.00,
+            'payment_method' => 'FPX Online Banking',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-SEL-01',
+            'payment_status' => 'pending',
+        ]);
+
+        $this->actingAs($patientUser)->get(route('patient.payment.checkout', $payment))
+            ->assertOk()
+            ->assertSee('class="fpx-bank-select"', false)
+            ->assertDontSee('height:32px;min-height:32px;', false);
+
+        $css = file_get_contents(public_path('css/blossom-portal.css'));
+        $this->assertStringContainsString('@media (min-width: 768px)', $css);
+        $this->assertStringContainsString('place-items: center !important;', $css);
+        $this->assertStringContainsString('.clinic-portal select.fpx-bank-select', $css);
+        $this->travelBack();
     }
 }
