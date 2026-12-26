@@ -14,8 +14,10 @@
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
+    @stack('auth_head')
 </head>
 <body class="auth-page clinic-portal">
+    @yield('auth_background')
     <button class="utility-button floating-theme-toggle theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch theme"><i data-lucide="moon"></i><span>Dark mode</span></button>
     <div class="auth-love-motif" aria-hidden="true"><span>🌸</span><span>♡</span><span>✿</span></div>
     @yield('content')

@@ -51,6 +51,12 @@
     <div class="hero-visual" data-reveal>
         <div class="hero-pulse-stage hero-frameless-stage">
             <div class="hero-ambient-layer" aria-hidden="true">
+                <div class="hero-bg-video-wrap">
+                    <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="{{ asset('images/homepage/blossom-hero-video-poster.jpg') }}">
+                        <source src="{{ asset('videos/blossom-hero-bg.mp4') }}?v={{ file_exists(public_path('videos/blossom-hero-bg.mp4')) ? filemtime(public_path('videos/blossom-hero-bg.mp4')) : '1' }}" type="video/mp4">
+                    </video>
+                    <span class="hero-bg-video-veil"></span>
+                </div>
                 <span class="hero-aura-orb is-1"></span>
                 <span class="hero-aura-orb is-2"></span>
                 <svg class="hero-petal is-p1" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(244,114,182,0.52)"/></svg>

@@ -168,6 +168,7 @@ function initInteractiveFlows(animate) {
 
 const motion = gsap.matchMedia();
 motion.add('(prefers-reduced-motion: no-preference)', () => {
+    document.querySelectorAll('.hero-bg-video').forEach((v) => v.play && v.play().catch(() => {}));
     const lenis = new Lenis({ autoRaf: false, anchors: true, smoothWheel: true, syncTouch: false, lerp: 0.1 });
     const tick = (time) => lenis.raf(time * 1000);
     lenis.on('scroll', ScrollTrigger.update);
@@ -383,6 +384,7 @@ motion.add('(prefers-reduced-motion: no-preference)', () => {
 
 motion.add('(prefers-reduced-motion: reduce)', () => {
     initInteractiveFlows(false);
+    document.querySelectorAll('.hero-bg-video').forEach((v) => v.pause && v.pause());
 });
 
 window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });

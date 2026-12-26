@@ -1,0 +1,74 @@
+/* Login-only full-viewport cinema background video (Blossom Clinic hospital, moving ambulance & blossoms) */
+.clinic-portal.auth-page {
+    position: relative;
+    overflow-x: clip;
+    background: #f9edf2 !important;
+}
+
+.login-bg-video-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #f9edf2 url('/images/blossom-login-video-poster.jpg') center / cover no-repeat;
+}
+
+.login-bg-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 58%;
+    display: block;
+    filter: saturate(1.04) brightness(1.02);
+}
+
+.login-bg-video-scrim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(255, 245, 249, .34) 0%, rgba(250, 224, 236, .26) 55%, rgba(235, 198, 216, .42) 100%);
+}
+
+html[data-theme="dark"] .clinic-portal.auth-page {
+    background: #1c1319 !important;
+}
+
+html[data-theme="dark"] .login-bg-video-scrim {
+    background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(28, 17, 24, .58) 0%, rgba(28, 17, 24, .70) 100%);
+}
+
+.clinic-portal .auth-card {
+    position: relative;
+    z-index: 2;
+    background: rgba(255, 255, 255, .90) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(242, 194, 216, .88) !important;
+    box-shadow: 0 24px 60px rgba(102, 28, 62, .18) !important;
+}
+
+html[data-theme="dark"] .clinic-portal .auth-card {
+    background: rgba(34, 23, 30, .90) !important;
+    border-color: rgba(120, 76, 98, .75) !important;
+}
+
+.clinic-portal .floating-theme-toggle {
+    z-index: 4;
+}
+
+@media (max-width: 767px) {
+    .login-bg-video {
+        object-position: center 62%;
+    }
+    .clinic-portal .auth-card {
+        background: rgba(255, 255, 255, .92) !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-bg-video {
+        opacity: .9;
+    }
+}

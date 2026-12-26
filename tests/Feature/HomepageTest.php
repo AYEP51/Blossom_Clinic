@@ -40,12 +40,24 @@ class HomepageTest extends TestCase
             ->assertSee('5.0')
             ->assertSee('hero-frameless-stage')
             ->assertSee('hero-float-chip')
+            ->assertSee('hero-bg-video')
+            ->assertSee('videos/blossom-hero-bg.mp4')
             ->assertSee('finale-orbit-stage')
             ->assertSee('orbit-core')
             ->assertDontSee('RM 70')
             ->assertDontSee('RM 150');
 
         $this->assertSame(1, substr_count((string) $response->getContent(), 'blossom-care-team-cutout.png'));
+
+        // Login page renders its dedicated background video; Register page stays untouched.
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('login-bg-video')
+            ->assertSee('videos/blossom-login-bg.mp4');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertDontSee('login-bg-video');
     }
 
     public function test_visitor_can_submit_homepage_feedback_and_see_comment_listed(): void
