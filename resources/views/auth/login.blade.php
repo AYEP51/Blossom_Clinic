@@ -8,17 +8,26 @@
 
 @section('auth_background')
     <div class="login-bg-video-layer" aria-hidden="true">
-        <video class="login-bg-video" autoplay muted loop playsinline preload="metadata" poster="{{ asset('images/blossom-login-video-poster.jpg') }}">
+        <video class="login-bg-video" autoplay muted loop playsinline preload="auto" poster="{{ asset('images/blossom-login-video-poster.jpg') }}">
             <source src="{{ asset('videos/blossom-login-bg.mp4') }}?v={{ file_exists(public_path('videos/blossom-login-bg.mp4')) ? filemtime(public_path('videos/blossom-login-bg.mp4')) : '1' }}" type="video/mp4">
         </video>
         <div class="login-bg-video-scrim"></div>
     </div>
     <script>
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            document.querySelectorAll('.login-bg-video').forEach((v) => v.pause());
-        } else {
-            document.querySelectorAll('.login-bg-video').forEach((v) => v.play && v.play().catch(() => {}));
-        }
+        (() => {
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            document.querySelectorAll('.login-bg-video').forEach((v) => {
+                v.muted = true;
+                v.playsInline = true;
+                if (reduced) {
+                    v.pause();
+                    return;
+                }
+                const start = () => v.play && v.play().catch(() => {});
+                start();
+                v.addEventListener('canplay', start, { once: true });
+            });
+        })();
     </script>
 @endsection
 

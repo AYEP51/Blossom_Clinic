@@ -385,146 +385,198 @@ motion.add('(prefers-reduced-motion: reduce)', () => {
     initInteractiveFlows(false);
 });
 
-// Official Clinic Film Theater Controls (auto-play on scroll, respect pause & reduced motion)
+// Floating Auto-Sliding Luxury Clinic Gallery (smooth infinite rightward glide + manual drag/swipe/arrows/dots)
 (() => {
-    const video = document.getElementById('blossom-clinic-film');
-    const theater = document.querySelector('[data-film-theater]');
-    if (!video || !theater) return;
+    const shell = document.querySelector('[data-clinic-gallery]');
+    if (!shell) return;
 
-    const toggleBtn = theater.querySelector('[data-film-toggle]');
-    const toggleLabel = theater.querySelector('[data-film-toggle-label]');
-    const restartBtn = theater.querySelector('[data-film-restart]');
-    const fullscreenBtn = theater.querySelector('[data-film-fullscreen]');
-    const scrubber = theater.querySelector('[data-film-scrubber]');
-    const timeEl = theater.querySelector('[data-film-time]');
-    const chapters = [...theater.querySelectorAll('[data-film-chapter]')];
+    const viewport = shell.querySelector('[data-gallery-viewport]');
+    const track = shell.querySelector('[data-gallery-track]');
+    const prevBtn = shell.querySelector('[data-gallery-prev]');
+    const nextBtn = shell.querySelector('[data-gallery-next]');
+    const dots = [...shell.querySelectorAll('[data-gallery-dot]')];
+    const originals = [...track.querySelectorAll('[data-gallery-card]')];
+    const count = originals.length;
+    if (!viewport || !track || count === 0) return;
+
+    // Prepend & append seamless clones so looping in BOTH directions has zero jump.
+    const beforeFrag = document.createDocumentFragment();
+    const afterFrag = document.createDocumentFragment();
+    originals.forEach((card) => {
+        const c1 = card.cloneNode(true);
+        c1.setAttribute('aria-hidden', 'true');
+        beforeFrag.appendChild(c1);
+        const c2 = card.cloneNode(true);
+        c2.setAttribute('aria-hidden', 'true');
+        afterFrag.appendChild(c2);
+    });
+    track.insertBefore(beforeFrag, track.firstChild);
+    track.appendChild(afterFrag);
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let userPaused = reducedMotion;
-    let isSeeking = false;
+    const speedPxPerFrame = 0.65; // smoothly drifts rightward (ke kanan)
+    let gap = 20;
+    let stepW = 360;
+    let loopW = stepW * count;
+    let offset = -loopW;
+    let isHovered = false;
+    let isFocused = false;
+    let isDragging = false;
+    let isTweening = false;
+    let startX = 0;
+    let startOffset = 0;
+    let resumeTimer = null;
+    let lastActive = -1;
+    let tweenObj = null;
 
-    const fmt = (sec) => {
-        const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
-        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const measure = () => {
+        const style = window.getComputedStyle(track);
+        gap = parseFloat(style.columnGap || style.gap || '20') || 20;
+        const firstCard = track.querySelector('[data-gallery-card]');
+        stepW = firstCard ? firstCard.getBoundingClientRect().width + gap : 360;
+        loopW = stepW * count;
     };
 
-    const syncToggleUi = () => {
-        const paused = video.paused;
-        if (toggleBtn) {
-            toggleBtn.setAttribute('aria-pressed', String(paused));
-            toggleBtn.setAttribute('aria-label', paused ? 'Play film' : 'Pause film');
-            const icon = toggleBtn.querySelector('svg, i');
-            if (icon) {
-                const newIcon = document.createElement('i');
-                newIcon.setAttribute('data-lucide', paused ? 'play' : 'pause');
-                newIcon.setAttribute('aria-hidden', 'true');
-                icon.replaceWith(newIcon);
-                window.lucide?.createIcons({ nodes: [toggleBtn] });
-            }
-        }
-        if (toggleLabel) toggleLabel.textContent = paused ? 'Play' : 'Pause';
+    const normalize = () => {
+        if (loopW <= 0) return;
+        while (offset > -loopW * 0.5) offset -= loopW;
+        while (offset < -loopW * 1.5) offset += loopW;
     };
 
-    const syncChapterUi = (time) => {
-        let activeIdx = 0;
-        chapters.forEach((btn, idx) => {
-            const start = Number(btn.dataset.filmChapter || 0);
-            if (time + 0.25 >= start) activeIdx = idx;
+    const syncDots = () => {
+        if (stepW <= 0) return;
+        const vpCenter = viewport.clientWidth / 2;
+        const rel = vpCenter - offset - loopW - (stepW - gap) / 2;
+        const rawIdx = Math.round(rel / stepW);
+        const idx = ((rawIdx % count) + count) % count;
+        if (idx === lastActive) return;
+        lastActive = idx;
+        dots.forEach((dot, i) => {
+            const active = i === idx;
+            dot.classList.toggle('is-active', active);
+            dot.setAttribute('aria-selected', String(active));
         });
-        chapters.forEach((btn, idx) => {
-            const active = idx === activeIdx;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-selected', String(active));
-        });
     };
 
-    const syncProgress = () => {
-        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 106;
-        if (scrubber && !isSeeking) {
-            scrubber.max = String(Math.round(duration));
-            scrubber.value = String(video.currentTime || 0);
-        }
-        if (timeEl) timeEl.textContent = `${fmt(video.currentTime || 0)} / ${fmt(duration)}`;
-        syncChapterUi(video.currentTime || 0);
+    const render = () => {
+        normalize();
+        track.style.transform = `translate3d(${offset}px, 0, 0)`;
+        syncDots();
     };
 
-    video.addEventListener('loadedmetadata', syncProgress);
-    video.addEventListener('timeupdate', syncProgress);
-    video.addEventListener('play', syncToggleUi);
-    video.addEventListener('pause', syncToggleUi);
-
-    if (reducedMotion) {
-        video.pause();
-    }
-
-    toggleBtn?.addEventListener('click', () => {
-        if (video.paused) {
-            userPaused = false;
-            video.play().catch(() => {});
-        } else {
-            userPaused = true;
-            video.pause();
-        }
-    });
-
-    restartBtn?.addEventListener('click', () => {
-        userPaused = false;
-        video.currentTime = 0;
-        video.play().catch(() => {});
-        syncProgress();
-    });
-
-    scrubber?.addEventListener('input', () => {
-        isSeeking = true;
-        const target = Number(scrubber.value || 0);
-        video.currentTime = target;
-        if (timeEl) {
-            const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 106;
-            timeEl.textContent = `${fmt(target)} / ${fmt(dur)}`;
-        }
-        syncChapterUi(target);
-    });
-    scrubber?.addEventListener('change', () => {
-        isSeeking = false;
-    });
-
-    chapters.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const target = Number(btn.dataset.filmChapter || 0);
-            userPaused = false;
-            video.currentTime = target;
-            video.play().catch(() => {});
-            syncProgress();
-        });
-    });
-
-    fullscreenBtn?.addEventListener('click', () => {
-        if (document.fullscreenElement) {
-            document.exitFullscreen?.().catch(() => {});
-        } else if (theater.requestFullscreen) {
-            theater.requestFullscreen().catch(() => {});
-        } else if (typeof video.webkitEnterFullscreen === 'function') {
-            video.webkitEnterFullscreen();
-        }
-    });
-
-    if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        if (!userPaused) video.play().catch(() => {});
-                    } else if (!video.paused) {
-                        video.pause();
-                    }
-                });
+    const tweenBy = (delta) => {
+        if (tweenObj) tweenObj.kill();
+        isTweening = true;
+        const state = { val: offset };
+        tweenObj = gsap.to(state, {
+            val: offset + delta,
+            duration: 0.55,
+            ease: 'power2.out',
+            onUpdate: () => {
+                offset = state.val;
+                render();
             },
-            { threshold: 0.25 }
-        );
-        io.observe(theater);
-    }
+            onComplete: () => {
+                isTweening = false;
+                tweenObj = null;
+            },
+        });
+    };
 
-    syncProgress();
-    syncToggleUi();
+    const pauseTemporarily = (ms = 1400) => {
+        clearTimeout(resumeTimer);
+        isFocused = true;
+        resumeTimer = setTimeout(() => {
+            isFocused = false;
+        }, ms);
+    };
+
+    prevBtn?.addEventListener('click', () => {
+        pauseTemporarily(1800);
+        tweenBy(stepW);
+    });
+    nextBtn?.addEventListener('click', () => {
+        pauseTemporarily(1800);
+        tweenBy(-stepW);
+    });
+
+    dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+            const idx = Number(dot.dataset.galleryDot || 0);
+            const vpCenter = viewport.clientWidth / 2;
+            const target = -(loopW + idx * stepW) + vpCenter - (stepW - gap) / 2;
+            let delta = target - offset;
+            while (delta > loopW / 2) delta -= loopW;
+            while (delta < -loopW / 2) delta += loopW;
+            pauseTemporarily(2000);
+            tweenBy(delta);
+        });
+    });
+
+    shell.addEventListener('pointerenter', () => {
+        isHovered = true;
+    });
+    shell.addEventListener('pointerleave', () => {
+        isHovered = false;
+    });
+    shell.addEventListener('focusin', () => {
+        isFocused = true;
+    });
+    shell.addEventListener('focusout', () => {
+        isFocused = false;
+    });
+
+    viewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (tweenObj) {
+            tweenObj.kill();
+            tweenObj = null;
+            isTweening = false;
+        }
+        isDragging = true;
+        startX = e.clientX;
+        startOffset = offset;
+        viewport.classList.add('is-dragging');
+        viewport.setPointerCapture?.(e.pointerId);
+    });
+
+    viewport.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        offset = startOffset + dx;
+        render();
+    });
+
+    const endDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        viewport.classList.remove('is-dragging');
+        pauseTemporarily(1200);
+    };
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+
+    measure();
+    offset = -loopW + 18;
+    render();
+    window.addEventListener('resize', () => {
+        measure();
+        render();
+    });
+
+    let rafId = null;
+    const tick = () => {
+        if (!reducedMotion && !isHovered && !isFocused && !isDragging && !isTweening) {
+            offset += speedPxPerFrame; // Auto-slide smoothly to the right (ke kanan)
+            render();
+        }
+        rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+
+    window.addEventListener('pagehide', () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+    }, { once: true });
 })();
 
 window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });

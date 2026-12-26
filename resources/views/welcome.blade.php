@@ -614,61 +614,112 @@
     </div>
 </section>
 
-<section class="section-shell section-space clinic-film-section" id="clinic-film" data-reveal>
+<section class="section-shell section-space clinic-gallery-section" id="clinic-gallery" data-reveal>
     <div class="section-heading" data-reveal>
         <div>
-            <span class="eyebrow">06 / Official Clinic Film · 1m 46s</span>
-            <h2>Step inside Blossom Clinic.<br><em>Care in motion.</em></h2>
+            <span class="eyebrow">06 / Inside Blossom Clinic</span>
+            <h2>Explore our sanctuary.<br><em>Luxury care, every step.</em></h2>
         </div>
-        <p>Take a guided visual tour from our porcelain blossom emblem and canopy-stop ambulance with spinning wheels to QR check-in, live ESP32 vitals, and our dedicated doctors.</p>
+        <p>Swipe or drag left and right through our boutique building, QR reception, IoT sensor station, private screening suites, doctor consultations, and FPX lounge.</p>
     </div>
 
-    <div class="clinic-film-theater" data-film-theater>
-        <div class="clinic-film-stage">
-            <video
-                id="blossom-clinic-film"
-                class="clinic-film-video"
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-                poster="{{ asset('images/homepage/blossom-film-poster.jpg') }}">
-                <source src="{{ asset('videos/blossom-clinic-film.mp4') }}?v={{ file_exists(public_path('videos/blossom-clinic-film.mp4')) ? filemtime(public_path('videos/blossom-clinic-film.mp4')) : '1' }}" type="video/mp4">
-            </video>
+    @php
+        $galleryCards = [
+            [
+                'badge' => '01 · Clinic Building',
+                'title' => 'Blossom Clinic Sanctuary',
+                'desc' => 'Modern soft-pink medical architecture surrounded by blooming cherry blossoms.',
+                'image' => 'images/homepage/gallery-building.jpg',
+                'alt' => 'Blossom Clinic luxury soft-pink exterior building framed by cherry blossoms',
+                'tags' => ['Mon–Sat · 8 AM–10 PM', '7 Slots × 10 Patients'],
+            ],
+            [
+                'badge' => '02 · QR Check-In',
+                'title' => 'Luxury Lobby & QR Scan',
+                'desc' => 'Flash your slot-timed booking QR at reception for instant FCFS queue assignment.',
+                'image' => 'images/homepage/gallery-qr-checkin.jpg',
+                'alt' => 'Blossom Clinic marble reception lobby with instant QR check-in kiosk',
+                'tags' => ['ESP32-CAM Scanner', 'Zero Overcrowding'],
+            ],
+            [
+                'badge' => '03 · IoT Sensor Scan',
+                'title' => 'Automated Height & Weight',
+                'desc' => 'Calibrated reception sensors sync height, weight, BMI, and temperature live.',
+                'image' => 'images/homepage/gallery-iot-sensor.jpg',
+                'alt' => 'Blossom Clinic smart IoT height, weight, and vitals sensor kiosk station',
+                'tags' => ['HC-SR04 & Load Cell', 'Live Cloud Sync'],
+            ],
+            [
+                'badge' => '04 · Private Rooms',
+                'title' => 'Screening & Treatment Suites',
+                'desc' => 'Calm private suites equipped for 11-stage checkups, blood, urine, and eye tests.',
+                'image' => 'images/homepage/gallery-treatment-room.jpg',
+                'alt' => 'Blossom Clinic private soft-pink screening and outpatient treatment room',
+                'tags' => ['11-Stage Checkup', 'PDPA Private'],
+            ],
+            [
+                'badge' => '05 · Consultation',
+                'title' => 'Personal Doctor Consultation',
+                'desc' => 'One-on-one care with Dr. Ilyana, Dr. Arif & Dr. Batrisya backed by live vitals.',
+                'image' => 'images/homepage/gallery-consultation.jpg',
+                'alt' => 'Blossom Clinic smart consultation suite with doctor speaking to patient',
+                'tags' => ['3 Dedicated Rooms', 'Digital Prescription'],
+            ],
+            [
+                'badge' => '06 · FPX Payment',
+                'title' => 'FPX & Flower-Seal Receipt',
+                'desc' => 'Verified 2-step FPX banking checkout with crisp 1-page printable clinical reports.',
+                'image' => 'images/homepage/gallery-payment.jpg',
+                'alt' => 'Blossom Clinic concierge payment desk with verified FPX checkout and receipt folder',
+                'tags' => ['6-Digit Gmail TAC', 'Official Seal PDF'],
+            ],
+        ];
+    @endphp
+
+    <div class="clinic-gallery-shell" data-clinic-gallery>
+        <div class="clinic-gallery-aura" aria-hidden="true"></div>
+
+        <button type="button" class="clinic-gallery-arrow is-prev" data-gallery-prev aria-label="Previous clinic photo">
+            <i data-lucide="chevron-left" aria-hidden="true"></i>
+        </button>
+
+        <div class="clinic-gallery-viewport" data-gallery-viewport>
+            <div class="clinic-gallery-track" data-gallery-track>
+                @foreach ($galleryCards as $card)
+                    <article class="clinic-gallery-card" data-gallery-card data-gallery-index="{{ $loop->index }}">
+                        <div class="clinic-gallery-frame">
+                            <div class="clinic-gallery-media">
+                                <img src="{{ asset($card['image']) }}?v={{ file_exists(public_path($card['image'])) ? filemtime(public_path($card['image'])) : '1' }}" alt="{{ $card['alt'] }}" loading="lazy" draggable="false">
+                                <span class="clinic-gallery-badge">{{ $card['badge'] }}</span>
+                            </div>
+                            <div class="clinic-gallery-body">
+                                <h3>{{ $card['title'] }}</h3>
+                                <p>{{ $card['desc'] }}</p>
+                                <div class="clinic-gallery-tags">
+                                    @foreach ($card['tags'] as $tag)
+                                        <span>{{ $tag }}</span>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
         </div>
 
-        <div class="clinic-film-controls" aria-label="Clinic film playback controls">
-            <button type="button" class="clinic-film-btn is-primary" data-film-toggle aria-pressed="false" aria-label="Pause film">
-                <i data-lucide="pause" aria-hidden="true"></i>
-                <span data-film-toggle-label>Pause</span>
-            </button>
-            <button type="button" class="clinic-film-btn" data-film-restart aria-label="Restart film">
-                <i data-lucide="rotate-ccw" aria-hidden="true"></i>
-            </button>
-            <input
-                type="range"
-                class="clinic-film-scrubber"
-                data-film-scrubber
-                min="0"
-                max="106"
-                step="0.1"
-                value="0"
-                aria-label="Seek clinic film">
-            <span class="clinic-film-time" data-film-time>0:00 / 1:46</span>
-            <button type="button" class="clinic-film-btn" data-film-fullscreen aria-label="Toggle fullscreen">
-                <i data-lucide="maximize-2" aria-hidden="true"></i>
-            </button>
-        </div>
+        <button type="button" class="clinic-gallery-arrow is-next" data-gallery-next aria-label="Next clinic photo">
+            <i data-lucide="chevron-right" aria-hidden="true"></i>
+        </button>
 
-        <div class="clinic-film-chapters" role="tablist" aria-label="Clinic film chapters">
-            <button type="button" class="clinic-film-chapter is-active" role="tab" aria-selected="true" data-film-chapter="0"><span>01</span> Brand</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="11"><span>02</span> Ambulance</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="27"><span>03</span> Reception</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="43"><span>04</span> IoT Vitals</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="60"><span>05</span> Courtyard</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="76"><span>06</span> Doctors</button>
-            <button type="button" class="clinic-film-chapter" role="tab" aria-selected="false" data-film-chapter="92"><span>07</span> Portal</button>
+        <div class="clinic-gallery-nav">
+            <div class="clinic-gallery-dots" role="tablist" aria-label="Clinic gallery slides">
+                @foreach ($galleryCards as $card)
+                    <button type="button" class="clinic-gallery-dot {{ $loop->first ? 'is-active' : '' }}" role="tab" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-gallery-dot="{{ $loop->index }}" aria-label="View {{ $card['title'] }}"></button>
+                @endforeach
+            </div>
+            <span class="clinic-gallery-hint" aria-hidden="true">
+                <span class="live-pulse-dot"></span> Auto-sliding &rarr; &middot; Drag or swipe
+            </span>
         </div>
     </div>
 </section>
