@@ -38,8 +38,14 @@ class HomepageTest extends TestCase
             ->assertSee('unified-location-card')
             ->assertSee('maps.google.com/maps', false)
             ->assertSee('5.0')
+            ->assertSee('hero-frameless-stage')
+            ->assertSee('hero-float-chip')
+            ->assertSee('finale-orbit-stage')
+            ->assertSee('orbit-core')
             ->assertDontSee('RM 70')
             ->assertDontSee('RM 150');
+
+        $this->assertSame(1, substr_count((string) $response->getContent(), 'blossom-care-team-cutout.png'));
     }
 
     public function test_visitor_can_submit_homepage_feedback_and_see_comment_listed(): void

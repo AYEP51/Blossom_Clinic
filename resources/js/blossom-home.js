@@ -247,41 +247,102 @@ motion.add('(prefers-reduced-motion: no-preference)', () => {
         });
     }
 
+    // Gentle drifting sakura petals across frameless hero and bottom orbit showcase.
+    // (Ambient vertical float on [data-float-item] runs via CSS `translate` so it composes cleanly with GSAP scroll/pointer `transform`.)
+    document.querySelectorAll('.hero-petal, .orbit-petal').forEach((petal, idx) => {
+        gsap.to(petal, {
+            x: idx % 2 === 0 ? 18 : -16,
+            y: idx % 3 === 0 ? -24 : 20,
+            rotation: idx % 2 === 0 ? 28 : -24,
+            opacity: 0.42 + (idx % 3) * 0.14,
+            duration: 4.4 + (idx % 4) * 0.75,
+            delay: idx * 0.25,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+        });
+    });
+
     // Scroll-scrubbed multi-layer parallax cards linked directly to Lenis scroll.
     const finale = document.getElementById('motion-finale');
     if (finale) {
-        document.querySelectorAll('#motion-finale [data-parallax-layer]').forEach((layer) => {
-            const speed = Number(layer.dataset.parallaxLayer || 0.15);
-            gsap.fromTo(
-                layer,
-                { y: speed * 95 },
-                {
-                    y: speed * -95,
-                    ease: 'none',
-                    scrollTrigger: {
-                        trigger: finale,
-                        start: 'top bottom',
-                        end: 'bottom top',
-                        scrub: 1.1,
-                    },
-                }
-            );
+        if (window.matchMedia('(min-width: 901px)').matches) {
+            document.querySelectorAll('#motion-finale [data-parallax-layer]').forEach((layer) => {
+                const speed = Number(layer.dataset.parallaxLayer || 0.15);
+                gsap.fromTo(
+                    layer,
+                    { y: speed * 85 },
+                    {
+                        y: speed * -85,
+                        ease: 'none',
+                        scrollTrigger: {
+                            trigger: finale,
+                            start: 'top bottom',
+                            end: 'bottom top',
+                            scrub: 1.1,
+                        },
+                    }
+                );
+            });
+        }
+        const orbitItems = finale.querySelectorAll('.orbit-core, .finale-orbit-cards .motion-floating-card');
+        if (orbitItems.length) {
+            gsap.from(orbitItems, {
+                scale: 0.88,
+                opacity: 0,
+                duration: 0.65,
+                stagger: 0.08,
+                ease: 'back.out(1.4)',
+                scrollTrigger: { trigger: finale, start: 'top 84%', once: true },
+            });
+        }
+    }
+
+    // Scroll-scrubbed parallax depth on frameless hero doctors & outer floating badges.
+    if (window.matchMedia('(min-width: 901px)').matches) {
+        document.querySelectorAll('.hero-frameless-stage [data-hero-parallax]').forEach((layer) => {
+            const speed = Number(layer.dataset.heroParallax || 0.12);
+            gsap.to(layer, {
+                y: speed * -140,
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: '.hero',
+                    start: 'top top',
+                    end: 'bottom top',
+                    scrub: 0.9,
+                },
+            });
         });
     }
 
-    // Subtle parallax depth on hero visual stage card.
-    const heroCard = document.querySelector('.hero-visual-stage');
-    if (heroCard) {
-        gsap.to(heroCard, {
-            y: -26,
-            ease: 'none',
-            scrollTrigger: {
-                trigger: '.hero',
-                start: 'top top',
-                end: 'bottom top',
-                scrub: 0.9,
-            },
-        });
+    // Desktop interactive pointer-depth parallax (uses `x` & `rotation` so it never fights scroll `y`).
+    if (window.matchMedia('(hover: hover) and (min-width: 1025px)').matches) {
+        const wirePointerParallax = (stageSelector, targetSelector, strength) => {
+            const stage = document.querySelector(stageSelector);
+            if (!stage) return;
+            const targets = [...stage.querySelectorAll(targetSelector)].map((el, i) => ({
+                x: gsap.quickTo(el, 'x', { duration: 0.55, ease: 'power3.out' }),
+                r: gsap.quickTo(el, 'rotation', { duration: 0.65, ease: 'power3.out' }),
+                factor: (i % 2 === 0 ? 1 : -1) * (0.7 + (i % 3) * 0.25) * strength,
+            }));
+            stage.addEventListener('pointermove', (e) => {
+                const rect = stage.getBoundingClientRect();
+                const nx = (e.clientX - rect.left) / rect.width - 0.5;
+                const ny = (e.clientY - rect.top) / rect.height - 0.5;
+                targets.forEach((t) => {
+                    t.x(nx * t.factor);
+                    t.r((nx + ny * 0.5) * (t.factor > 0 ? 1.8 : -1.8));
+                });
+            });
+            stage.addEventListener('pointerleave', () => {
+                targets.forEach((t) => {
+                    t.x(0);
+                    t.r(0);
+                });
+            });
+        };
+        wirePointerParallax('.hero-frameless-stage', '.hero-float-chip', 16);
+        wirePointerParallax('[data-orbit-stage]', '.orbit-core, .finale-orbit-cards .motion-floating-card', 14);
     }
 
     // Pinned Horizontal Scroll Care & IoT Showcase (desktop only; native swipe on mobile/tablet).

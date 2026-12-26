@@ -49,31 +49,46 @@
         <div class="hero-footnote"><span class="round-icon"><i data-lucide="heart-handshake"></i></span><span>A familiar place.<br><strong>A clearer way to care.</strong></span></div>
     </div>
     <div class="hero-visual" data-reveal>
-        <div class="hero-pulse-stage">
-            <div class="hero-stage-head">
-                <span class="hero-stage-live"><span class="live-pulse-dot"></span> Blossom Care Team · 3 Specialists</span>
-                <span class="hero-stage-sub">Dr. Arif · Dr. Ilyana · Dr. Batrisya</span>
+        <div class="hero-pulse-stage hero-frameless-stage">
+            <div class="hero-ambient-layer" aria-hidden="true">
+                <span class="hero-aura-orb is-1"></span>
+                <span class="hero-aura-orb is-2"></span>
+                <svg class="hero-petal is-p1" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(244,114,182,0.52)"/></svg>
+                <svg class="hero-petal is-p2" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(251,182,206,0.68)"/></svg>
+                <svg class="hero-petal is-p3" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(225,29,116,0.34)"/></svg>
+                <svg class="hero-petal is-p4" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(249,168,212,0.62)"/></svg>
+                <svg class="hero-petal is-p5" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(253,186,116,0.42)"/></svg>
+                <svg class="hero-petal is-p6" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(244,63,142,0.36)"/></svg>
+                <div class="hero-ecg-ribbon">
+                    <svg class="hero-ecg-svg" viewBox="0 0 600 72" fill="none">
+                        <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#e11d74" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
             </div>
 
-            <div class="hero-ecg-box" aria-hidden="true">
-                <svg class="hero-ecg-svg" viewBox="0 0 600 72" fill="none">
-                    <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#f9a8d4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </div>
-
-            <div class="hero-doctors-cutout">
+            <div class="hero-doctors-cutout" data-hero-parallax="0.1">
                 <img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Three studio portraits styled in Blossom Clinic medical attire" width="1536" height="1024" fetchpriority="high">
-                <a class="hero-stage-note" href="#journey">
-                    <i data-lucide="scan-line" aria-hidden="true"></i>
-                    <span>Less wondering.<strong>Follow your Outpatient or Medical Checkup step by step.</strong></span>
-                    <span class="hero-note-arrow"><i data-lucide="arrow-up-right" aria-hidden="true"></i></span>
-                </a>
+                <span class="hero-floor-glow" aria-hidden="true"></span>
             </div>
 
-            <div class="hero-stage-pills">
-                <span><i data-lucide="calendar-check" aria-hidden="true"></i> Mon – Sat · 8 AM – 10 PM</span>
-                <span><i data-lucide="sparkles" aria-hidden="true"></i> 7 Separate Slots × 10 Patients</span>
-                <span><i data-lucide="shield-check" aria-hidden="true"></i> 500,000+ Trusted Visits</span>
+            <div class="hero-float-deck">
+                <div class="hero-float-chip is-top-left" data-float-item data-hero-parallax="-0.18">
+                    <span class="live-pulse-dot" aria-hidden="true"></span>
+                    <span><strong>Blossom Care Team</strong><small>Dr. Arif · Dr. Ilyana · Dr. Batrisya</small></span>
+                </div>
+                <div class="hero-float-chip is-top-right" data-float-item data-hero-parallax="0.16">
+                    <span class="hero-chip-icon" aria-hidden="true"><i data-lucide="scan-qr-code"></i></span>
+                    <span><strong>Instant QR Check-In</strong><small>7 Slots × 10 Patients</small></span>
+                </div>
+                <a class="hero-float-chip is-bottom-left is-link" href="#journey" data-float-item data-hero-parallax="-0.14">
+                    <span class="hero-chip-icon" aria-hidden="true"><i data-lucide="activity"></i></span>
+                    <span><strong>Live Visit Tracker</strong><small>Outpatient &amp; 11-Stage Checkup</small></span>
+                    <span class="hero-note-arrow" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
+                </a>
+                <div class="hero-float-chip is-bottom-right" data-float-item data-hero-parallax="0.2">
+                    <span class="hero-chip-icon is-sage" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+                    <span><strong>500,000+ Trusted Visits</strong><small>Mon – Sat · 8 AM – 10 PM</small></span>
+                </div>
             </div>
         </div>
     </div>
@@ -642,15 +657,25 @@
         </div>
     </div>
 </section>
-<section class="section-shell scroll-motion-stage" id="motion-finale" data-reveal>
+<section class="section-shell scroll-motion-stage finale-orbit-stage" id="motion-finale" data-reveal>
+    <div class="finale-ambient-layer" aria-hidden="true">
+        <span class="finale-aura-orb is-1"></span>
+        <span class="finale-aura-orb is-2"></span>
+        <svg class="orbit-petal is-op1" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(244,114,182,0.48)"/></svg>
+        <svg class="orbit-petal is-op2" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(251,182,206,0.65)"/></svg>
+        <svg class="orbit-petal is-op3" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(225,29,116,0.28)"/></svg>
+        <svg class="orbit-petal is-op4" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(249,168,212,0.58)"/></svg>
+        <svg class="orbit-petal is-op5" viewBox="0 0 28 28" fill="none"><path d="M14 2C19 5 23 11 19 20C16 24 12 24 9 20C5 11 9 5 14 2Z" fill="rgba(253,186,116,0.38)"/></svg>
+    </div>
+
     <div class="scroll-motion-copy">
-        <span class="eyebrow" style="color:#fbcfe8;">Bloom With Love · Heal With Heart</span>
+        <span class="eyebrow">Bloom With Love · Heal With Heart</span>
         <h2>Healthcare built to move<br><em>smoothly with you.</em></h2>
         <p>From your first 2-hour booking window to reception sensors, glowing checkup milestones, and Flower-Seal reports—experience clinic care reimagined.</p>
 
-        <div class="ecg-banner" aria-hidden="true">
+        <div class="finale-ecg-ribbon" aria-hidden="true">
             <svg class="ecg-wave-svg" viewBox="0 0 600 72" fill="none">
-                <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#f9a8d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path data-ecg-path d="M0 38 H115 L134 38 L148 16 L165 60 L182 8 L200 54 L214 38 H335 L354 38 L368 18 L385 56 L402 10 L418 52 L432 38 H600" stroke="#d41c6b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         </div>
 
@@ -660,27 +685,55 @@
             <span><i data-lucide="shield-check" aria-hidden="true"></i> 500,000+ Trusted Visits</span>
         </div>
 
-        <div class="button-row" style="margin-top:26px;">
-            <a class="button button-cream" href="{{ $visitUrl }}">Book Your Slot Now <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
-            <a class="motion-ghost-btn" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'Open My Portal' : 'Sign In to Portal' }}</a>
+        <div class="button-row" style="margin-top:24px;">
+            <a class="button" href="{{ $visitUrl }}">Book Your Slot Now <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+            <a class="finale-outline-btn" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'Open My Portal' : 'Sign In to Portal' }}</a>
         </div>
     </div>
 
-    <div class="scroll-motion-visual" aria-hidden="true">
-        <div class="motion-parallax-frame" data-parallax-layer="0.16">
-            <img src="{{ asset('images/homepage/blossom-care-team-cutout.png') }}" alt="Blossom Clinic doctors and medical care team" width="1536" height="1024" loading="lazy">
+    <div class="scroll-motion-visual finale-orbit-visual" data-orbit-stage aria-hidden="true">
+        <div class="orbit-hub">
+            <span class="orbit-pulse-ring is-r1"></span>
+            <span class="orbit-pulse-ring is-r2"></span>
+            <div class="orbit-ring is-outer">
+                <span class="orbit-dot is-d1"></span>
+                <span class="orbit-dot is-d2"></span>
+            </div>
+            <div class="orbit-ring is-inner">
+                <span class="orbit-dot is-d3"></span>
+            </div>
+            <div class="orbit-core">
+                <img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="44" height="44">
+                <strong>Blossom Smart</strong>
+                <span class="orbit-live-tag"><span class="live-pulse-dot"></span> LIVE SYNC</span>
+            </div>
         </div>
-        <div class="motion-floating-card is-card-1" data-parallax-layer="-0.22">
-            <span class="motion-chip-dot is-green"></span>
-            <div><strong>QR Window Verified ✓</strong><small>Queue assigned automatically</small></div>
-        </div>
-        <div class="motion-floating-card is-card-2" data-parallax-layer="0.24">
-            <span class="motion-chip-dot is-yellow"></span>
-            <div><strong>IoT Vitals &amp; Screening</strong><small>Height · BMI · Temp · BP · Eyes</small></div>
-        </div>
-        <div class="motion-floating-card is-card-3" data-parallax-layer="-0.14">
-            <span class="motion-chip-dot is-pink"></span>
-            <div><strong>Blossom Seal Report</strong><small>PDPA protected &amp; itemized</small></div>
+
+        <div class="finale-orbit-cards">
+            <div class="motion-floating-card is-orbit-1" data-float-item data-parallax-layer="-0.2">
+                <span class="motion-chip-dot is-green"></span>
+                <div><strong>QR Queue Verified ✓</strong><small>A001 · Instant FCFS</small></div>
+            </div>
+            <div class="motion-floating-card is-orbit-2" data-float-item data-parallax-layer="0.22">
+                <span class="motion-chip-dot is-yellow"></span>
+                <div>
+                    <strong>ESP32 IoT Vitals</strong>
+                    <small>168.4 cm · 36.6 °C</small>
+                </div>
+                <span class="mini-signal-bars"><span></span><span></span><span></span><span></span></span>
+            </div>
+            <div class="motion-floating-card is-orbit-3" data-float-item data-parallax-layer="-0.16">
+                <span class="motion-chip-dot is-pink"></span>
+                <div class="orbit-card-grow">
+                    <strong>11-Stage Checkup</strong>
+                    <small>BP · Blood · Urine · Eyes</small>
+                    <span class="mini-progress-bar"><span></span></span>
+                </div>
+            </div>
+            <div class="motion-floating-card is-orbit-4" data-float-item data-parallax-layer="0.18">
+                <span class="motion-chip-dot is-emerald"></span>
+                <div><strong>Flower-Seal Report</strong><small>FPX TAC · PDPA Safe</small></div>
+            </div>
         </div>
     </div>
 </section>
