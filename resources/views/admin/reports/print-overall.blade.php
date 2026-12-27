@@ -8,39 +8,27 @@
         @page { size: A4 landscape; margin: 5mm; }
         * { box-sizing: border-box; }
         body {
-            margin: 0;
-            font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-            color: #2f1f29;
-            background: #fff;
-            font-size: 8.6px;
-            line-height: 1.28;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+            color: #2f1f29; background: #fff; font-size: 8.5px; line-height: 1.28;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact;
         }
         .toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding: 9px 14px;
-            background: #fff2f7;
-            border-bottom: 1.5px solid #ecc6d7;
-            margin-bottom: 8px;
-            font-size: 11px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px;
+            padding: 8px 12px; background: #fff2f7; border-bottom: 1.5px solid #ecc6d7; margin-bottom: 8px; font-size: 11px;
         }
-        .toolbar form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-        .toolbar label { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #6d2649; font-size: 10.5px; }
+        .toolbar form { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; }
+        .toolbar label { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: #6d2649; font-size: 10px; }
         .toolbar input, .toolbar select {
             border: 1px solid #d9b2c5; border-radius: 6px; padding: 4px 6px;
-            font-size: 10.5px; background: #fff; color: #2f1f29;
+            font-size: 10px; background: #fff; color: #2f1f29;
         }
         .toolbar a, .toolbar button {
             border: 1px solid #c986a5; background: #9b275b; color: #fff;
-            text-decoration: none; padding: 5px 10px; border-radius: 7px;
-            font-weight: 700; font-size: 10.5px; cursor: pointer; white-space: nowrap;
+            text-decoration: none; padding: 4px 9px; border-radius: 7px;
+            font-weight: 700; font-size: 10px; cursor: pointer; white-space: nowrap;
+            transition: all .14s ease;
         }
-        .toolbar a.ghost, .toolbar button.ghost { background: #fff; color: #7a214b; transition: all .14s ease; }
+        .toolbar a.ghost, .toolbar button.ghost { background: #fff; color: #7a214b; }
         .toolbar a.ghost:hover, .toolbar button.ghost:hover { background: #ffeaf3; border-color: #d41c6b; }
         .toolbar a:active, .toolbar button:active { transform: scale(.95); }
         .toolbar a.is-active, .toolbar a.ghost.is-active {
@@ -53,85 +41,74 @@
             box-shadow: 0 0 0 2px rgba(212, 28, 107, .14);
         }
         .toolbar label.is-filter-active { color: #be185d; }
+        .icon-btn { width: 29px; height: 29px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px !important; }
         .sheet { max-width: 100%; margin: 0 auto; padding: 4px 10px 8px; }
-        .head {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 2px solid #e6a8c3; padding-bottom: 5px; margin-bottom: 6px;
-        }
+        .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e6a8c3; padding-bottom: 5px; margin-bottom: 6px; }
         .head-left { display: flex; align-items: center; gap: 8px; }
-        .head h1 { margin: 0; font-size: 13.5px; color: #7a214b; }
+        .head h1 { margin: 0; font-size: 13px; color: #7a214b; }
         .muted { color: #6f5563; }
-        .kpi-strip {
-            display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
-            gap: 4px; margin-bottom: 6px;
-        }
+        .kpi-strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
         .kpi-box { border: 1px solid #ead1dd; border-radius: 6px; padding: 4px 6px; background: #fff9fc; }
         .kpi-box.is-profit { background: #ecfdf5; border-color: #6ee7b7; }
         .kpi-box.is-loss { background: #fef2f2; border-color: #fca5a5; }
-        .kpi-box span { display: block; font-size: 7.2px; text-transform: uppercase; letter-spacing: .04em; color: #7b5d6d; }
-        .kpi-box strong { font-size: 10.2px; color: #7a214b; font-variant-numeric: tabular-nums; }
+        .kpi-box.is-pending { background: #fffbeb; border-color: #fcd34d; }
+        .kpi-box span { display: block; font-size: 7px; text-transform: uppercase; letter-spacing: .04em; color: #7b5d6d; }
+        .kpi-box strong { font-size: 10px; color: #7a214b; font-variant-numeric: tabular-nums; }
         .kpi-box.is-profit strong { color: #065f46; }
         .kpi-box.is-loss strong { color: #991b1b; }
+        .kpi-box.is-pending strong { color: #92400e; }
         .split-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
         section { margin-bottom: 6px; }
-        h2 {
-            margin: 0 0 3px; font-size: 9.2px; color: #7a214b;
-            text-transform: uppercase; letter-spacing: .04em;
-        }
+        h2 { margin: 0 0 3px; font-size: 9.2px; color: #7a214b; text-transform: uppercase; letter-spacing: .04em; }
         table { width: 100%; border-collapse: collapse; table-layout: auto; }
         thead { display: table-header-group; }
         tfoot { display: table-row-group; }
         tr { page-break-inside: avoid; }
-        th, td {
-            border: 1px solid #e6d1dc; padding: 2.5px 4px;
-            text-align: left; vertical-align: top;
-        }
+        th, td { border: 1px solid #e6d1dc; padding: 2.5px 4px; text-align: left; vertical-align: top; }
         td.nowrap, th.nowrap { white-space: nowrap; }
         td.wrap { white-space: normal; word-break: break-word; max-width: 170px; }
-        th { background: #fdf1f6; color: #6d2649; font-weight: 700; font-size: 7.8px; }
+        th { background: #fdf1f6; color: #6d2649; font-weight: 700; font-size: 7.7px; }
         tfoot td, .summary-total-row td { background: #fff4f9; font-weight: 800; color: #4f1833; }
         .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .footer {
-            display: flex; justify-content: space-between; align-items: flex-end;
-            margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0;
-            page-break-inside: avoid;
-        }
+        .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; padding-top: 5px; border-top: 1px dashed #dfbfd0; page-break-inside: avoid; }
         .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .master-table td.scr-cell { min-width: 190px; max-width: 310px; white-space: normal; line-height: 1.28; }
         .master-table .scr-line { display: block; margin-bottom: 1.5px; }
         .master-table .scr-line b { color: #6d2649; font-weight: 700; }
-        .master-table .meta-sub { display: block; color: #6f5563; font-size: 7.4px; line-height: 1.22; }
-        .master-table .pay-pill { display: inline-block; padding: 1px 5px; border-radius: 999px; font-size: 6.8px; font-weight: 800; border: 1px solid #d9b2c5; background: #fff4f9; color: #7a214b; }
-        .master-table .pay-pill.is-paid { background: #ecfdf5; border-color: #86efac; color: #166534; }
-        .master-table .pay-pill.is-pending { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+        .master-table .meta-sub { display: block; color: #6f5563; font-size: 7.3px; line-height: 1.22; }
+        .pay-pill { display: inline-block; padding: 1px 5px; border-radius: 999px; font-size: 6.7px; font-weight: 800; border: 1px solid #d9b2c5; background: #fff4f9; color: #7a214b; white-space: nowrap; }
+        .pay-pill.is-paid { background: #dcfce7; border-color: #4ade80; color: #166534; }
+        .pay-pill.is-pending { background: #fef3c7; border-color: #fbbf24; color: #92400e; }
+        .pay-pill.is-danger { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+        .pay-pill.is-violet { background: #ede9fe; border-color: #a78bfa; color: #6d28d9; }
+        .pay-pill.is-type-a { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+        .pay-pill.is-type-b { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
         @media screen and (max-width: 767px) {
-            body { font-size: 7.6px; }
-            .toolbar { padding: 6px 8px; gap: 5px; font-size: 10px; }
-            .toolbar input, .toolbar select, .toolbar a, .toolbar button { font-size: 9.5px; padding: 3px 6px; }
+            body { font-size: 7.5px; }
+            .toolbar { padding: 6px 8px; gap: 5px; }
+            .toolbar input, .toolbar select, .toolbar a, .toolbar button { font-size: 9.2px; padding: 3px 6px; }
             .sheet { padding: 4px 5px 8px; }
-            .head h1 { font-size: 11px; }
+            .head h1 { font-size: 10.5px; }
             .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
             .kpi-box { padding: 3px 4px; }
-            .kpi-box span { font-size: 6.2px; }
-            .kpi-box strong { font-size: 8.6px; }
+            .kpi-box span { font-size: 6px; }
+            .kpi-box strong { font-size: 8.4px; }
             .split-grid { grid-template-columns: 1fr; gap: 5px; }
-            .table-scroll table { min-width: 560px; table-layout: auto; }
-            .table-scroll .master-table { min-width: 820px; table-layout: auto; }
-            th, td { font-size: 7.2px; padding: 3px 4px; word-break: normal; overflow-wrap: break-word; }
-            td.nowrap, th.nowrap { white-space: nowrap; }
+            .table-scroll table { min-width: 560px; }
+            .table-scroll .master-table { min-width: 820px; }
+            th, td { font-size: 7px; padding: 2.5px 3.5px; }
         }
         @media print {
             .toolbar { display: none !important; }
             .table-scroll { overflow: visible !important; }
-            .table-scroll table, .table-scroll .master-table { min-width: 0 !important; width: 100% !important; table-layout: auto !important; }
-            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.2px; line-height: 1.24; }
+            .table-scroll table, .table-scroll .master-table { min-width: 0 !important; width: 100% !important; }
+            html, body { width: 100%; margin: 0; padding: 0; font-size: 7.1px; line-height: 1.24; }
             .sheet { width: 100%; max-width: 100%; margin: 0; padding: 0; }
             .kpi-strip { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; gap: 4px !important; }
             .split-grid { grid-template-columns: 1.25fr 1fr 1fr !important; gap: 6px !important; }
-            th, td { padding: 2px 3.5px !important; font-size: 6.8px !important; }
-            th { font-size: 6.7px !important; }
+            th, td { padding: 2px 3.5px !important; font-size: 6.7px !important; }
             .master-table td.scr-cell { min-width: 0 !important; max-width: 240px !important; }
-            .master-table .meta-sub { font-size: 6.4px !important; }
+            .master-table .meta-sub { font-size: 6.3px !important; }
             tr { break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
@@ -159,7 +136,7 @@
     @endphp
 
     <div class="toolbar">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <a class="ghost" href="{{ route('admin.reports.index', request()->query()) }}">&larr; Back to Reports</a>
             <a class="ghost {{ $activePreset === 'all' ? 'is-active' : '' }}" data-preset="all" href="{{ route('admin.reports.print-overall') }}" @if($activePreset === 'all') aria-current="page" @endif>All Time</a>
             <a class="ghost {{ $activePreset === 'this_month' ? 'is-active' : '' }}" data-preset="this_month" href="{{ route('admin.reports.print-overall', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}" @if($activePreset === 'this_month') aria-current="page" @endif>This Month</a>
@@ -168,12 +145,13 @@
             <a class="ghost {{ $activePreset === 'this_year' ? 'is-active' : '' }}" data-preset="this_year" href="{{ route('admin.reports.print-overall', ['date_from' => $thisYearStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'this_year') aria-current="page" @endif>This Year</a>
         </div>
         <form method="GET" action="{{ route('admin.reports.print-overall') }}" data-print-live-form>
+            <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Search name, status, date, temp, height, weight, dx..." style="width:210px;" autocomplete="off">
             <label>From <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}"></label>
             <label>To <input type="date" name="date_to" value="{{ $dateTo ?? '' }}"></label>
             <select name="service_type" aria-label="Visit type">
                 <option value="">All Types</option>
                 <option value="outpatient" @selected(($serviceType ?? '') === 'outpatient')>Outpatient (A)</option>
-                <option value="medical_checkup" @selected(($serviceType ?? '') === 'medical_checkup')>Medical Checkup (B)</option>
+                <option value="medical_checkup" @selected(($serviceType ?? '') === 'medical_checkup')>Checkup (B)</option>
             </select>
             <select name="role" aria-label="Role">
                 <option value="all" @selected(($roleFilter ?? 'all') === 'all')>All Roles</option>
@@ -181,9 +159,37 @@
                 <option value="staff" @selected(($roleFilter ?? '') === 'staff')>Staff</option>
                 <option value="admin" @selected(($roleFilter ?? '') === 'admin')>Admins</option>
             </select>
-            <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Filter name..." style="width:110px;">
+            <select name="payment_status" aria-label="Payment status">
+                <option value="">All Pay Status</option>
+                <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
+                <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
+                <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
+                <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
+                <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+            </select>
+            <select name="appointment_status" aria-label="Visit status">
+                <option value="">All Visit Status</option>
+                <option value="completed" @selected(($appointmentStatus ?? '') === 'completed')>Completed</option>
+                <option value="payment_required" @selected(($appointmentStatus ?? '') === 'payment_required')>Payment Req.</option>
+                <option value="in_consultation" @selected(($appointmentStatus ?? '') === 'in_consultation')>In Consult</option>
+                <option value="waiting" @selected(($appointmentStatus ?? '') === 'waiting')>Waiting</option>
+                <option value="cancelled" @selected(($appointmentStatus ?? '') === 'cancelled')>Cancelled</option>
+            </select>
+            <select name="doctor_id" aria-label="Doctor">
+                <option value="">All Doctors</option>
+                @foreach (($doctorsList ?? collect()) as $doc)
+                    <option value="{{ $doc->id }}" @selected((string) ($doctorFilter ?? '') === (string) $doc->id)>{{ $doc->doctor_name }}</option>
+                @endforeach
+            </select>
+            <select name="clinical_flag" aria-label="Clinical flag">
+                <option value="">All Findings</option>
+                <option value="abnormal" @selected(($clinicalFlag ?? '') === 'abnormal')>Abnormal</option>
+                <option value="normal" @selected(($clinicalFlag ?? '') === 'normal')>Normal Only</option>
+                <option value="follow_up" @selected(($clinicalFlag ?? '') === 'follow_up')>Has Follow-Up</option>
+            </select>
+            <a class="ghost" data-csv-link href="{{ route('admin.reports.export', request()->query()) }}" download title="Export CSV">CSV</a>
             <button type="submit" class="ghost">Apply Range</button>
-            <button type="button" onclick="window.print()" title="Print Report" aria-label="Print Report" style="width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button>
+            <button type="button" onclick="window.print()" title="Print Report" aria-label="Print Report" class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button>
         </form>
     </div>
 
@@ -197,7 +203,9 @@
                         Date Range: <strong>{{ $dateFrom ?: 'Beginning' }} &rarr; {{ $dateTo ?: 'Today' }}</strong>
                         · Role: <strong>{{ strtoupper($roleFilter ?? 'ALL') }}</strong>
                         · Visit Type: <strong>{{ $serviceType ? strtoupper(str_replace('_', ' ', $serviceType)) : 'ALL' }}</strong>
-                        @if (!empty($userName)) · Name: <strong>{{ $userName }}</strong>@endif
+                        @if (!empty($paymentStatus)) · Pay: <strong>{{ strtoupper($paymentStatus) }}</strong>@endif
+                        @if (!empty($clinicalFlag)) · Flag: <strong>{{ strtoupper($clinicalFlag) }}</strong>@endif
+                        @if (!empty($userName)) · Search: <strong>{{ $userName }}</strong>@endif
                     </div>
                 </div>
             </div>
@@ -211,11 +219,11 @@
             <div class="kpi-box"><span>Unique Patients</span><strong>{{ $uniquePts }}</strong></div>
             <div class="kpi-box"><span>Total Bookings</span><strong>{{ $totalAllBookings }} ({{ $cancelledCount }} cancel)</strong></div>
             <div class="kpi-box"><span>Outpatient / Checkup</span><strong>{{ $outpatientCount }} A / {{ $medicalCheckupCount }} B</strong></div>
-            <div class="kpi-box"><span>Paid Revenue</span><strong>RM {{ number_format($paidTotal, 2) }}</strong></div>
+            <div class="kpi-box is-profit"><span>Paid Revenue</span><strong>RM {{ number_format($paidTotal, 2) }}</strong></div>
             <div class="kpi-box"><span>Total Expenses</span><strong>RM {{ number_format($expensesTotal, 2) }}</strong></div>
             <div class="kpi-box {{ $netProfitTotal < 0 ? 'is-loss' : 'is-profit' }}"><span>Net Profit / Loss</span><strong>RM {{ number_format($netProfitTotal, 2) }}</strong></div>
             <div class="kpi-box"><span>Profit Margin</span><strong>{{ $profitMarginPct !== null ? number_format($profitMarginPct, 1) . '%' : '—' }}</strong></div>
-            <div class="kpi-box"><span>Pending Collection</span><strong>RM {{ number_format($pendingTotal ?? 0, 2) }}</strong></div>
+            <div class="kpi-box is-pending"><span>Pending Collection</span><strong>RM {{ number_format($pendingTotal ?? 0, 2) }}</strong></div>
         </section>
 
         <section class="split-grid">
@@ -305,7 +313,7 @@
                             <tr>
                                 <td class="nowrap">#{{ $exp->id }}</td>
                                 <td class="nowrap">{{ $exp->expense_date->format('d/m/Y') }}</td>
-                                <td class="nowrap">{{ $exp->category }}</td>
+                                <td class="nowrap"><span class="pay-pill is-pending">{{ $exp->category }}</span></td>
                                 <td><strong>{{ $exp->title }}</strong>@if($exp->notes) — <span class="muted">{{ $exp->notes }}</span>@endif</td>
                                 <td class="nowrap">{{ $exp->recordedBy?->name ?? 'Clinic admin' }}</td>
                                 <td class="num">{{ number_format((float) $exp->amount, 2) }}</td>
@@ -342,10 +350,11 @@
                         @php($scr = $appt->screening)
                         @php($rec = $appt->medicalRecord)
                         @php($payStatus = strtolower($appt->payment?->payment_status ?? 'pending'))
+                        @php($payPill = match ($payStatus) { 'paid' => 'is-paid', 'pending' => 'is-pending', 'failed', 'cancelled' => 'is-danger', 'refunded' => 'is-violet', default => '' })
                         <tr>
                             <td class="nowrap"><strong>#{{ $appt->id }}</strong><span class="meta-sub">Pt #{{ $appt->patient_id }}</span></td>
                             <td class="nowrap"><strong>{{ $appt->appointment_date->format('d/m/Y') }}</strong><span class="meta-sub">{{ $appt->slotWindowLabel() }}</span></td>
-                            <td class="nowrap"><strong>{{ $appt->queue?->queue_number ?? '—' }}</strong><span class="meta-sub">{{ $appt->isMedicalCheckup() ? 'Checkup B' : 'Outp. A' }}</span></td>
+                            <td class="nowrap"><strong>{{ $appt->queue?->queue_number ?? '—' }}</strong><span class="meta-sub"><span class="pay-pill {{ $appt->isMedicalCheckup() ? 'is-type-b' : 'is-type-a' }}">{{ $appt->isMedicalCheckup() ? 'Checkup B' : 'Outp. A' }}</span></span></td>
                             <td><strong>{{ $appt->patient->patient_name }}</strong><span class="meta-sub">{{ $appt->patient->ic_number }}</span></td>
                             <td class="nowrap">{{ $appt->doctor?->doctor_name ?? '—' }}<span class="meta-sub">Staff: {{ $scr?->recorder?->name ?? '—' }}</span></td>
                             <td class="nowrap">
@@ -368,7 +377,7 @@
                             </td>
                             <td class="num">
                                 <strong>{{ number_format((float) ($rec?->consultation_fee ?? $appt->payment?->payment_amount ?? 0), 2) }}</strong>
-                                <span class="meta-sub"><span class="pay-pill {{ $payStatus === 'paid' ? 'is-paid' : 'is-pending' }}">{{ strtoupper($payStatus) }}</span> {{ $appt->payment?->payment_method ?? '—' }}</span>
+                                <span class="meta-sub"><span class="pay-pill {{ $payPill }}">{{ strtoupper($payStatus) }}</span> {{ $appt->payment?->payment_method ?? '—' }}</span>
                             </td>
                         </tr>
                     @empty
@@ -409,6 +418,7 @@
         const form = document.querySelector('[data-print-live-form]');
         const sheet = document.querySelector('main.sheet');
         const presetLinks = [...document.querySelectorAll('.toolbar a[data-preset]')];
+        const csvLink = document.querySelector('[data-csv-link]');
         if (!form || !sheet) return;
 
         const presets = {
@@ -419,7 +429,17 @@
             this_year: ['{{ $thisYearStart }}', '{{ $todayStr }}'],
         };
 
-        const syncActiveStates = () => {
+        const buildUrl = () => {
+            const url = new URL(form.action || window.location.href, window.location.href);
+            url.search = '';
+            new FormData(form).forEach((val, key) => {
+                const t = String(val).trim();
+                if (t !== '') url.searchParams.set(key, t);
+            });
+            return url;
+        };
+
+        const syncActiveStates = (activeUrl = null) => {
             const fromVal = (form.querySelector('[name="date_from"]')?.value || '').trim();
             const toVal = (form.querySelector('[name="date_to"]')?.value || '').trim();
             form.querySelectorAll('select, input').forEach((ctrl) => {
@@ -440,6 +460,12 @@
                 if (match) link.setAttribute('aria-current', 'page');
                 else link.removeAttribute('aria-current');
             });
+            if (csvLink) {
+                const u = activeUrl ? new URL(activeUrl, window.location.href) : buildUrl();
+                const nextCsv = new URL(csvLink.href, window.location.href);
+                nextCsv.search = u.search;
+                csvLink.href = nextCsv.toString();
+            }
         };
 
         let timer, controller, seq = 0;
@@ -457,14 +483,7 @@
             controller?.abort();
             controller = new AbortController();
             const mySeq = ++seq;
-            const url = new URL(targetUrl || form.action || window.location.href, window.location.href);
-            if (!targetUrl) {
-                url.search = '';
-                new FormData(form).forEach((val, key) => {
-                    const t = String(val).trim();
-                    if (t !== '') url.searchParams.set(key, t);
-                });
-            }
+            const url = targetUrl ? new URL(targetUrl, window.location.href) : buildUrl();
             try {
                 const res = await fetch(url, { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
                 if (!res.ok) return;
@@ -473,7 +492,7 @@
                 if (nextSheet && mySeq === seq) {
                     sheet.replaceChildren(...[...nextSheet.childNodes].map((n) => document.importNode(n, true)));
                     window.history.replaceState({}, '', url);
-                    syncActiveStates();
+                    syncActiveStates(url.href);
                 }
             } catch (_) {}
         };
@@ -503,7 +522,7 @@
                 const toInput = form.querySelector('[name="date_to"]');
                 if (fromInput) fromInput.value = url.searchParams.get('date_from') || '';
                 if (toInput) toInput.value = url.searchParams.get('date_to') || '';
-                syncActiveStates();
+                syncActiveStates(url.href);
                 refreshSheet(url.href);
             });
         });

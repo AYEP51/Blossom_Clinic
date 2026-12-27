@@ -145,8 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const syncPrintAndResetLinks = (filterPanel, incomingPanel, url) => {
             if (!filterPanel) return;
-            // Update print launcher links inside the filter panel so they carry active query params.
-            filterPanel.querySelectorAll('a[href*="print"]').forEach((link) => {
+            // Update print & CSV export launcher links inside the filter panel so they carry active query params.
+            filterPanel.querySelectorAll('a[href*="print"], a[href*="export-csv"]').forEach((link) => {
                 const nextUrl = new URL(link.href, window.location.href);
                 nextUrl.search = url.search;
                 link.href = nextUrl.toString();

@@ -5,46 +5,61 @@
 @section('page_title', 'Create Staff Account')
 
 @section('content')
-    <section class="panel">
+    <section class="panel panel-slim">
         <div class="panel-title">
-            <div>
-                <h2>Add Reception &amp; Screening Staff</h2>
-                <p class="muted" style="margin:2px 0 0;font-size:.78rem;">Create a new login for the IoT QR scanner, sensor, and clinical screening station.</p>
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.staff.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <div>
+                    <h2 style="margin:0;">Add Reception &amp; Screening Staff</h2>
+                    <span class="muted" style="font-size:.73rem;">Creates a login for the IoT QR scanner, sensors &amp; clinical screening station.</span>
+                </div>
             </div>
-            <a class="btn btn-secondary btn-small" href="{{ route('admin.staff.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back to Staff List</a>
+            <span class="status-pill pill-compact success">Single-Screen Form</span>
         </div>
 
         <form class="form-stack" method="POST" action="{{ route('admin.staff.store') }}" enctype="multipart/form-data">
             @csrf
             @include('partials.avatar-picker')
-            <div class="form-grid">
-                <div class="field">
-                    <label>Full Name</label>
-                    <input name="name" value="{{ old('name') }}" required maxlength="120" placeholder="e.g. Siti Nurhaliza">
-                    @error('name') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
-                <div class="field">
-                    <label>Email</label>
-                    <input name="email" type="email" value="{{ old('email') }}" required placeholder="e.g. siti.staff@gmail.com">
-                    @error('email') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
-                <div class="field">
-                    <label>Password (min 8 chars · A–Z, a–z, 0–9 &amp; symbol)</label>
-                    <input name="password" type="password" required minlength="10">
-                    @error('password') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
-                <div class="field">
-                    <label>Confirm Password</label>
-                    <input name="password_confirmation" type="password" required>
-                </div>
-                <div class="field full">
-                    <label>Upload Photo (optional)</label>
-                    <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
-                </div>
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Staff Identity &amp; IoT Station Login</th></tr>
+                        <tr>
+                            <th><label for="st_name">Full Name</label></th>
+                            <td>
+                                <input id="st_name" name="name" value="{{ old('name') }}" required maxlength="120" placeholder="e.g. Siti Nurhaliza">
+                                @error('name') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="st_email">Email</label></th>
+                            <td>
+                                <input id="st_email" name="email" type="email" value="{{ old('email') }}" required placeholder="e.g. siti.staff@gmail.com">
+                                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="st_password">Password</label></th>
+                            <td>
+                                <input id="st_password" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Min 8 chars · A–Z, a–z, 0–9 &amp; symbol">
+                                @error('password') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="st_password_confirm">Confirm Password</label></th>
+                            <td>
+                                <input id="st_password_confirm" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" placeholder="Re-enter password">
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="st_avatar">Upload Photo</label></th>
+                            <td colspan="3">
+                                <input id="st_avatar" type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
+                                @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <div class="action-bar">
-                <button class="btn btn-primary" type="submit"><i data-lucide="user-plus" aria-hidden="true"></i> Create Staff Account</button>
-                <a class="btn btn-secondary" href="{{ route('admin.staff.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="user-plus" aria-hidden="true"></i> Create Staff Account</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.staff.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

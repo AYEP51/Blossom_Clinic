@@ -2387,4 +2387,133 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('js/live-search.js?v=', false);
     }
+
+    public function test_admin_power_suite_create_kv_tables_deep_search_filters_expense_print_and_csv_exports(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 14:00:00', ClinicHours::TIMEZONE));
+
+        $adminUser = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $adminUser->adminProfile()->create(['admin_name' => 'Admin Suite', 'email' => $adminUser->email, 'phone_number' => '0123456010']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Suite',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456011',
+            'email' => $doctorUser->email,
+            'room' => 'Room 3',
+        ]);
+        $staffUser = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Deep Search Patient',
+            'ic_number' => '980808-10-4321',
+            'phone_number' => '0123456012',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // 1. Compact single-screen kv-table Create pages for Patient, Doctor, Staff (minlength="8").
+        $this->actingAs($adminUser)->get(route('admin.patients.create'))
+            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form');
+        $this->actingAs($adminUser)->get(route('admin.doctors.create'))
+            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form');
+        $this->actingAs($adminUser)->get(route('admin.staff.create'))
+            ->assertOk()->assertSee('kv-table', false)->assertSee('minlength="8"', false);
+
+        // Seed visit, screening (temp 38.4, height 172, weight 68), record, paid payment, and expense.
+        $visit = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '14:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'medical_checkup',
+            'reason' => 'Annual executive checkup',
+            'appointment_status' => 'completed',
+            'height_cm' => 172.0,
+            'weight_kg' => 68.0,
+            'bmi' => 23.0,
+        ]);
+        AppointmentScreening::create([
+            'appointment_id' => $visit->id,
+            'recorded_by' => $staffUser->id,
+            'temperature_c' => 38.4,
+            'temperature_status' => 'abnormal',
+            'bp_systolic' => 122,
+            'bp_diastolic' => 80,
+            'vital_signs_status' => 'normal',
+            'blood_test_status' => 'normal',
+            'urine_test_status' => 'normal',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_status' => 'normal',
+        ]);
+        MedicalRecord::create([
+            'appointment_id' => $visit->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Mild Fever Observation',
+            'treatment' => 'Rest and fluids',
+            'consultation_fee' => 185.00,
+            'record_date' => '2031-02-05',
+        ]);
+        Payment::create([
+            'appointment_id' => $visit->id,
+            'payment_amount' => 185.00,
+            'payment_method' => 'Maybank2u',
+            'gateway_provider' => 'Blossom Hosted FPX',
+            'gateway_reference' => 'BCPAY-REF-7788',
+            'payment_status' => 'paid',
+            'payment_date' => '2031-02-05 15:00:00',
+        ]);
+        \App\Models\ClinicExpense::create([
+            'recorded_by' => $adminUser->id,
+            'title' => 'Lab Reagents Feb',
+            'category' => 'Medical supplies',
+            'amount' => 65.00,
+            'expense_date' => '2031-02-05',
+            'notes' => 'Invoice INV-LAB-2031',
+        ]);
+
+        // 2. Payment Record & Payment Print deep search + filters + color pills + CSV export.
+        $this->actingAs($adminUser)->get(route('admin.payments.index', ['search' => 'BCPAY-REF-7788', 'status' => 'paid', 'service_type' => 'medical_checkup', 'doctor_id' => $doctor->id]))
+            ->assertOk()->assertSee('Deep Search Patient')->assertSee('185.00');
+        $this->actingAs($adminUser)->get(route('admin.payments.print', ['search' => 'Maybank2u', 'status' => 'paid', 'service_type' => 'medical_checkup']))
+            ->assertOk()->assertSee('Deep Search Patient')->assertSee('is-paid', false)->assertSee('data-csv-link', false);
+        $payCsv = $this->actingAs($adminUser)->get(route('admin.payments.export', ['status' => 'paid']))
+            ->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $payCsv->headers->get('Content-Type'));
+        $this->assertStringContainsString('BCPAY-REF-7788', $payCsv->streamedContent());
+
+        // 3. Reports & Print Overall deep search by temp (38.4), height (172cm), weight (68kg), paid & abnormal flag + CSV.
+        $this->actingAs($adminUser)->get(route('admin.reports.index', ['user_name' => '38.4 172cm 68kg paid', 'clinical_flag' => 'abnormal', 'payment_status' => 'paid']))
+            ->assertOk()->assertSee('Deep Search Patient');
+        $this->actingAs($adminUser)->get(route('admin.reports.print-overall', ['user_name' => 'Mild Fever', 'payment_status' => 'paid', 'clinical_flag' => 'abnormal']))
+            ->assertOk()->assertSee('Deep Search Patient')->assertSee('is-paid', false)->assertSee('data-csv-link', false);
+        $rptCsv = $this->actingAs($adminUser)->get(route('admin.reports.export', ['payment_status' => 'paid']))
+            ->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $rptCsv->headers->get('Content-Type'));
+        $this->assertStringContainsString('Mild Fever Observation', $rptCsv->streamedContent());
+
+        // 4. Expense Ledger view & dedicated Print search across expense & patient payment reference + color pills + CSV.
+        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['search' => 'BCPAY-REF-7788']))
+            ->assertOk()->assertSee('Deep Search Patient')->assertSee('Linked Patient Payments &amp; References', false);
+        $this->actingAs($adminUser)->get(route('admin.expenses.print', ['search' => 'Lab Reagents']))
+            ->assertOk()->assertSee('Lab Reagents Feb')->assertSee('is-pending', false)->assertSee('data-csv-link', false);
+        $expCsv = $this->actingAs($adminUser)->get(route('admin.expenses.export'))
+            ->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $expCsv->headers->get('Content-Type'));
+        $this->assertStringContainsString('Lab Reagents Feb', $expCsv->streamedContent());
+        $this->assertStringContainsString('BCPAY-REF-7788', $expCsv->streamedContent());
+
+        // 5. Strict Admin-only access on CSV exports and expense print view.
+        foreach ([$patientUser, $doctorUser] as $nonAdmin) {
+            foreach (['admin.payments.export', 'admin.reports.export', 'admin.expenses.export', 'admin.expenses.print'] as $r) {
+                $this->actingAs($nonAdmin)->get(route($r))->assertStatus(403);
+            }
+        }
+        foreach (['admin.payments.export', 'admin.reports.export', 'admin.expenses.export', 'admin.expenses.print'] as $r) {
+            $this->actingAs($staffUser)->get(route($r))->assertRedirect(route('staff.dashboard'));
+        }
+    }
 }

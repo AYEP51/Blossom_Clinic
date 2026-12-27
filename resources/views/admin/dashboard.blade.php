@@ -26,6 +26,7 @@
                 ['label' => 'Print Overall Report (1 Page)', 'url' => route('admin.reports.print-overall'), 'class' => 'btn-primary btn-small', 'icon' => 'printer'],
                 ['label' => 'Clinic Reports', 'url' => route('admin.reports.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'chart-no-axes-combined'],
                 ['label' => 'Manage Expenses', 'url' => route('admin.expenses.index'), 'class' => 'btn-secondary btn-small', 'icon' => 'receipt-text'],
+                ['label' => 'Print Expenses', 'url' => route('admin.expenses.print'), 'class' => 'btn-secondary btn-small', 'icon' => 'file-spreadsheet'],
             ],
         ])
 
@@ -83,7 +84,16 @@
                     <option value="outpatient">Outpatient (A)</option>
                     <option value="medical_checkup">Medical Checkup (B)</option>
                 </select>
+                <select name="payment_status" aria-label="Payment status">
+                    <option value="">All Payment Status</option>
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="failed">Failed</option>
+                    <option value="refunded">Refunded</option>
+                </select>
                 <button type="submit" class="btn btn-primary btn-small"><i data-lucide="printer"></i> Print Selected Range</button>
+                <a href="{{ route('admin.reports.export', ['date_from' => today()->startOfMonth()->toDateString(), 'date_to' => today()->toDateString()]) }}" class="btn btn-secondary btn-small" download data-no-loader><i data-lucide="download"></i> CSV</a>
                 <a href="{{ route('admin.reports.print-overall') }}" class="btn btn-secondary btn-small">All Time</a>
             </form>
         </section>

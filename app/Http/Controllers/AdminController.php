@@ -104,7 +104,7 @@ class AdminController extends Controller
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+            'password' => ['required', 'confirmed', ClinicInputRules::password()],
         ], $this->accountValidationMessages());
 
         $patient = DB::transaction(function () use ($validated) {
@@ -222,7 +222,7 @@ class AdminController extends Controller
             'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:doctors,email'],
             'room' => ['required', 'string', 'max:80'],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+            'password' => ['required', 'confirmed', ClinicInputRules::password()],
         ], $this->accountValidationMessages());
 
         $doctor = DB::transaction(function () use ($validated) {
@@ -604,10 +604,77 @@ class AdminController extends Controller
         return view('admin.payments.print', $this->buildPaymentReportData($request));
     }
 
+    public function exportPaymentsCsv(Request $request)
+    {
+        $data = $this->buildPaymentReportData($request);
+        $filename = 'blossom-payments-' . today()->format('Y-m-d') . '.csv';
+        $headers = [
+            'Payment ID', 'Appointment ID', 'Patient ID', 'Patient Name', 'IC Number', 'Phone',
+            'Queue', 'Visit Type', 'Doctor', 'Visit Date', 'Slot', 'Appointment Status',
+            'Paid Date', 'Bank / Method', 'Gateway Reference', 'Payment Status', 'Amount (RM)',
+        ];
+        $rows = $data['payments']->map(fn (Payment $p) => [
+            $p->id,
+            $p->appointment_id,
+            $p->appointment?->patient_id ?? '',
+            $p->appointment?->patient?->patient_name ?? '',
+            $p->appointment?->patient?->ic_number ?? '',
+            $p->appointment?->patient?->phone_number ?? '',
+            $p->appointment?->queue?->queue_number ?? '',
+            $p->appointment?->isMedicalCheckup() ? 'Medical Checkup (B)' : 'Outpatient (A)',
+            $p->appointment?->doctor?->doctor_name ?? '',
+            $p->appointment?->appointment_date?->format('Y-m-d') ?? '',
+            $p->appointment?->slotWindowLabel() ?? '',
+            $p->appointment?->appointment_status ?? '',
+            $p->payment_date?->format('Y-m-d H:i') ?? '',
+            $p->payment_method ?? '',
+            $p->gateway_reference ?? '',
+            strtoupper((string) $p->payment_status),
+            number_format((float) $p->payment_amount, 2, '.', ''),
+        ]);
+
+        return $this->streamCsvDownload($filename, $headers, $rows);
+    }
+
+    private function csvCell(mixed $value): string
+    {
+        $text = (string) ($value ?? '');
+        if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $text;
+        }
+        return $text;
+    }
+
+    private function streamCsvDownload(string $filename, array $headers, iterable $rows)
+    {
+        return response()->streamDownload(function () use ($headers, $rows) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            fputcsv($out, array_map(fn ($h) => $this->csvCell($h), $headers));
+            foreach ($rows as $row) {
+                fputcsv($out, array_map(fn ($v) => $this->csvCell($v), $row));
+            }
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     private function buildPaymentReportData(Request $request): array
     {
         $search = trim((string) $request->query('search'));
         $statusFilter = trim((string) $request->query('status'));
+        $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
+            ? $request->query('service_type')
+            : '';
+        $appointmentStatus = trim((string) $request->query('appointment_status'));
+        $methodFilter = trim((string) $request->query('payment_method'));
+        $doctorFilter = trim((string) $request->query('doctor_id'));
         $selectedMonth = trim((string) $request->query('month'));
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
@@ -620,7 +687,10 @@ class AdminController extends Controller
 
         $payments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
             ->when($statusFilter !== '', fn ($q) => $q->where('payment_status', $statusFilter))
-            ->tap(fn ($q) => \App\Support\ClinicSearch::apply($q, $search))
+            ->when($methodFilter !== '', fn ($q) => $q->where('payment_method', $methodFilter))
+            ->when($serviceType !== '', fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('service_type', $serviceType)))
+            ->when($appointmentStatus !== '', fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('appointment_status', $appointmentStatus)))
+            ->when($doctorFilter !== '' && ctype_digit($doctorFilter), fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('doctor_id', (int) $doctorFilter)))
             ->orderByDesc('payment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -642,6 +712,40 @@ class AdminController extends Controller
             })->values();
         }
 
+        if ($search !== '') {
+            $tokens = preg_split('/\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $payments = $payments->filter(function (Payment $p) use ($tokens) {
+                $appt = $p->appointment;
+                $pt = $appt?->patient;
+                $doc = $appt?->doctor;
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    '#' . $p->id, $p->id,
+                    '#' . $p->appointment_id, $p->appointment_id,
+                    $pt ? '#' . $pt->id : '', $pt?->id,
+                    $pt?->patient_name, $pt?->ic_number, $pt?->phone_number, $pt?->email,
+                    $appt?->queue?->queue_number, $appt?->queue?->queue_status,
+                    $doc?->doctor_name, $doc?->room,
+                    $p->payment_method, $p->gateway_provider, $p->gateway_reference,
+                    $p->payment_status, number_format((float) $p->payment_amount, 2, '.', ''),
+                    $appt?->appointment_status, $appt?->service_type, $appt?->serviceTypeLabel(),
+                    $appt?->isMedicalCheckup() ? 'medical checkup checkup b' : 'outpatient a',
+                    $appt?->appointment_date?->format('Y-m-d'),
+                    $appt?->appointment_date?->format('d/m/Y'),
+                    $appt?->appointment_date?->format('d M Y'),
+                    $p->payment_date?->format('Y-m-d'),
+                    $p->payment_date?->format('d/m/Y'),
+                    $p->payment_date?->format('d M Y'),
+                    $appt?->slotWindowLabel(),
+                ])));
+                foreach ($tokens as $tok) {
+                    if (strpos($haystack, $tok) === false) {
+                        return false;
+                    }
+                }
+                return true;
+            })->values();
+        }
+
         $periodExpenses = ClinicExpense::with('recordedBy:id,name')
             ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
@@ -653,6 +757,8 @@ class AdminController extends Controller
         $paidTotal = round((float) $paidPayments->sum('payment_amount'), 2);
         $pendingTotal = round((float) $payments->where('payment_status', 'pending')->sum('payment_amount'), 2);
         $failedTotal = round((float) $payments->where('payment_status', 'failed')->sum('payment_amount'), 2);
+        $cancelledTotal = round((float) $payments->where('payment_status', 'cancelled')->sum('payment_amount'), 2);
+        $refundedTotal = round((float) $payments->where('payment_status', 'refunded')->sum('payment_amount'), 2);
         $periodExpensesTotal = round((float) $periodExpenses->sum('amount'), 2);
         $periodNetProfit = round($paidTotal - $periodExpensesTotal, 2);
         $periodMarginPct = $paidTotal > 0 ? round(($periodNetProfit / $paidTotal) * 100, 1) : null;
@@ -675,11 +781,20 @@ class AdminController extends Controller
             ->sortByDesc('amount')
             ->values();
 
+        $availableMethods = Payment::whereNotNull('payment_method')
+            ->distinct()
+            ->orderBy('payment_method')
+            ->pluck('payment_method')
+            ->filter()
+            ->values();
+
         return [
             'payments' => $payments,
             'paidTotal' => $paidTotal,
             'pendingTotal' => $pendingTotal,
             'failedTotal' => $failedTotal,
+            'cancelledTotal' => $cancelledTotal,
+            'refundedTotal' => $refundedTotal,
             'periodExpenses' => $periodExpenses,
             'periodExpensesTotal' => $periodExpensesTotal,
             'periodNetProfit' => $periodNetProfit,
@@ -688,10 +803,16 @@ class AdminController extends Controller
             'outpatientPaidTotal' => $outpatientPaidTotal,
             'checkupPaidTotal' => $checkupPaidTotal,
             'paymentMethodSummary' => $paymentMethodSummary,
+            'availableMethods' => $availableMethods,
+            'doctorsList' => Doctor::orderBy('doctor_name')->get(['id', 'doctor_name', 'room']),
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
             'selectedMonth' => $selectedMonth,
             'statusFilter' => $statusFilter,
+            'serviceType' => $serviceType,
+            'appointmentStatus' => $appointmentStatus,
+            'methodFilter' => $methodFilter,
+            'doctorFilter' => $doctorFilter,
             'incomeToday' => Payment::where('payment_status', 'paid')->whereDate('payment_date', today())->sum('payment_amount'),
             'incomeMonth' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'),
             'incomeYear' => Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->sum('payment_amount'),
@@ -701,36 +822,158 @@ class AdminController extends Controller
 
     public function expenses(Request $request)
     {
+        return view('admin.expenses.index', $this->buildExpenseLedgerData($request));
+    }
+
+    public function printExpenses(Request $request)
+    {
+        return view('admin.expenses.print', $this->buildExpenseLedgerData($request));
+    }
+
+    public function exportExpensesCsv(Request $request)
+    {
+        $data = $this->buildExpenseLedgerData($request);
+        $filename = 'blossom-expenses-ledger-' . today()->format('Y-m-d') . '.csv';
+        $headers = [
+            'Type', 'Ref ID', 'Date', 'Category / Method', 'Title / Patient & Queue',
+            'Details / Notes / Gateway Ref', 'Recorded By / Doctor', 'Status', 'Amount (RM)',
+        ];
+        $rows = [];
+        foreach ($data['allMatchingExpenses'] as $exp) {
+            $rows[] = [
+                'EXPENSE',
+                'EXP-' . $exp->id,
+                $exp->expense_date->format('Y-m-d'),
+                $exp->category,
+                $exp->title,
+                $exp->notes ?? '',
+                $exp->recordedBy?->name ?? 'Clinic admin',
+                'RECORDED',
+                '-' . number_format((float) $exp->amount, 2, '.', ''),
+            ];
+        }
+        foreach ($data['linkedPayments'] as $p) {
+            $rows[] = [
+                'PAYMENT',
+                'PAY-' . $p->id . ' / APT-' . $p->appointment_id,
+                ($p->payment_date ?? $p->appointment?->appointment_date)?->format('Y-m-d') ?? '',
+                $p->payment_method ?? '',
+                trim(($p->appointment?->patient?->patient_name ?? 'Patient') . ' ' . ($p->appointment?->queue?->queue_number ?? '')),
+                trim(($p->gateway_reference ?? '') . ' ' . ($p->appointment?->patient?->ic_number ?? '')),
+                $p->appointment?->doctor?->doctor_name ?? '',
+                strtoupper((string) $p->payment_status),
+                number_format((float) $p->payment_amount, 2, '.', ''),
+            ];
+        }
+
+        return $this->streamCsvDownload($filename, $headers, $rows);
+    }
+
+    private function buildExpenseLedgerData(Request $request): array
+    {
         $search = trim((string) $request->query('search'));
         $selectedCategory = trim((string) $request->query('category'));
+        $paymentStatus = trim((string) $request->query('payment_status'));
+        $selectedMonth = trim((string) $request->query('month'));
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
+
+        if ($selectedMonth !== '' && preg_match('/^\d{4}-\d{2}$/', $selectedMonth) && ! $dateFrom && ! $dateTo) {
+            $m = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth);
+            $dateFrom = $m->copy()->startOfMonth()->toDateString();
+            $dateTo = $m->copy()->endOfMonth()->toDateString();
+        }
+
         $editExpense = null;
         if ($request->filled('edit')) {
             $editId = \App\Support\RouteIdCipher::decode('clinic_expenses', (string) $request->query('edit'));
             $editExpense = $editId !== null ? ClinicExpense::find($editId) : null;
         }
-        $castType = DB::connection()->getDriverName() === 'pgsql' ? 'TEXT' : 'CHAR';
-        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)) . '%';
 
-        $baseQuery = ClinicExpense::with('recordedBy:id,name')
+        $baseExpenses = ClinicExpense::with('recordedBy:id,name')
             ->when($selectedCategory !== '', fn ($q) => $q->where('category', $selectedCategory))
             ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($like, $castType, $search) {
-                $query->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereRaw("LOWER(category) LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereRaw("CAST(amount AS {$castType}) LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereRaw("LOWER(COALESCE(notes, '')) LIKE ? ESCAPE '!'", [$like]);
-                if (is_numeric($search)) {
-                    $query->orWhere('amount', (float) $search);
-                }
-            }))
             ->orderByDesc('expense_date')
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->get();
 
-        $allMatchingExpenses = (clone $baseQuery)->get();
-        $expenses = $baseQuery->paginate(20)->withQueryString();
+        $allMatchingExpenses = $baseExpenses;
+        if ($search !== '') {
+            $tokens = preg_split('/\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $allMatchingExpenses = $baseExpenses->filter(function (ClinicExpense $e) use ($tokens) {
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    '#' . $e->id, $e->id, 'exp-' . $e->id,
+                    $e->title, $e->category, $e->notes ?? '',
+                    $e->recordedBy?->name ?? 'clinic admin',
+                    number_format((float) $e->amount, 2, '.', ''),
+                    $e->expense_date->format('Y-m-d'),
+                    $e->expense_date->format('d/m/Y'),
+                    $e->expense_date->format('d M Y'),
+                    $e->expense_date->format('F Y'),
+                ])));
+                foreach ($tokens as $tok) {
+                    if (strpos($haystack, $tok) === false) {
+                        return false;
+                    }
+                }
+                return true;
+            })->values();
+        }
+
+        // Load linked patient payments & gateway references for the same period + payment status + search.
+        $linkedPayments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
+            ->when($paymentStatus !== '', fn ($q) => $q->where('payment_status', $paymentStatus))
+            ->orderByDesc('payment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($dateFrom || $dateTo) {
+            $linkedPayments = $linkedPayments->filter(function (Payment $p) use ($dateFrom, $dateTo) {
+                $d = ($p->payment_date ?? $p->appointment?->appointment_date ?? $p->created_at)?->toDateString();
+                if (! $d) {
+                    return false;
+                }
+                if ($dateFrom && $d < $dateFrom) {
+                    return false;
+                }
+                if ($dateTo && $d > $dateTo) {
+                    return false;
+                }
+                return true;
+            })->values();
+        }
+
+        if ($search !== '') {
+            $tokens = preg_split('/\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $linkedPayments = $linkedPayments->filter(function (Payment $p) use ($tokens) {
+                $appt = $p->appointment;
+                $pt = $appt?->patient;
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    '#' . $p->id, $p->id, 'pay-' . $p->id,
+                    '#' . $p->appointment_id, $p->appointment_id, 'apt-' . $p->appointment_id,
+                    $pt ? '#' . $pt->id : '', $pt?->id,
+                    $pt?->patient_name, $pt?->ic_number, $pt?->phone_number,
+                    $appt?->queue?->queue_number, $appt?->doctor?->doctor_name,
+                    $p->payment_method, $p->gateway_reference, $p->payment_status,
+                    $appt?->serviceTypeLabel(), $appt?->appointment_status,
+                    number_format((float) $p->payment_amount, 2, '.', ''),
+                    $appt?->appointment_date?->format('Y-m-d'),
+                    $appt?->appointment_date?->format('d/m/Y'),
+                    $appt?->appointment_date?->format('d M Y'),
+                    $p->payment_date?->format('Y-m-d'),
+                    $p->payment_date?->format('d/m/Y'),
+                    $p->payment_date?->format('d M Y'),
+                ])));
+                foreach ($tokens as $tok) {
+                    if (strpos($haystack, $tok) === false) {
+                        return false;
+                    }
+                }
+                return true;
+            })->values();
+        }
 
         // Load all paid payments for monthly & yearly revenue vs expense profit calculation (portable PHP grouping).
         $allPaid = Payment::where('payment_status', 'paid')->whereNotNull('payment_date')->get(['payment_amount', 'payment_date']);
@@ -766,6 +1009,15 @@ class AdminController extends Controller
             ];
         })->values();
 
+        $categoryBreakdown = $allMatchingExpenses->groupBy('category')
+            ->map(fn ($items, $cat) => [
+                'category' => $cat,
+                'count' => $items->count(),
+                'amount' => round((float) $items->sum('amount'), 2),
+            ])
+            ->sortByDesc('amount')
+            ->values();
+
         $allYears = $paidByYear->keys()->merge($expByYear->keys())->unique()->sortDesc()->values();
         $annualLedgerSummary = $allYears->map(function ($year) use ($paidByYear, $expByYear, $allExp) {
             $rev = (float) ($paidByYear->get($year, 0.0));
@@ -782,6 +1034,13 @@ class AdminController extends Controller
             ];
         })->values();
 
+        $periodExpensesTotal = round((float) $allMatchingExpenses->sum('amount'), 2);
+        $periodPaidTotal = round((float) $linkedPayments->where('payment_status', 'paid')->sum('payment_amount'), 2);
+        $periodPendingTotal = round((float) $linkedPayments->where('payment_status', 'pending')->sum('payment_amount'), 2);
+        $periodCancelledTotal = round((float) $linkedPayments->whereIn('payment_status', ['cancelled', 'failed'])->sum('payment_amount'), 2);
+        $periodNetProfit = round($periodPaidTotal - $periodExpensesTotal, 2);
+        $periodMarginPct = $periodPaidTotal > 0 ? round(($periodNetProfit / $periodPaidTotal) * 100, 1) : null;
+
         $expenseMonth = round((float) ClinicExpense::whereYear('expense_date', today()->year)->whereMonth('expense_date', today()->month)->sum('amount'), 2);
         $expenseYear = round((float) ClinicExpense::whereYear('expense_date', today()->year)->sum('amount'), 2);
         $revenueMonth = round((float) Payment::where('payment_status', 'paid')->whereYear('payment_date', today()->year)->whereMonth('payment_date', today()->month)->sum('payment_amount'), 2);
@@ -789,8 +1048,11 @@ class AdminController extends Controller
         $allTimeRevenue = round((float) $allPaid->sum('payment_amount'), 2);
         $allTimeExpenses = round((float) $allExp->sum('amount'), 2);
 
-        return view('admin.expenses.index', [
-            'expenses' => $expenses,
+        return [
+            'expenses' => $allMatchingExpenses,
+            'allMatchingExpenses' => $allMatchingExpenses,
+            'linkedPayments' => $linkedPayments,
+            'categoryBreakdown' => $categoryBreakdown,
             'monthlyLedgerGroups' => $monthlyLedgerGroups,
             'annualLedgerSummary' => $annualLedgerSummary,
             'latestExpense' => ClinicExpense::orderByDesc('expense_date')->orderByDesc('id')->first(),
@@ -805,13 +1067,21 @@ class AdminController extends Controller
             'allTimeRevenue' => $allTimeRevenue,
             'allTimeExpenses' => $allTimeExpenses,
             'allTimeNetProfit' => round($allTimeRevenue - $allTimeExpenses, 2),
+            'periodExpensesTotal' => $periodExpensesTotal,
+            'periodPaidTotal' => $periodPaidTotal,
+            'periodPendingTotal' => $periodPendingTotal,
+            'periodCancelledTotal' => $periodCancelledTotal,
+            'periodNetProfit' => $periodNetProfit,
+            'periodMarginPct' => $periodMarginPct,
             'expenseCount' => ClinicExpense::count(),
             'categories' => ['Staffing', 'Rent', 'Utilities', 'Medical supplies', 'Equipment', 'Pharmacy', 'Maintenance', 'Other'],
             'search' => $search,
             'selectedCategory' => $selectedCategory,
+            'paymentStatus' => $paymentStatus,
+            'selectedMonth' => $selectedMonth,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
-        ]);
+        ];
     }
 
     public function storeExpense(Request $request)
@@ -934,6 +1204,62 @@ class AdminController extends Controller
     {
         // Single-page landscape overall report with compact tables across Doctors, Staff, Admins, and Visits.
         return view('admin.reports.print-overall', $this->buildRoleReports($request));
+    }
+
+    public function exportReportsCsv(Request $request)
+    {
+        $data = $this->buildRoleReports($request);
+        $filename = 'blossom-clinic-reports-' . today()->format('Y-m-d') . '.csv';
+        $headers = [
+            'Appt ID', 'Date', 'Slot', 'Queue', 'Visit Type', 'Appointment Status',
+            'Patient ID', 'Patient Name', 'IC Number', 'Doctor', 'Room', 'Staff Screener',
+            'Height (cm)', 'Weight (kg)', 'BMI', 'Temp (C)', 'BP', 'SpO2 (%)', 'HR', 'Pulse', 'Pain',
+            'Blood FBC', 'Blood Sugar', 'Blood Lipid', 'Urine/Kidney', 'Eyes', 'Colour Blindness',
+            'Diagnosis', 'Treatment', 'Medication', 'Follow-Up', 'Fee (RM)', 'Payment Method', 'Payment Ref', 'Payment Status',
+        ];
+        $rows = $data['completedReports']->map(function (Appointment $a) {
+            $scr = $a->screening;
+            $rec = $a->medicalRecord;
+            return [
+                $a->id,
+                $a->appointment_date?->format('Y-m-d') ?? '',
+                $a->slotWindowLabel(),
+                $a->queue?->queue_number ?? '',
+                $a->isMedicalCheckup() ? 'Medical Checkup (B)' : 'Outpatient (A)',
+                $a->appointment_status,
+                $a->patient_id,
+                $a->patient?->patient_name ?? '',
+                $a->patient?->ic_number ?? '',
+                $a->doctor?->doctor_name ?? '',
+                $a->doctor?->room ?? $a->queue?->room ?? '',
+                $scr?->recorder?->name ?? '',
+                $a->height_cm ?? '',
+                $a->weight_kg ?? '',
+                $a->bmi ?? '',
+                $scr?->temperature_c ?? '',
+                $scr && $scr->hasBloodPressure() ? $scr->bp_systolic . '/' . $scr->bp_diastolic : '',
+                $scr?->spo2_percent ?? '',
+                $scr?->heart_rate_bpm ?? '',
+                $scr?->pulse_bpm ?? '',
+                $scr?->pain_score ?? '',
+                $scr?->blood_fbc_result ?? '',
+                $scr?->blood_sugar_result ?? '',
+                $scr?->blood_lipid_result ?? '',
+                $scr?->urine_result ?? '',
+                $scr && $scr->hasEyesTest() ? $scr->eyes_left . '/' . $scr->eyes_right : '',
+                $scr?->colour_blindness_result ?? '',
+                $rec?->diagnosis ?? '',
+                $rec?->treatment ?? '',
+                $rec?->medicine ?? '',
+                ($rec?->follow_up_date ?? $rec?->follow_up_at)?->format('Y-m-d') ?? '',
+                number_format((float) ($rec?->consultation_fee ?? $a->payment?->payment_amount ?? 0), 2, '.', ''),
+                $a->payment?->payment_method ?? '',
+                $a->payment?->gateway_reference ?? '',
+                strtoupper((string) ($a->payment?->payment_status ?? 'pending')),
+            ];
+        });
+
+        return $this->streamCsvDownload($filename, $headers, $rows);
     }
 
     public function printReports()
@@ -1212,7 +1538,13 @@ class AdminController extends Controller
         $serviceType = in_array($request->query('service_type'), ['outpatient', 'medical_checkup'], true)
             ? $request->query('service_type')
             : null;
-        $userName = trim((string) $request->query('user_name'));
+        $userName = trim((string) ($request->query('user_name') ?: $request->query('search')));
+        $paymentStatus = trim((string) $request->query('payment_status'));
+        $appointmentStatus = trim((string) $request->query('appointment_status'));
+        $doctorFilter = trim((string) $request->query('doctor_id'));
+        $clinicalFlag = in_array($request->query('clinical_flag'), ['abnormal', 'normal', 'follow_up'], true)
+            ? $request->query('clinical_flag')
+            : '';
         $selectedMonth = trim((string) $request->query('month'));
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
@@ -1227,6 +1559,8 @@ class AdminController extends Controller
             ->with(['appointment.patient', 'appointment.doctor'])
             ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
+            ->when($serviceType, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('service_type', $serviceType)))
+            ->when($doctorFilter !== '' && ctype_digit($doctorFilter), fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('doctor_id', (int) $doctorFilter)))
             ->orderByDesc('payment_date')
             ->orderByDesc('id')
             ->get();
@@ -1234,18 +1568,24 @@ class AdminController extends Controller
         $pendingPaymentsTotal = (float) Payment::where('payment_status', 'pending')
             ->when($dateFrom, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->whereDate('appointment_date', '>=', $dateFrom)))
             ->when($dateTo, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->whereDate('appointment_date', '<=', $dateTo)))
+            ->when($serviceType, fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('service_type', $serviceType)))
+            ->when($doctorFilter !== '' && ctype_digit($doctorFilter), fn ($q) => $q->whereHas('appointment', fn ($a) => $a->where('doctor_id', (int) $doctorFilter)))
             ->sum('payment_amount');
 
         $appointments = Appointment::with(['patient', 'doctor', 'payment', 'medicalRecord', 'screening.recorder', 'queue'])
             ->when($dateFrom, fn ($q) => $q->whereDate('appointment_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('appointment_date', '<=', $dateTo))
             ->when($serviceType, fn ($q) => $q->where('service_type', $serviceType))
+            ->when($appointmentStatus !== '', fn ($q) => $q->where('appointment_status', $appointmentStatus))
+            ->when($doctorFilter !== '' && ctype_digit($doctorFilter), fn ($q) => $q->where('doctor_id', (int) $doctorFilter))
+            ->when($paymentStatus !== '', fn ($q) => $q->whereHas('payment', fn ($p) => $p->where('payment_status', $paymentStatus)))
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id')
             ->get();
 
         $doctorReports = Doctor::orderBy('id')->get()
-            ->when($userName !== '' && in_array($roleFilter, ['all', 'doctor'], true), fn ($col) => $col->filter(fn ($d) => stripos($d->doctor_name, $userName) !== false))
+            ->when($doctorFilter !== '' && ctype_digit($doctorFilter), fn ($col) => $col->where('id', (int) $doctorFilter))
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'doctor'], true), fn ($col) => $col->filter(fn ($d) => stripos($d->doctor_name, $userName) !== false || stripos((string) $d->specialization, $userName) !== false || stripos((string) $d->room, $userName) !== false))
             ->map(function (Doctor $doctor) use ($appointments) {
                 $docVisits = $appointments->where('doctor_id', $doctor->id)->where('appointment_status', '!=', 'cancelled');
                 $completed = $docVisits->filter(fn ($a) => $a->medicalRecord !== null);
@@ -1272,7 +1612,7 @@ class AdminController extends Controller
             ->groupBy('recorded_by');
 
         $staffReports = User::where('role', 'staff')->orderBy('id')->get()
-            ->when($userName !== '' && in_array($roleFilter, ['all', 'staff'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false))
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'staff'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false || stripos($u->email, $userName) !== false))
             ->map(function (User $staff) use ($screeningsByRecorder) {
                 $rows = $screeningsByRecorder->get($staff->id, collect());
 
@@ -1298,17 +1638,85 @@ class AdminController extends Controller
         $netProfitTotal = round($paidTotal - $expensesTotal, 2);
         $profitMarginPct = $paidTotal > 0 ? round(($netProfitTotal / $paidTotal) * 100, 1) : null;
 
-        $completedReports = $appointments->filter(fn ($a) => $a->medicalRecord !== null)
-            ->when($userName !== '', function ($col) use ($userName) {
-                return $col->filter(function ($a) use ($userName) {
-                    return stripos((string) $a->doctor?->doctor_name, $userName) !== false
-                        || stripos((string) $a->patient?->patient_name, $userName) !== false
-                        || stripos((string) $a->screening?->recorder?->name, $userName) !== false;
-                });
+        $hasAbnormal = function (Appointment $a): bool {
+            $s = $a->screening;
+            if (! $s) {
+                return false;
+            }
+            return in_array('abnormal', [
+                $s->temperature_status, $s->vital_signs_status, $s->blood_test_status,
+                $s->urine_test_status, $s->eyes_test_status, $s->colour_blindness_status,
+            ], true);
+        };
+
+        $completedReports = $appointments->filter(fn ($a) => $a->medicalRecord !== null)->values();
+        $abnormalReportsCount = $completedReports->filter($hasAbnormal)->count();
+        $followUpReportsCount = $completedReports->filter(fn ($a) => $a->medicalRecord?->follow_up_date || $a->medicalRecord?->follow_up_at)->count();
+
+        if ($clinicalFlag === 'abnormal') {
+            $completedReports = $completedReports->filter($hasAbnormal)->values();
+        } elseif ($clinicalFlag === 'normal') {
+            $completedReports = $completedReports->filter(fn ($a) => ! $hasAbnormal($a))->values();
+        } elseif ($clinicalFlag === 'follow_up') {
+            $completedReports = $completedReports->filter(fn ($a) => $a->medicalRecord?->follow_up_date || $a->medicalRecord?->follow_up_at)->values();
+        }
+
+        if ($userName !== '') {
+            $tokens = preg_split('/\s+/', mb_strtolower($userName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $completedReports = $completedReports->filter(function (Appointment $a) use ($tokens, $hasAbnormal) {
+                $scr = $a->screening;
+                $rec = $a->medicalRecord;
+                $pay = $a->payment;
+                $pt = $a->patient;
+                $doc = $a->doctor;
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    '#' . $a->id, $a->id,
+                    $pt ? '#' . $pt->id : '', $pt?->id,
+                    $pt?->patient_name, $pt?->ic_number, $pt?->phone_number, $pt?->email,
+                    $doc?->doctor_name, $doc?->room, $doc?->specialization,
+                    $scr?->recorder?->name,
+                    $a->queue?->queue_number, $a->queue?->room,
+                    $a->service_type, $a->serviceTypeLabel(),
+                    $a->isMedicalCheckup() ? 'medical checkup b' : 'outpatient a',
+                    $a->appointment_status, $a->careStatus(),
+                    $pay?->payment_status, $pay?->payment_method, $pay?->gateway_reference,
+                    $pay ? number_format((float) $pay->payment_amount, 2, '.', '') : '',
+                    $rec ? number_format((float) ($rec->consultation_fee ?? 0), 2, '.', '') : '',
+                    $a->appointment_date?->format('Y-m-d'),
+                    $a->appointment_date?->format('d/m/Y'),
+                    $a->appointment_date?->format('d M Y'),
+                    $a->appointment_date?->format('M d, Y'),
+                    $a->slotWindowLabel(),
+                    $a->height_cm !== null ? $a->height_cm . ' ' . round((float) $a->height_cm) . 'cm height' : '',
+                    $a->weight_kg !== null ? $a->weight_kg . ' ' . rtrim(rtrim(number_format((float) $a->weight_kg, 1, '.', ''), '0'), '.') . 'kg weight' : '',
+                    $a->bmi !== null ? $a->bmi . ' bmi' : '',
+                    $scr?->temperature_c !== null ? $scr->temperature_c . ' ' . number_format((float) $scr->temperature_c, 1, '.', '') . '°c temp temperature' : '',
+                    $scr && $scr->hasBloodPressure() ? $scr->bp_systolic . '/' . $scr->bp_diastolic . ' bp' : '',
+                    $scr?->spo2_percent !== null ? $scr->spo2_percent . '% spo2' : '',
+                    $scr?->heart_rate_bpm !== null ? $scr->heart_rate_bpm . ' hr' : '',
+                    $scr?->pulse_bpm !== null ? $scr->pulse_bpm . ' pulse' : '',
+                    $scr?->pain_score !== null ? 'pain ' . $scr->pain_score : '',
+                    $scr?->blood_fbc_result, $scr?->blood_sugar_result, $scr?->blood_lipid_result,
+                    $scr?->urine_result, $scr?->eyes_left, $scr?->eyes_right, $scr?->colour_blindness_result,
+                    $scr?->temperature_status, $scr?->vital_signs_status, $scr?->blood_test_status,
+                    $scr?->urine_test_status, $scr?->eyes_test_status, $scr?->colour_blindness_status,
+                    $hasAbnormal($a) ? 'abnormal' : 'normal',
+                    $rec?->diagnosis, $rec?->treatment, $rec?->medicine, $rec?->prescription_record, $rec?->notes,
+                    ($rec?->follow_up_date ?? $rec?->follow_up_at)?->format('Y-m-d'),
+                    ($rec?->follow_up_date ?? $rec?->follow_up_at)?->format('d M Y'),
+                    ($rec?->follow_up_date ?? $rec?->follow_up_at) ? 'follow-up follow up' : '',
+                ])));
+                foreach ($tokens as $tok) {
+                    if (strpos($haystack, $tok) === false) {
+                        return false;
+                    }
+                }
+                return true;
             })->values();
+        }
 
         $adminReports = User::where('role', 'admin')->orderBy('id')->get()
-            ->when($userName !== '' && in_array($roleFilter, ['all', 'admin'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false))
+            ->when($userName !== '' && in_array($roleFilter, ['all', 'admin'], true), fn ($col) => $col->filter(fn ($u) => stripos($u->name, $userName) !== false || stripos($u->email, $userName) !== false))
             ->map(fn (User $admin) => [
                 'id' => $admin->id,
                 'name' => $admin->name,
@@ -1325,6 +1733,13 @@ class AdminController extends Controller
             'roleFilter' => $roleFilter,
             'serviceType' => $serviceType,
             'userName' => $userName,
+            'paymentStatus' => $paymentStatus,
+            'appointmentStatus' => $appointmentStatus,
+            'doctorFilter' => $doctorFilter,
+            'clinicalFlag' => $clinicalFlag,
+            'doctorsList' => Doctor::orderBy('doctor_name')->get(['id', 'doctor_name', 'room']),
+            'abnormalReportsCount' => $abnormalReportsCount,
+            'followUpReportsCount' => $followUpReportsCount,
             'selectedMonth' => $selectedMonth,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,

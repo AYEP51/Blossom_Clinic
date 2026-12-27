@@ -5,67 +5,90 @@
 @section('page_title', 'Create Patient')
 
 @section('content')
-    {{-- Create patient page: admin registers a new patient account into database. --}}
-    <section class="panel">
+    {{-- Create patient page: compact single-screen table form to register a new patient account. --}}
+    <section class="panel panel-slim">
         <div class="panel-title">
-            <h2>New Patient Account</h2>
-            <a class="btn btn-secondary btn-small" href="{{ route('admin.patients.index') }}"><i data-lucide="arrow-left"></i> Back</a>
+            <div class="panel-title-lead">
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.index') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back</a>
+                <div>
+                    <h2 style="margin:0;">New Patient Account</h2>
+                    <span class="muted" style="font-size:.73rem;">Creates login access &amp; patient clinical profile in one step.</span>
+                </div>
+            </div>
+            <span class="status-pill pill-compact success">Single-Screen Form</span>
         </div>
 
-        <!-- Admin create-patient form: saves both users table login data and patients table profile data. -->
-        <form class="form-grid" method="POST" action="{{ route('admin.patients.store') }}">
+        <form class="form-stack" method="POST" action="{{ route('admin.patients.store') }}">
             @csrf
-            <div class="field">
-                <label>Full Name</label>
-                <input name="patient_name" value="{{ old('patient_name') }}" placeholder="Nur Aisyah" required>
-                @error('patient_name') <span class="field-error">{{ $message }}</span> @enderror
+            <div class="kv-table-wrap">
+                <table class="kv-table">
+                    <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Personal &amp; Identity Details</th></tr>
+                        <tr>
+                            <th><label for="pt_name">Full Name</label></th>
+                            <td>
+                                <input id="pt_name" name="patient_name" value="{{ old('patient_name') }}" placeholder="e.g. Nur Aisyah binti Ahmad" required>
+                                @error('patient_name') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="pt_ic">IC Number</label></th>
+                            <td>
+                                <input id="pt_ic" name="ic_number" value="{{ old('ic_number') }}" placeholder="e.g. 010203-10-1234 or 12 digits" maxlength="14" required>
+                                @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_phone">Phone Number</label></th>
+                            <td>
+                                <input id="pt_phone" name="phone_number" value="{{ old('phone_number') }}" placeholder="e.g. 012-3456789" required>
+                                @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="pt_email">Email (Gmail)</label></th>
+                            <td>
+                                <input id="pt_email" name="email" type="email" value="{{ old('email') }}" placeholder="patient@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example patient@gmail.com" required>
+                                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_gender">Gender</label></th>
+                            <td>
+                                <select id="pt_gender" name="gender" required>
+                                    @foreach (['Male', 'Female', 'Other'] as $gender)
+                                        <option value="{{ $gender }}" @selected(old('gender') === $gender)>{{ $gender }}</option>
+                                    @endforeach
+                                </select>
+                                @error('gender') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="pt_dob">Date of Birth</label></th>
+                            <td>
+                                <input id="pt_dob" name="date_of_birth" type="date" value="{{ old('date_of_birth') }}">
+                                @error('date_of_birth') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="pt_address">Address</label></th>
+                            <td colspan="3">
+                                <input id="pt_address" name="address" value="{{ old('address') }}" placeholder="e.g. No. 12, Jalan Harmoni 2, 40000 Shah Alam, Selangor">
+                                @error('address') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                        </tr>
+                        <tr class="kv-section-row"><th colspan="4">Account Login Credentials (Min 8 Chars · A–Z, a–z, 0–9 &amp; Symbol)</th></tr>
+                        <tr>
+                            <th><label for="pt_password">Password</label></th>
+                            <td>
+                                <input id="pt_password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="e.g. Blossom@1" required>
+                                @error('password') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
+                            <th><label for="pt_password_confirm">Confirm Password</label></th>
+                            <td>
+                                <input id="pt_password_confirm" name="password_confirmation" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter password" required>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <div class="field">
-                <label>IC / Passport</label>
-                <input name="ic_number" value="{{ old('ic_number') }}" placeholder="010203101234" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" title="Enter 12 IC digits without hyphens" required>
-                @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Phone Number</label>
-                <input name="phone_number" value="{{ old('phone_number') }}" placeholder="0123456789" required>
-                @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Email</label>
-                <input name="email" type="email" value="{{ old('email') }}" placeholder="patient@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example patient@gmail.com" required>
-                @error('email') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Gender</label>
-                <select name="gender" required>
-                    @foreach (['Male', 'Female', 'Other'] as $gender)
-                        <option value="{{ $gender }}" @selected(old('gender') === $gender)>{{ $gender }}</option>
-                    @endforeach
-                </select>
-                @error('gender') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Date of Birth</label>
-                <input name="date_of_birth" type="date" value="{{ old('date_of_birth') }}">
-                @error('date_of_birth') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field full">
-                <label>Address</label>
-                <textarea name="address" placeholder="Patient home address">{{ old('address') }}</textarea>
-                @error('address') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Password</label>
-                <input name="password" type="password" required>
-                @error('password') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="field">
-                <label>Confirm Password</label>
-                <input name="password_confirmation" type="password" required>
-            </div>
-            <div class="field full action-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Create Patient Account</button>
-                <a class="btn btn-secondary" href="{{ route('admin.patients.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
+            <div class="kv-action-bar">
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="user-plus" aria-hidden="true"></i> Create Patient Account</button>
+                <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>
             </div>
         </form>
     </section>

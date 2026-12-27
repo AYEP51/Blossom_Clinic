@@ -65,8 +65,9 @@
                     <h2>Annual Revenue, Expenses &amp; Ready-Subtracted Net Profit</h2>
                 </div>
                 <div class="action-bar no-print-ledger">
-                    <button type="button" class="btn btn-primary btn-small btn-icon-only" onclick="window.print()" title="Print Ledger" aria-label="Print Ledger"><i data-lucide="printer" aria-hidden="true"></i></button>
-                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.print') }}" title="Payment & Profit Sheet" aria-label="Payment & Profit Sheet"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></a>
+                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.expenses.export', request()->query()) }}" download data-no-loader title="Export CSV" aria-label="Export CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Expense &amp; Payment Ledger" aria-label="Print Expense &amp; Payment Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.print') }}" title="Payment &amp; Profit Sheet" aria-label="Payment &amp; Profit Sheet"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></a>
                 </div>
             </div>
             <div class="table-wrap">
@@ -133,27 +134,40 @@
                         <span class="eyebrow">Separated by month · Latest &amp; current highlighted</span>
                         <h2>Monthly Expense Ledger &amp; Net Profit</h2>
                     </div>
-                    <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
+                    <div class="action-bar no-print-ledger">
+                        <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
+                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.expenses.export', request()->query()) }}" download data-no-loader title="Export CSV" aria-label="Export CSV"><i data-lucide="download" aria-hidden="true"></i></a>
+                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Detailed Ledger" aria-label="Print Detailed Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                    </div>
                 </div>
 
                 <form class="search-form search-unified search-inline-bar expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
                     <div class="search-primary-row">
                         <div class="search-input-wrap">
                             <i data-lucide="search" aria-hidden="true"></i>
-                            <label class="sr-only" for="expense-search">Search expenses</label>
-                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, title, category, amount, or notes...">
+                            <label class="sr-only" for="expense-search">Search expenses and patient references</label>
+                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, expense, notes, patient name, payment ref, bank, status, or amount...">
                         </div>
                         <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
-                        @if($search || ($selectedCategory ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
+                        @if($search || ($selectedCategory ?? '') || ($paymentStatus ?? '') || ($selectedMonth ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
                             <a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>
                         @endif
                     </div>
                     <div class="search-filters-row">
+                        <label class="filter-date-field"><span>Month</span><input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month"></label>
                         <select name="category" aria-label="Filter category">
                             <option value="">All categories</option>
                             @foreach ($categories as $cat)
                                 <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
                             @endforeach
+                        </select>
+                        <select name="payment_status" aria-label="Filter linked payment status">
+                            <option value="">All pay statuses</option>
+                            <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
+                            <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
+                            <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
+                            <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
+                            <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
                         </select>
                         <label class="filter-date-field"><span>Start</span><input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
                         <label class="filter-date-field"><span>End</span><input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
@@ -233,6 +247,48 @@
                             <span>{{ $search ? 'Try another search term.' : 'Add your first clinic cost to start tracking monthly net profit.' }}</span>
                         </div>
                     @endforelse
+                </div>
+
+                <div class="settings-section-divider" style="margin:12px 0 10px;"></div>
+                <div class="panel-title" style="margin-bottom:6px;">
+                    <div>
+                        <span class="eyebrow">Instant Patient &amp; Gateway Reference Lookup</span>
+                        <h3 style="margin:0;font-size:.86rem;">Linked Patient Payments &amp; References</h3>
+                    </div>
+                    <span class="status-pill pill-compact">{{ ($linkedPayments ?? collect())->count() }} payments</span>
+                </div>
+                <div class="table-wrap table-scroll-20" data-live-results>
+                    <table class="data-table compact-table table-slim-aligned">
+                        <thead>
+                            <tr>
+                                <th>#Pay / #Appt</th>
+                                <th>Patient &amp; IC</th>
+                                <th>Queue / Type</th>
+                                <th>Doctor</th>
+                                <th>Bank / Ref</th>
+                                <th>Date</th>
+                                <th>Amount (RM)</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse (($linkedPayments ?? collect()) as $lp)
+                                @php($lpTone = match ($lp->payment_status) { 'paid' => 'success', 'pending' => 'warning', 'failed', 'cancelled' => 'danger', 'refunded' => 'violet', default => '' })
+                                <tr>
+                                    <td class="nowrap-cell"><strong>#{{ $lp->id }}</strong><br><span class="muted">Apt #{{ $lp->appointment_id }}</span></td>
+                                    <td><strong>{{ $lp->appointment?->patient?->patient_name ?? 'Patient' }}</strong><br><span class="muted">{{ $lp->appointment?->patient?->ic_number ?? '—' }}</span></td>
+                                    <td class="nowrap-cell"><strong>{{ $lp->appointment?->queue?->queue_number ?? '—' }}</strong> <span class="status-pill pill-compact {{ $lp->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $lp->appointment?->isMedicalCheckup() ? 'B' : 'A' }}</span></td>
+                                    <td class="nowrap-cell">{{ $lp->appointment?->doctor?->doctor_name ?? '—' }}</td>
+                                    <td>{{ $lp->payment_method }}<br><span class="muted">{{ $lp->gateway_reference ?? '—' }}</span></td>
+                                    <td class="nowrap-cell">{{ ($lp->payment_date ?? $lp->appointment?->appointment_date)?->format('d M Y') ?? '—' }}</td>
+                                    <td class="nowrap-cell"><strong>RM {{ number_format((float) $lp->payment_amount, 2) }}</strong></td>
+                                    <td class="nowrap-cell"><span class="status-pill pill-compact {{ $lpTone }}">{{ ucfirst($lp->payment_status) }}</span></td>
+                                </tr>
+                            @empty
+                                <tr data-empty-row><td colspan="8">No patient payments matched this search or period.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
             </article>
         </section>

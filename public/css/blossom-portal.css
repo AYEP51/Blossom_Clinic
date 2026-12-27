@@ -4775,3 +4775,29 @@ html[data-theme="dark"] .clinic-portal .search-form .filter-date-field.is-filter
     background:#db2777!important;
     color:#fff!important;
 }
+
+/* Vibrant color-coded status pills for Admin Finance / Reports / Ledger */
+.clinic-portal .status-pill.danger,
+.status-pill.danger{
+    background:#fef2f2!important;
+    color:#b91c1c!important;
+    border-color:#fca5a5!important;
+}
+.clinic-portal .status-pill.violet,
+.status-pill.violet{
+    background:#f5f3ff!important;
+    color:#6d28d9!important;
+    border-color:#c4b5fd!important;
+}
+html[data-theme="dark"] .clinic-portal .status-pill.danger,
+html[data-theme="dark"] .status-pill.danger{
+    background:#451218!important;
+    color:#fecaca!important;
+    border-color:#991b1b!important;
+}
+html[data-theme="dark"] .clinic-portal .status-pill.violet,
+html[data-theme="dark"] .status-pill.violet{
+    background:#2e1650!important;
+    color:#ddd6fe!important;
+    border-color:#6d28d9!important;
+}

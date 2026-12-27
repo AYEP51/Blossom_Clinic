@@ -20,6 +20,7 @@
                     <p class="muted" style="margin:2px 0 0;font-size:.74rem;">Filter reports by Role, User Name, Visit Type, or Date Range.</p>
                 </div>
                 <div class="action-bar">
+                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.reports.export', request()->query()) }}" download data-no-loader title="Export Filtered CSV" aria-label="Export Filtered CSV"><i data-lucide="download" aria-hidden="true"></i></a>
                     <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.reports.print-overall', request()->query()) }}" title="Print Overall Report (1 Page)" aria-label="Print Overall Report (1 Page)"><i data-lucide="printer" aria-hidden="true"></i></a>
                     <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.reports.print') }}" title="Print Individual Sheets" aria-label="Print Individual Sheets"><i data-lucide="files" aria-hidden="true"></i></a>
                 </div>
@@ -28,10 +29,10 @@
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>
-                        <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Search doctor, staff, or patient name...">
+                        <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Search name, doctor, status (paid/pending), date, temp, height, weight, BMI, queue, or diagnosis...">
                     </div>
                     <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Apply</button>
-                    @if (($roleFilter ?? 'all') !== 'all' || ($serviceType ?? null) || ($userName ?? '') !== '' || ($dateFrom ?? null) || ($dateTo ?? null))
+                    @if (($roleFilter ?? 'all') !== 'all' || ($serviceType ?? null) || ($userName ?? '') !== '' || ($paymentStatus ?? '') !== '' || ($appointmentStatus ?? '') !== '' || ($doctorFilter ?? '') !== '' || ($clinicalFlag ?? '') !== '' || ($dateFrom ?? null) || ($dateTo ?? null))
                         <a class="text-link" href="{{ route('admin.reports.index') }}">Reset</a>
                     @endif
                 </div>
@@ -46,6 +47,34 @@
                         <option value="">All Visit Types</option>
                         <option value="outpatient" @selected(($serviceType ?? '') === 'outpatient')>Outpatient ({{ $outpatientCount ?? 0 }})</option>
                         <option value="medical_checkup" @selected(($serviceType ?? '') === 'medical_checkup')>Medical Checkup ({{ $medicalCheckupCount ?? 0 }})</option>
+                    </select>
+                    <select name="payment_status" aria-label="Filter payment status">
+                        <option value="">All Pay Status</option>
+                        <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
+                        <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
+                        <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
+                        <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
+                        <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+                    </select>
+                    <select name="appointment_status" aria-label="Filter visit status">
+                        <option value="">All Visit Status</option>
+                        <option value="completed" @selected(($appointmentStatus ?? '') === 'completed')>Completed</option>
+                        <option value="payment_required" @selected(($appointmentStatus ?? '') === 'payment_required')>Payment Required</option>
+                        <option value="in_consultation" @selected(($appointmentStatus ?? '') === 'in_consultation')>In Consultation</option>
+                        <option value="waiting" @selected(($appointmentStatus ?? '') === 'waiting')>Waiting</option>
+                        <option value="cancelled" @selected(($appointmentStatus ?? '') === 'cancelled')>Cancelled</option>
+                    </select>
+                    <select name="doctor_id" aria-label="Filter doctor">
+                        <option value="">All Doctors</option>
+                        @foreach (($doctorsList ?? collect()) as $doc)
+                            <option value="{{ $doc->id }}" @selected((string) ($doctorFilter ?? '') === (string) $doc->id)>{{ $doc->doctor_name }}</option>
+                        @endforeach
+                    </select>
+                    <select name="clinical_flag" aria-label="Filter clinical flag">
+                        <option value="">All Findings</option>
+                        <option value="abnormal" @selected(($clinicalFlag ?? '') === 'abnormal')>Abnormal ({{ $abnormalReportsCount ?? 0 }})</option>
+                        <option value="normal" @selected(($clinicalFlag ?? '') === 'normal')>Normal Only</option>
+                        <option value="follow_up" @selected(($clinicalFlag ?? '') === 'follow_up')>Has Follow-Up ({{ $followUpReportsCount ?? 0 }})</option>
                     </select>
                     <label class="filter-date-field"><span>Start</span><input name="date_from" type="date" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
                     <label class="filter-date-field"><span>End</span><input name="date_to" type="date" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
@@ -206,9 +235,11 @@
                                         <br><span class="muted">BP {{ $scr->hasBloodPressure() ? $scr->bp_systolic.'/'.$scr->bp_diastolic : '—' }} · {{ $scr->completedCount() }}/5</span>
                                     @endif
                                 </td>
+                                @php($rptPayStatus = $appointment->payment?->payment_status ?? 'pending')
+                                @php($rptPayTone = match ($rptPayStatus) { 'paid' => 'success', 'pending' => 'warning', 'failed', 'cancelled' => 'danger', 'refunded' => 'violet', default => '' })
                                 <td>
                                     <strong>RM {{ number_format((float) ($rec?->consultation_fee ?? $appointment->payment?->payment_amount ?? 80), 2) }}</strong><br>
-                                    <span class="status-pill {{ $appointment->payment?->payment_status === 'paid' ? 'success' : 'warning' }}">{{ $appointment->payment?->payment_status ?? 'pending' }}</span>
+                                    <span class="status-pill pill-compact {{ $rptPayTone }}">{{ ucfirst($rptPayStatus) }}</span>
                                 </td>
                                 <td>{{ $rec?->follow_up_date?->format('M d, Y') ?? $rec?->follow_up_at?->format('M d, Y') ?? '—' }}</td>
                                 <td class="action-bar">
