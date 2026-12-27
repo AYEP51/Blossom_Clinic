@@ -60,7 +60,7 @@
     <script src="{{ asset('vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="{{ asset('js/blossom-ui.js') }}?v={{ filemtime(public_path('js/blossom-ui.js')) }}" defer></script>
     <script src="{{ asset('js/clinic-inputs.js') }}?v={{ filemtime(public_path('js/clinic-inputs.js')) }}" defer></script>
-    <script src="{{ asset('js/live-search.js') }}" defer></script>
+    <script src="{{ asset('js/live-search.js') }}?v={{ filemtime(public_path('js/live-search.js')) }}" defer></script>
 <link rel="stylesheet" href="{{ asset('css/clinic-enhancements.css') }}"><script src="{{ asset('js/clinic-enhancements.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-refresh.css') }}">
     <script src="{{ asset('js/clinic-vitals.js') }}" defer></script>

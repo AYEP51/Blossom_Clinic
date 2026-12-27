@@ -86,7 +86,7 @@
                     </div>
                     <span class="status-pill pill-compact">{{ $section['rows']->count() }} patient{{ $section['rows']->count() === 1 ? '' : 's' }}</span>
                 </div>
-                <div class="table-wrap">
+                <div class="table-wrap table-scroll-20">
                     <table class="data-table compact-table table-slim-aligned">
                         <thead>
                             <tr>

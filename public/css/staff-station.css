@@ -48,7 +48,8 @@ button svg { width: 1em; height: 1em; vertical-align: -.12em; }
 .staff-slot-strip{display:flex;flex-wrap:wrap;gap:6px;margin:.6rem 0 1rem}
 .staff-slot-pill{border:1px solid #efd2e0;border-radius:999px;background:#fff8fb;color:#6c344f;padding:.34rem .72rem;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .15s ease}
 .staff-slot-pill:hover{background:#ffeaf2;border-color:#d41c6b}
-.staff-slot-pill.is-active{background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);border-color:transparent;color:#fff}
+.staff-slot-pill:active,.staff-session-pill:active{transform:scale(.95)}
+.staff-slot-pill.is-active{background:linear-gradient(135deg,#f43f8e 0%,#d41c6b 100%);border-color:transparent;color:#fff;box-shadow:0 3px 10px rgba(212,28,107,.28)}
 .staff-slot-pill.is-full:not(.is-active){background:#fff1f2;border-color:#fda4af;color:#9f1239}
 .staff-session-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 1rem;padding-top:.55rem;border-top:1px dashed var(--line)}
 .staff-session-pill{background:#fdf7fa;color:#5d344a;font-size:.74rem}

@@ -40,7 +40,19 @@
             text-decoration: none; padding: 5px 10px; border-radius: 7px;
             font-weight: 700; font-size: 10.5px; cursor: pointer; white-space: nowrap;
         }
-        .toolbar a.ghost, .toolbar button.ghost { background: #fff; color: #7a214b; }
+        .toolbar a.ghost, .toolbar button.ghost { background: #fff; color: #7a214b; transition: all .14s ease; }
+        .toolbar a.ghost:hover, .toolbar button.ghost:hover { background: #ffeaf3; border-color: #d41c6b; }
+        .toolbar a:active, .toolbar button:active { transform: scale(.95); }
+        .toolbar a.is-active, .toolbar a.ghost.is-active {
+            background: linear-gradient(135deg, #d41c6b 0%, #9b275b 100%);
+            color: #fff; border-color: #9b275b;
+            box-shadow: 0 3px 10px rgba(155, 39, 91, .28);
+        }
+        .toolbar select.is-filter-active, .toolbar input.is-filter-active {
+            background: #fff0f6; border-color: #d41c6b; color: #831843; font-weight: 700;
+            box-shadow: 0 0 0 2px rgba(212, 28, 107, .14);
+        }
+        .toolbar label.is-filter-active { color: #be185d; }
         .sheet { max-width: 100%; margin: 0 auto; padding: 4px 10px 8px; }
         .head {
             display: flex; justify-content: space-between; align-items: center;
@@ -133,6 +145,14 @@
         $threeMoStart = today()->subMonthsNoOverflow(2)->startOfMonth()->toDateString();
         $thisYearStart = today()->startOfYear()->toDateString();
         $todayStr = today()->toDateString();
+        $activePreset = match (true) {
+            empty($dateFrom) && empty($dateTo) => 'all',
+            $dateFrom === $thisMonthStart && in_array($dateTo, [$thisMonthEnd, $todayStr], true) => 'this_month',
+            $dateFrom === $lastMonthStart && $dateTo === $lastMonthEnd => 'last_month',
+            $dateFrom === $threeMoStart && $dateTo === $todayStr => 'last_3_mo',
+            $dateFrom === $thisYearStart && $dateTo === $todayStr => 'this_year',
+            default => '',
+        };
         $totalAllBookings = isset($allAppointments) ? $allAppointments->count() : $completedReports->count();
         $cancelledCount = isset($allAppointments) ? $allAppointments->where('appointment_status', 'cancelled')->count() : 0;
         $uniquePts = $completedReports->pluck('patient_id')->filter()->unique()->count();
@@ -141,13 +161,13 @@
     <div class="toolbar">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <a class="ghost" href="{{ route('admin.reports.index', request()->query()) }}">&larr; Back to Reports</a>
-            <a class="ghost" href="{{ route('admin.reports.print-overall') }}">All Time</a>
-            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}">This Month</a>
-            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $lastMonthStart, 'date_to' => $lastMonthEnd]) }}">Last Month</a>
-            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $threeMoStart, 'date_to' => $todayStr]) }}">Last 3 Mo</a>
-            <a class="ghost" href="{{ route('admin.reports.print-overall', ['date_from' => $thisYearStart, 'date_to' => $todayStr]) }}">This Year</a>
+            <a class="ghost {{ $activePreset === 'all' ? 'is-active' : '' }}" data-preset="all" href="{{ route('admin.reports.print-overall') }}" @if($activePreset === 'all') aria-current="page" @endif>All Time</a>
+            <a class="ghost {{ $activePreset === 'this_month' ? 'is-active' : '' }}" data-preset="this_month" href="{{ route('admin.reports.print-overall', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}" @if($activePreset === 'this_month') aria-current="page" @endif>This Month</a>
+            <a class="ghost {{ $activePreset === 'last_month' ? 'is-active' : '' }}" data-preset="last_month" href="{{ route('admin.reports.print-overall', ['date_from' => $lastMonthStart, 'date_to' => $lastMonthEnd]) }}" @if($activePreset === 'last_month') aria-current="page" @endif>Last Month</a>
+            <a class="ghost {{ $activePreset === 'last_3_mo' ? 'is-active' : '' }}" data-preset="last_3_mo" href="{{ route('admin.reports.print-overall', ['date_from' => $threeMoStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'last_3_mo') aria-current="page" @endif>Last 3 Mo</a>
+            <a class="ghost {{ $activePreset === 'this_year' ? 'is-active' : '' }}" data-preset="this_year" href="{{ route('admin.reports.print-overall', ['date_from' => $thisYearStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'this_year') aria-current="page" @endif>This Year</a>
         </div>
-        <form method="GET" action="{{ route('admin.reports.print-overall') }}">
+        <form method="GET" action="{{ route('admin.reports.print-overall') }}" data-print-live-form>
             <label>From <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}"></label>
             <label>To <input type="date" name="date_to" value="{{ $dateTo ?? '' }}"></label>
             <select name="service_type" aria-label="Visit type">
@@ -384,5 +404,112 @@
             </div>
         </footer>
     </main>
+    <script>
+    (() => {
+        const form = document.querySelector('[data-print-live-form]');
+        const sheet = document.querySelector('main.sheet');
+        const presetLinks = [...document.querySelectorAll('.toolbar a[data-preset]')];
+        if (!form || !sheet) return;
+
+        const presets = {
+            all: ['', ''],
+            this_month: ['{{ $thisMonthStart }}', '{{ $thisMonthEnd }}'],
+            last_month: ['{{ $lastMonthStart }}', '{{ $lastMonthEnd }}'],
+            last_3_mo: ['{{ $threeMoStart }}', '{{ $todayStr }}'],
+            this_year: ['{{ $thisYearStart }}', '{{ $todayStr }}'],
+        };
+
+        const syncActiveStates = () => {
+            const fromVal = (form.querySelector('[name="date_from"]')?.value || '').trim();
+            const toVal = (form.querySelector('[name="date_to"]')?.value || '').trim();
+            form.querySelectorAll('select, input').forEach((ctrl) => {
+                const v = (ctrl.value || '').trim();
+                const isActive = ctrl.tagName === 'SELECT' ? (v !== '' && v !== 'all') : v !== '';
+                ctrl.classList.toggle('is-filter-active', isActive);
+                const lbl = ctrl.closest('label');
+                if (lbl) lbl.classList.toggle('is-filter-active', isActive);
+            });
+            presetLinks.forEach((link) => {
+                const p = link.dataset.preset;
+                const match = p === 'all'
+                    ? (!fromVal && !toVal)
+                    : (p === 'this_month'
+                        ? (fromVal === presets.this_month[0] && (toVal === presets.this_month[1] || toVal === '{{ $todayStr }}'))
+                        : (presets[p] && fromVal === presets[p][0] && toVal === presets[p][1]));
+                link.classList.toggle('is-active', !!match);
+                if (match) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
+            });
+        };
+
+        let timer, controller, seq = 0;
+        const filterLocalRows = (query) => {
+            const tokens = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+            sheet.querySelectorAll('tbody tr').forEach((tr) => {
+                if (tr.classList.contains('summary-total-row') || tr.querySelector('td[colspan]')) return;
+                const hit = !tokens.length || tokens.every((t) => (tr.textContent || '').toLowerCase().includes(t));
+                tr.hidden = !hit;
+                tr.style.display = hit ? '' : 'none';
+            });
+        };
+
+        const refreshSheet = async (targetUrl = null) => {
+            controller?.abort();
+            controller = new AbortController();
+            const mySeq = ++seq;
+            const url = new URL(targetUrl || form.action || window.location.href, window.location.href);
+            if (!targetUrl) {
+                url.search = '';
+                new FormData(form).forEach((val, key) => {
+                    const t = String(val).trim();
+                    if (t !== '') url.searchParams.set(key, t);
+                });
+            }
+            try {
+                const res = await fetch(url, { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+                if (!res.ok) return;
+                const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+                const nextSheet = doc.querySelector('main.sheet');
+                if (nextSheet && mySeq === seq) {
+                    sheet.replaceChildren(...[...nextSheet.childNodes].map((n) => document.importNode(n, true)));
+                    window.history.replaceState({}, '', url);
+                    syncActiveStates();
+                }
+            } catch (_) {}
+        };
+
+        const nameInput = form.querySelector('input[name="user_name"]');
+        if (nameInput) {
+            nameInput.setAttribute('autocomplete', 'off');
+            nameInput.addEventListener('input', () => {
+                syncActiveStates();
+                filterLocalRows(nameInput.value);
+                clearTimeout(timer);
+                timer = setTimeout(() => refreshSheet(), 200);
+            });
+        }
+        form.querySelectorAll('select, input[type="date"]').forEach((ctrl) => {
+            ctrl.addEventListener('change', () => {
+                syncActiveStates();
+                clearTimeout(timer);
+                refreshSheet();
+            });
+        });
+        presetLinks.forEach((link) => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const url = new URL(link.href, window.location.href);
+                const fromInput = form.querySelector('[name="date_from"]');
+                const toInput = form.querySelector('[name="date_to"]');
+                if (fromInput) fromInput.value = url.searchParams.get('date_from') || '';
+                if (toInput) toInput.value = url.searchParams.get('date_to') || '';
+                syncActiveStates();
+                refreshSheet(url.href);
+            });
+        });
+
+        syncActiveStates();
+    })();
+    </script>
 </body>
 </html>

@@ -73,7 +73,7 @@
                     </div>
                     <span class="status-pill pill-compact">{{ $group['items']->count() }} record{{ $group['items']->count() === 1 ? '' : 's' }}</span>
                 </div>
-                <div class="table-wrap">
+                <div class="table-wrap table-scroll-20">
                     <table class="data-table table-slim-aligned">
                         <thead>
                             <tr>

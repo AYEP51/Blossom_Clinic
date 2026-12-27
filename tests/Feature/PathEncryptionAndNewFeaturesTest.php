@@ -2323,4 +2323,68 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             $this->assertNotEmpty($capturedCode);
         }
     }
+
+    public function test_scroll_20_lists_all_line_admin_graph_active_presets_and_live_search_assets(): void
+    {
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Scroll',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456001',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patientUser->patient()->create([
+            'patient_name' => 'Pat Scroll',
+            'ic_number' => '970505-10-5566',
+            'phone_number' => '0123456002',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $adminUser = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $adminUser->adminProfile()->create([
+            'admin_name' => 'Admin Graph',
+            'email' => $adminUser->email,
+            'phone_number' => '0123456003',
+        ]);
+        $staffUser = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+
+        // 1. Scrollable ~20-row appointment lists across Doctor & Patient views.
+        $this->actingAs($doctorUser)->get(route('doctor.appointments.index'))
+            ->assertOk()
+            ->assertSee('table-scroll-20', false);
+        foreach (['patient.appointments.index', 'patient.outpatient', 'patient.medical-checkup'] as $routeName) {
+            $this->actingAs($patientUser)->get(route($routeName))
+                ->assertOk()
+                ->assertSee('table-scroll-20', false);
+        }
+
+        // 2. Admin graph JS uses pure lines-only series (zero bars) and dynamic height.
+        $analyticsJs = file_get_contents(public_path('js/admin-analytics.js'));
+        $this->assertStringNotContainsString("type: 'bar'", $analyticsJs);
+        $this->assertStringContainsString('svg.getBoundingClientRect().height', $analyticsJs);
+
+        // 3. Print report toolbars highlight active date preset and include instant live filters.
+        $this->actingAs($adminUser)->get(route('admin.reports.print-overall'))
+            ->assertOk()
+            ->assertSee('data-preset="all"', false)
+            ->assertSee('is-active', false)
+            ->assertSee('data-print-live-form', false);
+        $thisMonthStart = today()->startOfMonth()->toDateString();
+        $thisMonthEnd = today()->endOfMonth()->toDateString();
+        $this->actingAs($adminUser)->get(route('admin.payments.print', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]))
+            ->assertOk()
+            ->assertSee('data-preset="this_month"', false)
+            ->assertSee('is-active', false)
+            ->assertSee('data-print-live-form', false);
+
+        // 4. Both app layout and Staff station load cache-busted live-search.js.
+        $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
+            ->assertOk()
+            ->assertSee('js/live-search.js?v=', false);
+        $this->actingAs($staffUser)->get(route('staff.dashboard'))
+            ->assertOk()
+            ->assertSee('js/live-search.js?v=', false);
+    }
 }

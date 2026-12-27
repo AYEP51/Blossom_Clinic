@@ -77,7 +77,7 @@
                     @endif
                 </div>
             </form>
-            <div class="table-wrap">
+            <div class="table-wrap table-scroll-20">
                 <table class="data-table table-slim-aligned">
                     <thead>
                         <tr>

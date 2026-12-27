@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const NS = 'http://www.w3.org/2000/svg';
     const SERIES = [
-        { key: 'revenue', label: 'Collected (RM)', color: '#e11d74', axis: 'money', type: 'bar' },
-        { key: 'expenses', label: 'Expenses (RM)', color: '#f59e0b', axis: 'money', type: 'bar' },
-        { key: 'profit', label: 'Net Profit (RM)', color: '#10b981', axis: 'money', type: 'line' },
-        { key: 'unpaid_amount', label: 'Unpaid (RM)', color: '#8b5cf6', axis: 'money', type: 'line', dash: '5 4' },
-        { key: 'completed', label: 'Completed', color: '#0d9488', axis: 'count', type: 'line' },
-        { key: 'pending', label: 'Pending', color: '#0284c7', axis: 'count', type: 'line' },
-        { key: 'cancelled', label: 'Cancelled', color: '#ef4444', axis: 'count', type: 'line' },
+        { key: 'revenue', label: 'Collected (RM)', color: '#db2777', axis: 'money', type: 'line' },
+        { key: 'expenses', label: 'Expenses (RM)', color: '#f59e0b', axis: 'money', type: 'line' },
+        { key: 'profit', label: 'Net Profit (RM)', color: '#16a34a', axis: 'money', type: 'line' },
+        { key: 'unpaid_amount', label: 'Unpaid (RM)', color: '#7c3aed', axis: 'money', type: 'line', dash: '5 4' },
+        { key: 'completed', label: 'Completed', color: '#0891b2', axis: 'count', type: 'line' },
+        { key: 'pending', label: 'Pending', color: '#2563eb', axis: 'count', type: 'line' },
+        { key: 'cancelled', label: 'Cancelled', color: '#dc2626', axis: 'count', type: 'line' },
     ];
 
     let currentPeriod = 'day';
@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
         inspector.append(grid);
     };
 
-    const updateTooltip = (row, xPx, widthPx) => {
+    const updateTooltip = (row, xPx, widthPx, heightPx = 248) => {
         if (!hoverVisible || !row) {
             tooltip.hidden = true;
             return;
@@ -186,13 +186,13 @@ document.addEventListener('DOMContentLoaded', () => {
         tooltip.append(htmlEl('div', 'act-date', row.date || row.label));
 
         const items = [
-            ['#e11d74', 'Collected', fmtRM(row.revenue)],
+            ['#db2777', 'Collected', fmtRM(row.revenue)],
             ['#f59e0b', 'Expenses', fmtRM(row.expenses)],
-            ['#10b981', 'Net Profit', fmtRM(row.profit)],
-            ['#8b5cf6', 'Unpaid', `${fmtRM(row.unpaid_amount)} (${row.unpaid_count || 0})`],
-            ['#0d9488', 'Completed', `${row.completed || 0} (${row.completion_rate || 0}%)`],
-            ['#0284c7', 'Pending / Cancel', `${row.pending || 0} / ${row.cancelled || 0}`],
-            ['#d41c6b', 'A / B Mix', `${row.outpatient || 0} Out · ${row.medical_checkup || 0} Chk`],
+            ['#16a34a', 'Net Profit', fmtRM(row.profit)],
+            ['#7c3aed', 'Unpaid', `${fmtRM(row.unpaid_amount)} (${row.unpaid_count || 0})`],
+            ['#0891b2', 'Completed', `${row.completed || 0} (${row.completion_rate || 0}%)`],
+            ['#2563eb', 'Pending / Cancel', `${row.pending || 0} / ${row.cancelled || 0}`],
+            ['#dc2626', 'A / B Mix', `${row.outpatient || 0} Out · ${row.medical_checkup || 0} Chk`],
         ];
         items.forEach(([color, label, value]) => {
             const line = htmlEl('div', 'act-row');
@@ -204,27 +204,43 @@ document.addEventListener('DOMContentLoaded', () => {
             tooltip.append(line);
         });
 
+        const tipW = tooltip.offsetWidth || 208;
+        const tipH = tooltip.offsetHeight || 160;
         const placeRight = xPx < widthPx * 0.58;
-        tooltip.style.left = placeRight ? `${Math.min(widthPx - 220, xPx + 14)}px` : `${Math.max(8, xPx - 216)}px`;
-        tooltip.style.top = '10px';
+        const leftPos = placeRight
+            ? Math.max(8, Math.min(widthPx - tipW - 8, xPx + 14))
+            : Math.max(8, Math.min(widthPx - tipW - 8, xPx - tipW - 14));
+        const maxTop = Math.max(8, heightPx - tipH - 8);
+        tooltip.style.left = `${leftPos}px`;
+        tooltip.style.top = `${Math.min(10, maxTop)}px`;
     };
 
     const render = () => {
         const rows = Array.isArray(seriesData[currentPeriod]) ? seriesData[currentPeriod] : [];
-        const width = Math.max(460, Math.round(stage.getBoundingClientRect().width || 900));
-        const height = 278;
-        const PAD_L = 62;
-        const PAD_R = 40;
-        const PAD_T = 20;
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        const stageW = Math.round(stage.getBoundingClientRect().width || 900);
+        const width = Math.max(360, stageW);
+        const height = Math.max(185, Math.round(svg.getBoundingClientRect().height || 248));
+        const PAD_L = 66;
+        const PAD_R = 44;
+        const PAD_T = 22;
         const PAD_B = 30;
-        const plotW = width - PAD_L - PAD_R;
-        const plotH = height - PAD_T - PAD_B;
+        const plotW = Math.max(120, width - PAD_L - PAD_R);
+        const plotH = Math.max(90, height - PAD_T - PAD_B);
+
+        const gridStroke = isDark ? 'rgba(244, 180, 210, 0.16)' : 'rgba(180, 120, 150, 0.22)';
+        const moneyAxisFill = isDark ? '#e8c7d8' : '#6f4e60';
+        const countAxisFill = isDark ? '#67e8f9' : '#0e7490';
+        const moneyCapFill = isDark ? '#f9a8d4' : '#9d174d';
+        const xLabelFill = isDark ? '#d8b7c9' : '#7a5f6e';
+        const xActiveFill = isDark ? '#f472b6' : '#be185d';
+        const nodeHollowFill = isDark ? '#23171f' : '#fff';
 
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.replaceChildren();
 
         if (!rows.length) {
-            svg.append(el('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle', fill: '#8a6d7c', 'font-size': 13 }, 'No analytics data available for this range yet.'));
+            svg.append(el('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle', fill: xLabelFill, 'font-size': 13 }, 'No analytics data available for this range yet.'));
             return;
         }
 
@@ -241,23 +257,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const moneyValues = rows.flatMap((r) => [Number(r.revenue || 0), Number(r.expenses || 0), Number(r.profit || 0), Number(r.unpaid_amount || 0)]);
-        const minMoney = Math.min(0, ...moneyValues);
-        const maxMoney = Math.max(100, ...moneyValues);
+        const rawMinMoney = Math.min(0, ...moneyValues);
+        const rawMaxMoney = Math.max(100, ...moneyValues);
+        const padMoney = Math.max(20, (rawMaxMoney - rawMinMoney) * 0.06);
+        const minMoney = rawMinMoney < 0 ? rawMinMoney - padMoney * 0.35 : 0;
+        const maxMoney = rawMaxMoney + padMoney;
         const moneyRange = Math.max(1, maxMoney - minMoney);
 
-        const maxCount = Math.max(4, ...rows.flatMap((r) => [Number(r.completed || 0), Number(r.pending || 0), Number(r.cancelled || 0)]));
+        const maxCount = Math.max(4, Math.ceil(Math.max(...rows.flatMap((r) => [Number(r.completed || 0), Number(r.pending || 0), Number(r.cancelled || 0)])) * 1.1));
 
         const xAt = (idx) => rows.length === 1 ? PAD_L + plotW / 2 : PAD_L + (idx / (rows.length - 1)) * plotW;
         const yMoney = (v) => PAD_T + ((maxMoney - Number(v || 0)) / moneyRange) * plotH;
         const yCount = (v) => PAD_T + plotH - (Number(v || 0) / maxCount) * plotH;
-        const yZero = yMoney(0);
+        const yZero = Math.min(PAD_T + plotH, Math.max(PAD_T, yMoney(0)));
 
         // Defs gradient for profit area
         const defs = el('defs');
         const grad = el('linearGradient', { id: 'adminProfitFill', x1: '0', y1: '0', x2: '0', y2: '1' });
         grad.append(
-            el('stop', { offset: '0%', 'stop-color': '#10b981', 'stop-opacity': '0.24' }),
-            el('stop', { offset: '100%', 'stop-color': '#10b981', 'stop-opacity': '0.02' })
+            el('stop', { offset: '0%', 'stop-color': '#16a34a', 'stop-opacity': '0.14' }),
+            el('stop', { offset: '100%', 'stop-color': '#16a34a', 'stop-opacity': '0.01' })
         );
         defs.append(grad);
         svg.append(defs);
@@ -269,80 +288,61 @@ document.addEventListener('DOMContentLoaded', () => {
             const y = PAD_T + plotH * frac;
             svg.append(el('line', {
                 x1: PAD_L, y1: y, x2: width - PAD_R, y2: y,
-                stroke: 'rgba(180, 120, 150, 0.22)', 'stroke-width': 1,
+                stroke: gridStroke, 'stroke-width': 1,
                 'stroke-dasharray': i === steps ? 'none' : '3 3',
             }));
             svg.append(el('text', {
                 x: PAD_L - 8, y: y + 3.5, 'text-anchor': 'end',
-                fill: '#6f4e60', 'font-size': 10, 'font-weight': 700,
+                fill: moneyAxisFill, 'font-size': 10, 'font-weight': 700,
             }, fmtShortRM(maxMoney - moneyRange * frac)));
 
             svg.append(el('text', {
                 x: width - PAD_R + 8, y: y + 3.5, 'text-anchor': 'start',
-                fill: '#0f766e', 'font-size': 10, 'font-weight': 700,
+                fill: countAxisFill, 'font-size': 10, 'font-weight': 700,
             }, String(Math.round(maxCount - maxCount * frac))));
         }
 
+        // Subtle zero reference line when negative profit exists
+        if (minMoney < 0) {
+            svg.append(el('line', {
+                x1: PAD_L, y1: yZero, x2: width - PAD_R, y2: yZero,
+                stroke: isDark ? 'rgba(248, 113, 113, 0.35)' : 'rgba(159, 18, 57, 0.28)',
+                'stroke-width': 1, 'stroke-dasharray': '2 3',
+            }));
+        }
+
         // Axis captions
-        svg.append(el('text', { x: 8, y: 12, fill: '#9d174d', 'font-size': 9, 'font-weight': 800 }, 'MYR'));
-        svg.append(el('text', { x: width - 8, y: 12, 'text-anchor': 'end', fill: '#0f766e', 'font-size': 9, 'font-weight': 800 }, 'Visits'));
+        svg.append(el('text', { x: 8, y: 13, fill: moneyCapFill, 'font-size': 9, 'font-weight': 800 }, 'MYR'));
+        svg.append(el('text', { x: width - 8, y: 13, 'text-anchor': 'end', fill: countAxisFill, 'font-size': 9, 'font-weight': 800 }, 'Visits'));
 
         // Active vertical highlight column & guide
         const selX = xAt(selectedIndex);
         const colW = rows.length === 1 ? plotW : plotW / (rows.length - 1);
         svg.append(el('rect', {
-            x: Math.max(PAD_L, selX - Math.min(20, colW * 0.45)),
+            x: Math.max(PAD_L, selX - Math.min(18, colW * 0.42)),
             y: PAD_T,
-            width: Math.min(40, colW * 0.9),
+            width: Math.min(36, colW * 0.84),
             height: plotH,
-            fill: 'rgba(212, 28, 107, 0.06)',
+            fill: isDark ? 'rgba(244, 114, 182, 0.1)' : 'rgba(219, 39, 119, 0.06)',
             rx: 4,
         }));
         svg.append(el('line', {
             x1: selX, y1: PAD_T, x2: selX, y2: PAD_T + plotH,
-            stroke: 'rgba(212, 28, 107, 0.5)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3',
+            stroke: isDark ? 'rgba(244, 114, 182, 0.6)' : 'rgba(219, 39, 119, 0.5)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3',
         }));
 
-        // Bars: Collected (revenue) & Expenses
-        const barW = Math.max(3, Math.min(14, (plotW / Math.max(1, rows.length)) * 0.34));
-        const revDim = isDimmedSeries('revenue');
-        const expDim = isDimmedSeries('expenses');
-        rows.forEach((r, idx) => {
-            const cx = xAt(idx);
-            const revY = yMoney(r.revenue);
-            svg.append(el('rect', {
-                x: cx - barW - 0.5,
-                y: Math.min(revY, yZero),
-                width: barW,
-                height: Math.max(0, Math.abs(yZero - revY)),
-                rx: 2,
-                fill: '#e11d74',
-                opacity: revDim ? 0.14 : (idx === selectedIndex ? 0.96 : 0.62),
-            }));
-            const expY = yMoney(r.expenses);
-            svg.append(el('rect', {
-                x: cx + 0.5,
-                y: Math.min(expY, yZero),
-                width: barW,
-                height: Math.max(0, Math.abs(yZero - expY)),
-                rx: 2,
-                fill: '#f59e0b',
-                opacity: expDim ? 0.14 : (idx === selectedIndex ? 0.96 : 0.62),
-            }));
-        });
-
-        // Area under Profit line
+        // Soft area fill under Net Profit line (lines-only design, no bar boxes)
         if (!isDimmedSeries('profit')) {
             const profitPts = rows.map((r, idx) => `${xAt(idx).toFixed(1)},${yMoney(r.profit).toFixed(1)}`).join(' ');
             svg.append(el('polygon', {
                 points: `${xAt(0).toFixed(1)},${yZero.toFixed(1)} ${profitPts} ${xAt(rows.length - 1).toFixed(1)},${yZero.toFixed(1)}`,
                 fill: 'url(#adminProfitFill)',
-                opacity: isHighlightedSeries('profit') ? 1 : 0.8,
+                opacity: isHighlightedSeries('profit') ? 1 : 0.72,
             }));
         }
 
-        // Line series (Profit, Unpaid, Completed, Pending, Cancelled)
-        SERIES.filter((s) => s.type === 'line').forEach((s) => {
+        // All 7 series rendered as crisp lines only (zero vertical bars/boxes)
+        SERIES.forEach((s) => {
             const isDim = isDimmedSeries(s.key);
             const isHi = isHighlightedSeries(s.key);
             const coords = rows.map((r, idx) => [
@@ -355,8 +355,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     points: coords.map((c) => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' '),
                     fill: 'none',
                     stroke: s.color,
-                    'stroke-width': isHi ? 6 : 4,
-                    'stroke-opacity': isHi ? 0.22 : 0.1,
+                    'stroke-width': isHi ? 5.5 : 3.6,
+                    'stroke-opacity': isHi ? 0.2 : 0.09,
                     'stroke-linejoin': 'round',
                     'stroke-linecap': 'round',
                 }));
@@ -366,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 points: coords.map((c) => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' '),
                 fill: 'none',
                 stroke: s.color,
-                'stroke-width': isHi ? 2.9 : 2,
+                'stroke-width': isHi ? 2.8 : 2,
                 'stroke-opacity': isDim ? 0.14 : 1,
                 'stroke-linejoin': 'round',
                 'stroke-linecap': 'round',
@@ -379,8 +379,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 svg.append(el('circle', {
                     cx: cx.toFixed(1),
                     cy: cy.toFixed(1),
-                    r: isSel ? (isDim ? 2.8 : 5) : 2.1,
-                    fill: isSel ? s.color : '#fff',
+                    r: isSel ? (isDim ? 2.6 : 4.6) : 2.1,
+                    fill: isSel ? s.color : nodeHollowFill,
                     stroke: s.color,
                     'stroke-width': isSel ? 2 : 1.5,
                     opacity: isDim ? 0.14 : 1,
@@ -389,13 +389,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // X-axis labels
-        const interval = currentPeriod === 'day' ? 4 : 1;
+        const interval = currentPeriod === 'day' ? (width < 520 ? 5 : 4) : 1;
         rows.forEach((r, idx) => {
             if (idx % interval === 0 || idx === rows.length - 1 || idx === selectedIndex) {
                 svg.append(el('text', {
                     x: xAt(idx), y: height - 9, 'text-anchor': 'middle',
-                    fill: idx === selectedIndex ? '#be185d' : '#7a5f6e',
-                    'font-size': idx === selectedIndex ? 10.5 : 9.5,
+                    fill: idx === selectedIndex ? xActiveFill : xLabelFill,
+                    'font-size': idx === selectedIndex ? 10 : 9.5,
                     'font-weight': idx === selectedIndex ? 800 : 600,
                 }, r.label));
             }
@@ -437,7 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const activeRow = rows[selectedIndex];
         updateInspector(activeRow);
-        updateTooltip(activeRow, selX, width);
+        updateTooltip(activeRow, selX, width, height);
     };
 
     periodButtons.forEach((btn) => {
@@ -503,6 +503,9 @@ document.addEventListener('DOMContentLoaded', () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(render, 120);
     }, { passive: true });
+
+    const themeObserver = new MutationObserver(() => render());
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     render();
 });
