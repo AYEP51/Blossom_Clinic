@@ -2089,4 +2089,152 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_early_qr_scan_on_wrong_date_or_before_slot_keeps_qr_active_and_works_in_booked_window(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        config(['services.clinic_scanner.token' => 'test-scanner']);
+        $this->travelTo(Carbon::parse('2031-02-05 22:15:00', ClinicHours::TIMEZONE));
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Advance QR Patient',
+            'ic_number' => '980808106655',
+            'phone_number' => '0123456889',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // After 10 PM on 05 Feb, booking auto-selects 06 Feb Medical Checkup.
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-06',
+            'slot_window' => '08:00-10:00',
+            'reason' => 'Advance annual checkup',
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        $advance = Appointment::where('patient_id', $patient->id)->latest('id')->firstOrFail();
+        $qrValue = $advance->qrCode->qr_code;
+
+        // 1. Scanning on 05 Feb (wrong date) rejects with clear guidance and leaves QR active.
+        $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
+        $wrongDateRes = $this->postJson('/api/clinic/check-in', ['qr_code' => $qrValue, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
+            ->assertStatus(409)
+            ->assertJsonPath('qr_still_valid', true);
+        $wrongDateMsg = (string) $wrongDateRes->json('message');
+        $this->assertStringContainsString('Invalid QR scan date', $wrongDateMsg);
+        $this->assertStringContainsString('05 Feb 2031', $wrongDateMsg);
+        $this->assertStringContainsString('06 Feb 2031', $wrongDateMsg);
+        $this->assertStringContainsString('8:00 AM – 10:00 AM', $wrongDateMsg);
+        $this->assertSame('awaiting_qr_scan', $advance->fresh()->appointment_status);
+        $this->assertSame('active', $advance->qrCode->fresh()->status);
+
+        // 2. Scanning on 06 Feb at 07:30 (before 08:00 slot) rejects and STILL leaves QR active.
+        $this->travelTo(Carbon::parse('2031-02-06 07:30:00', ClinicHours::TIMEZONE));
+        $earlyTimeRes = $this->postJson('/api/clinic/check-in', ['qr_code' => $qrValue, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
+            ->assertStatus(409)
+            ->assertJsonPath('qr_still_valid', true);
+        $earlyTimeMsg = (string) $earlyTimeRes->json('message');
+        $this->assertStringContainsString('Invalid QR scan time', $earlyTimeMsg);
+        $this->assertStringContainsString('06 Feb 2031', $earlyTimeMsg);
+        $this->assertStringContainsString('8:00 AM – 10:00 AM', $earlyTimeMsg);
+        $this->assertSame('awaiting_qr_scan', $advance->fresh()->appointment_status);
+        $this->assertSame('active', $advance->qrCode->fresh()->status);
+
+        // 3. Scanning on 06 Feb at 08:15 (inside booked date & slot) checks in successfully.
+        $this->travelTo(Carbon::parse('2031-02-06 08:15:00', ClinicHours::TIMEZONE));
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $qrValue, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
+            ->assertOk()
+            ->assertJsonPath('queue_number', 'B001');
+        $this->assertSame('checked_in', $advance->qrCode->fresh()->status);
+
+        // 4. Re-scanning the used QR returns 409 already_used.
+        $this->travelTo(Carbon::parse('2031-02-06 08:20:00', ClinicHours::TIMEZONE));
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $qrValue, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
+            ->assertStatus(409)
+            ->assertJsonPath('already_used', true);
+
+        $this->travelBack();
+    }
+
+    public function test_patient_with_tomorrow_advance_checkup_can_still_book_today_outpatient_and_checkup_and_sees_today_first(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Dual Booking Patient',
+            'ic_number' => '970707105544',
+            'phone_number' => '0123456890',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+
+        // Existing advance Medical Checkup for tomorrow (2031-02-06).
+        $tomorrowCheckup = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => '2031-02-06',
+            'appointment_time' => '08:00:00',
+            'slot_window' => '08:00-10:00',
+            'service_type' => 'medical_checkup',
+            'symptom_details' => [],
+            'reason' => 'Tomorrow executive screening',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        $tomorrowCheckup->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Pending doctor']);
+        $tomorrowCheckup->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-ADVANCE0206', 'status' => 'active']);
+
+        // During open clinic hours (2031-02-05 10:00), patient can still book today's Outpatient AND today's Medical Checkup.
+        $this->travelTo(Carbon::parse('2031-02-05 10:00:00', ClinicHours::TIMEZONE));
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('value="outpatient"', false)
+            ->assertSee('value="medical_checkup"', false)
+            ->assertSee('Auto · Today', false)
+            ->assertSee('min="2031-02-05" max="2031-02-05"', false)
+            ->assertSee('QR code is valid strictly on your booked date and 2-hour time slot only.', false);
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'outpatient',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '12:00-14:00',
+            'symptom_details' => ['Fever'],
+            'reason' => 'Today fever check',
+        ])->assertRedirect(route('patient.outpatient'));
+
+        $this->actingAs($patientUser)->post(route('patient.appointments.store'), [
+            'service_type' => 'medical_checkup',
+            'appointment_date' => '2031-02-05',
+            'slot_window' => '14:00-16:00',
+            'reason' => 'Today medical checkup',
+        ])->assertRedirect(route('patient.medical-checkup'));
+
+        // Medical Checkup page prioritizes today's visit (05 Feb 2031 · 2:00 PM – 4:00 PM) over tomorrow's advance booking.
+        $this->actingAs($patientUser)->get(route('patient.medical-checkup'))
+            ->assertOk()
+            ->assertSee('Valid on 05 Feb 2031 · 2:00 PM – 4:00 PM');
+
+        // Dashboard shows today's active visit plus the Upcoming Advance Booking strip for 06 Feb 2031.
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))
+            ->assertOk()
+            ->assertSee('Upcoming Advance Booking')
+            ->assertSee('Thu, 06 Feb 2031 · 8:00 AM – 10:00 AM');
+
+        // Before 8:00 AM (2031-02-06 06:30) displays accurate Before 8:00 AM message and Auto · Today (Opens 8 AM).
+        $this->travelTo(Carbon::parse('2031-02-06 06:30:00', ClinicHours::TIMEZONE));
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('Outpatient Bookings Closed (Before 8:00 AM)', false)
+            ->assertSee('Auto · Today (Opens 8 AM)', false);
+
+        // Sunday (2031-02-09 14:20) displays accurate Sunday message instead of After 10:00 PM.
+        $this->travelTo(Carbon::parse('2031-02-09 14:20:00', ClinicHours::TIMEZONE));
+        $this->actingAs($patientUser)->get(route('patient.appointments.create'))
+            ->assertOk()
+            ->assertSee('Outpatient Bookings Closed (Sunday — Clinic Closed)', false)
+            ->assertDontSee('After 10:00 PM', false);
+
+        $this->travelBack();
+    }
 }

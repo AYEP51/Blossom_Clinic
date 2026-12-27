@@ -105,18 +105,32 @@ class ClinicCheckInController extends Controller
                 }
 
                 if (! $timelyScan && app(ClinicNoShowService::class)->expireLocked($appointment, $queue, $qrCode)) {
-                    return ['code' => 409, 'body' => ['message' => 'Check-in window ended (' . $slot->format('h:i A') . '). This QR is no longer valid — please book a new available slot to get a fresh QR code.']];
+                    return ['code' => 409, 'body' => ['message' => "Check-in window ended ({$appointment->appointment_date->format('d M Y')} · {$slotLabel}). This QR is no longer valid — please book a new available slot to get a fresh QR code."]];
                 }
 
-                if ($appointment->appointment_date->toDateString() !== today()->toDateString()) {
+                $todayDate = today()->toDateString();
+                $bookingDate = $appointment->appointment_date->toDateString();
+                $todayLabel = today()->format('d M Y');
+                $bookingDateLabel = $appointment->appointment_date->format('d M Y');
+
+                if ($bookingDate > $todayDate) {
+                    return ['code' => 409, 'body' => [
+                        'qr_still_valid' => true,
+                        'message' => "Invalid QR scan date: this QR code is not valid for {$todayLabel} and can only be used on {$bookingDateLabel} ({$slotLabel}). Your QR remains active for your booked date and time slot.",
+                    ]];
+                }
+
+                if ($bookingDate < $todayDate) {
                     app(ClinicNoShowService::class)->invalidateOutsideWindowLocked($appointment, $queue, $qrCode);
-                    return ['code' => 409, 'body' => ['message' => "Invalid QR scan date: your booking is for {$appointment->appointment_date->format('d M Y')} ({$slotLabel}). This QR is no longer valid — please book a new available slot to get a fresh QR code."]];
+                    return ['code' => 409, 'body' => ['message' => "Check-in window ended ({$bookingDateLabel} · {$slotLabel}). This QR is no longer valid — please book a new available slot to get a fresh QR code."]];
                 }
 
                 $scanAt = $capturedAt ?? now();
                 if ($windowStart && $scanAt->lt($windowStart)) {
-                    app(ClinicNoShowService::class)->invalidateOutsideWindowLocked($appointment, $queue, $qrCode);
-                    return ['code' => 409, 'body' => ['message' => "Invalid QR scan time: your booking slot is {$slotLabel} (opens at {$windowStart->format('h:i A')}). Scanning outside your booked slot invalidates this QR — please book a new available slot to get a fresh QR code."]];
+                    return ['code' => 409, 'body' => [
+                        'qr_still_valid' => true,
+                        'message' => "Invalid QR scan time: this QR code is only valid on {$bookingDateLabel} during {$slotLabel} (opens at {$windowStart->format('h:i A')}). Your QR remains active — please scan again during your booked time slot.",
+                    ]];
                 }
 
                 if ($queue->queue_status !== 'awaiting_scan') {

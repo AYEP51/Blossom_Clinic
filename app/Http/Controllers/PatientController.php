@@ -61,6 +61,11 @@ class PatientController extends Controller
             ->orderByRaw('COALESCE(follow_up_date, DATE(follow_up_at)) ASC')
             ->get();
 
+        $upcomingAdvanceBookings = $appointments
+            ->filter(fn ($appointment) => $appointment->appointment_date->gt(today()) && $this->isActiveVisit($appointment, todayOnly: false))
+            ->sortBy(fn ($appointment) => $appointment->appointment_date->format('Y-m-d') . ' ' . \Carbon\Carbon::parse($appointment->appointment_time)->format('H:i'))
+            ->values();
+
         return view('patient.dashboard', [
             'patient' => $patient,
             'appointments' => $appointments,
@@ -74,6 +79,7 @@ class PatientController extends Controller
             'latestClinicalSummary' => $latestClinicalSummary,
             'journeyProgress' => $journeyProgress,
             'upcomingFollowUps' => $upcomingFollowUps,
+            'upcomingAdvanceBookings' => $upcomingAdvanceBookings,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
             'checkedInToday' => $journeyProgress['checkedInToday'] ?? ClinicQueue::whereDate('check_in_time', today())->count(),
             'outstandingPayment' => $appointments
@@ -93,6 +99,10 @@ class PatientController extends Controller
         $today = today()->toDateString();
         $outpatientOpen = ClinicHours::isOutpatientBookingOpen();
         $afterHoursCheckupOnly = ! $outpatientOpen;
+        $klNow = ClinicHours::now();
+        $closedBookingReason = $afterHoursCheckupOnly
+            ? ($klNow->isSunday() ? 'sunday' : ($klNow->hour < 8 ? 'before_opening' : 'after_10pm'))
+            : null;
         $nextOpenDate = ClinicHours::nextOpenDate();
         $minDate = $afterHoursCheckupOnly ? $nextOpenDate : $today;
         $maxDate = $minDate;
@@ -120,6 +130,7 @@ class PatientController extends Controller
             'bookingOpen' => true,
             'outpatientBookingOpen' => $outpatientOpen,
             'afterHoursCheckupOnly' => $afterHoursCheckupOnly,
+            'closedBookingReason' => $closedBookingReason,
             'nextOpenDate' => $nextOpenDate,
             'nextOpening' => ClinicHours::nextOpening(),
             'patient' => $patient,
@@ -319,7 +330,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: false));
+        $activeVisit = $this->pickPrimaryActiveVisit($baseQuery()->get());
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -345,7 +356,7 @@ class PatientController extends Controller
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')->orderByDesc('id');
 
-        $activeVisit = $baseQuery()->get()->first(fn ($appointment) => $this->isActiveVisit($appointment, todayOnly: false));
+        $activeVisit = $this->pickPrimaryActiveVisit($baseQuery()->get());
 
         $historyQuery = $baseQuery();
         $this->applyAppointmentSearch($historyQuery, $search);
@@ -722,6 +733,19 @@ class PatientController extends Controller
         abort_unless($user && $user->role === 'patient' && $user->patient, 403);
 
         return $user->patient;
+    }
+
+    private function pickPrimaryActiveVisit($appointments): ?Appointment
+    {
+        $todayActive = $appointments->first(fn (Appointment $appointment) => $this->isActiveVisit($appointment, todayOnly: true));
+        if ($todayActive) {
+            return $todayActive;
+        }
+
+        return $appointments
+            ->filter(fn (Appointment $appointment) => $this->isActiveVisit($appointment, todayOnly: false))
+            ->sortBy(fn (Appointment $appointment) => $appointment->appointment_date->format('Y-m-d') . ' ' . \Carbon\Carbon::parse($appointment->appointment_time)->format('H:i'))
+            ->first();
     }
 
     private function isActiveVisit(Appointment $appointment, bool $todayOnly = true): bool

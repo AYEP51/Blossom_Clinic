@@ -110,6 +110,26 @@
             </section>
         @endif
 
+        @if (!empty($upcomingAdvanceBookings) && $upcomingAdvanceBookings->isNotEmpty())
+            <section class="slim-alert-ribbon is-emerald is-structured" role="status" aria-label="Upcoming Advance Bookings">
+                <div class="slim-alert-top">
+                    <div class="slim-alert-lead">
+                        <span class="slim-alert-icon"><i data-lucide="calendar-days" aria-hidden="true"></i></span>
+                        <span class="status-pill pill-compact success">Upcoming Advance Booking</span>
+                    </div>
+                </div>
+                <div class="slim-alert-list">
+                    @foreach ($upcomingAdvanceBookings as $adv)
+                        <div class="slim-alert-row">
+                            <strong>{{ $adv->appointment_date->format('D, d M Y') }} · {{ $adv->slotWindowLabel() }}</strong>
+                            <span class="muted">{{ $adv->serviceTypeLabel() }}</span>
+                            <a class="kpi-mini-link" href="{{ route('patient.queue.status', $adv) }}">View QR &rarr;</a>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         @include('partials.qr-window-alert', ['pendingVisit' => $activeAppointment, 'missedVisit' => $missedAppointment])
 
         @if ($journeyAppointment)

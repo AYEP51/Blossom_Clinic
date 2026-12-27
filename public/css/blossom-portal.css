@@ -3724,15 +3724,54 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     border-radius:9px!important;
     gap:3px!important;
 }
+.clinic-portal .booking-closed-ribbon{
+    margin-bottom:8px;
+}
+.clinic-portal .booking-compact .booking-date-cell{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
+}
+.clinic-portal .booking-compact .booking-date-cell input[type="date"]{
+    flex:1 1 138px;
+    min-width:130px;
+    background:#fff7fb;
+}
+.clinic-portal .booking-compact .booking-date-cell .status-pill{
+    flex:0 0 auto;
+    white-space:nowrap;
+}
+.clinic-portal .booking-compact .kv-table th,
+.clinic-portal .booking-compact .kv-table td{
+    padding:6px 9px!important;
+    font-size:.76rem!important;
+    line-height:1.35!important;
+    vertical-align:middle!important;
+}
+.clinic-portal .booking-compact .booking-slot-grid-slim .slot-tile-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:4px;
+}
 .clinic-portal .booking-compact .booking-slot-grid-slim .slot-tile-head strong{
-    font-size:.72rem!important;
+    font-size:.73rem!important;
+    line-height:1.2!important;
+    color:#2f1c28;
+}
+.clinic-portal .booking-compact .booking-slot-grid-slim .slot-tile.is-closed .slot-tile-head strong{
+    color:#6b4f5e;
 }
 .clinic-portal .booking-compact .booking-slot-grid-slim .slot-tile-pill{
-    font-size:.61rem!important;
+    font-size:.62rem!important;
     padding:1px 6px!important;
+    white-space:nowrap;
 }
 .clinic-portal .booking-compact .booking-slot-grid-slim .slot-tile-meta{
-    font-size:.64rem!important;
+    font-size:.65rem!important;
+    line-height:1.2!important;
 }
 .clinic-portal .booking-compact .booking-symptom-grid-slim{
     display:grid!important;
@@ -3745,6 +3784,26 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     min-height:32px!important;
     border-radius:8px!important;
 }
+.clinic-portal .booking-compact .booking-qr-rule-note{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin:0;
+    padding:6px 10px;
+    border-radius:8px;
+    border:1px solid #f0cde0;
+    background:#fff9fc;
+    color:#6b3550;
+    font-size:.71rem;
+    font-weight:600;
+    line-height:1.35;
+}
+.clinic-portal .booking-compact .booking-qr-rule-note svg{
+    width:14px;
+    height:14px;
+    flex:0 0 14px;
+    color:#be185d;
+}
 @media(max-width:1024px){
     .clinic-portal .booking-compact .booking-slot-grid-slim,
     .clinic-portal .booking-compact .booking-symptom-grid-slim{
@@ -3752,6 +3811,15 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
     }
 }
 @media(max-width:767px){
+    .clinic-portal .booking-compact .kv-table th,
+    .clinic-portal .booking-compact .kv-table td{
+        padding:5px 7px!important;
+        font-size:.72rem!important;
+    }
+    .clinic-portal .booking-compact .booking-date-cell input[type="date"]{
+        flex:1 1 100%;
+        width:100%;
+    }
     .clinic-portal .booking-compact .booking-slot-grid-slim,
     .clinic-portal .booking-compact .booking-symptom-grid-slim{
         grid-template-columns:repeat(2,minmax(0,1fr))!important;
@@ -3764,6 +3832,10 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
         padding:5px 7px!important;
         font-size:.7rem!important;
         min-height:30px!important;
+    }
+    .clinic-portal .booking-compact .booking-qr-rule-note{
+        font-size:.67rem;
+        padding:5px 8px;
     }
 }
 

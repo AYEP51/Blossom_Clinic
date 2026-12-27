@@ -31,7 +31,7 @@
         <div class="slim-alert-list">
             <div class="slim-alert-row">
                 <strong>Arrive &amp; scan before {{ $deadline->format('h:i A') }}</strong>
-                <span class="muted">Slot {{ $pendingQrVisit->slotWindowLabel() }}</span>
+                <span class="muted">Valid on {{ $pendingQrVisit->appointment_date->format('d M Y') }} · {{ $pendingQrVisit->slotWindowLabel() }}</span>
             </div>
         </div>
     </section>

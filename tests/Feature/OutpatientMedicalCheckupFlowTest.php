@@ -490,16 +490,22 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         $this->actingAs($staff)->post(route('staff.station.camera.start'))->assertOk();
         $this->postJson('/api/clinic/check-in', ['qr_code' => $earlyAttemptVisit->qrCode->qr_code, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
             ->assertStatus(409)
+            ->assertJsonPath('qr_still_valid', true)
             ->assertSee('Invalid QR scan time');
 
-        $this->assertSame('cancelled', $earlyAttemptVisit->fresh()->appointment_status);
-        $this->assertNull($earlyAttemptVisit->fresh()->active_slot_key);
-        $this->assertSame('revoked', $earlyAttemptVisit->qrCode->fresh()->status);
+        // Early scan keeps the booking and QR active for its booked time window.
+        $this->assertSame('awaiting_qr_scan', $earlyAttemptVisit->fresh()->appointment_status);
+        $this->assertSame('active', $earlyAttemptVisit->qrCode->fresh()->status);
 
-        // Even once 10:05 arrives, the invalidated early-scanned QR stays invalid until the patient books a fresh slot.
+        // Once 10:05 arrives, the SAME QR checks the patient in cleanly.
         $this->travelTo(Carbon::parse('2031-02-05 10:05:00'));
         $this->postJson('/api/clinic/check-in', ['qr_code' => $earlyAttemptVisit->qrCode->qr_code, 'station_id' => 1], ['X-Clinic-Scanner-Key' => 'test-scanner'])
-            ->assertStatus(409);
+            ->assertOk()
+            ->assertJsonPath('queue_number', 'A001');
+        $this->assertSame('checked_in', $earlyAttemptVisit->qrCode->fresh()->status);
+
+        // Reset the station after completing intake so the next booking can be tested.
+        $this->actingAs($staff)->post(route('staff.station.reset'))->assertOk();
 
         // Book a fresh 10:00-12:00 slot, then miss its deadline past 12:00 PM -> QR expires and dashboard shows rebooking alert.
         $this->actingAs($patientUser)->post(route('patient.appointments.store'), [

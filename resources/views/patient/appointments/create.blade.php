@@ -7,17 +7,34 @@
 @section('content')
     {{-- Booking page: patient selects visit type and one of 7 independent 2-hour slot windows (max 10 patients/window). --}}
     @if ($afterHoursCheckupOnly ?? false)
-        <section class="slim-alert-ribbon is-amber" role="status" style="margin-bottom:10px;">
+        @php
+            $closedReasonKey = $closedBookingReason ?? 'after_10pm';
+            $selectedDateFormatted = \Carbon\Carbon::parse($selectedDate)->format('D, d M Y');
+            $closedTitle = match ($closedReasonKey) {
+                'sunday' => 'Outpatient Bookings Closed (Sunday — Clinic Closed)',
+                'before_opening' => 'Outpatient Bookings Closed (Before 8:00 AM)',
+                default => 'Outpatient Bookings Closed (After 10:00 PM)',
+            };
+            $closedMessage = match ($closedReasonKey) {
+                'sunday' => "Blossom Clinic operates Mon–Sat, 8:00 AM – 10:00 PM. Advance Medical Checkup is open for {$selectedDateFormatted} (standard 2-hour slots).",
+                'before_opening' => "Clinic opens at 8:00 AM today. Advance Medical Checkup is open for {$selectedDateFormatted} (standard 2-hour slots).",
+                default => "Outpatient is open Mon–Sat, 8:00 AM – 10:00 PM. Advance Medical Checkup booking is open — auto-selected for {$selectedDateFormatted} (1 day ahead, standard 2-hour slots).",
+            };
+        @endphp
+        <section class="slim-alert-ribbon is-amber booking-closed-ribbon" role="status">
             <span class="slim-alert-icon"><i data-lucide="clock-alert" aria-hidden="true"></i></span>
             <div class="slim-alert-copy">
-                <strong>Outpatient Bookings Closed (After 10:00 PM)</strong> ·
-                <span class="muted">Outpatient is open Mon–Sat, 8:00 AM – 10:00 PM. Advance Medical Checkup booking is open — auto-selected for <strong>{{ \Carbon\Carbon::parse($selectedDate)->format('D, d M Y') }}</strong> (1 day ahead, standard 2-hour slots).</span>
+                <strong>{{ $closedTitle }}</strong> ·
+                <span class="muted">{{ $closedMessage }}</span>
             </div>
         </section>
     @endif
     @php
         $isInitiallyCheckup = ($selectedServiceType ?? 'outpatient') === 'medical_checkup' || ($afterHoursCheckupOnly ?? false);
         $hasPendingPayment = ! empty($pendingPayment);
+        $visitDateBadge = ! ($afterHoursCheckupOnly ?? false)
+            ? 'Auto · Today'
+            : (($selectedDate ?? $today) === ($today ?? today()->toDateString()) ? 'Auto · Today (Opens 8 AM)' : 'Auto · Next Clinic Day');
     @endphp
     @if ($hasPendingPayment)
         <section class="slim-alert-ribbon is-amber" role="alert" style="margin-bottom:10px;border-color:#fb7185;background:#fff1f2;">
@@ -87,9 +104,9 @@
                             </td>
                             <th><label for="appointment_date">Visit Date</label></th>
                             <td>
-                                <div style="display:flex;align-items:center;gap:6px;">
-                                    <input id="appointment_date" name="appointment_date" type="date" value="{{ $selectedDate ?? $today }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" readonly required style="flex:1 1 auto;min-width:0;background:#fff7fb;">
-                                    <span class="status-pill pill-compact {{ ($afterHoursCheckupOnly ?? false) ? 'warning' : 'success' }}" style="flex:0 0 auto;white-space:nowrap;">{{ ($afterHoursCheckupOnly ?? false) ? 'Auto · Next Clinic Day' : 'Auto · Today' }}</span>
+                                <div class="booking-date-cell">
+                                    <input id="appointment_date" name="appointment_date" type="date" value="{{ $selectedDate ?? $today }}" min="{{ $minDate ?? $today }}" max="{{ $maxDate ?? $today }}" readonly required>
+                                    <span class="status-pill pill-compact {{ ($afterHoursCheckupOnly ?? false) ? 'warning' : 'success' }}">{{ $visitDateBadge }}</span>
                                 </div>
                             </td>
                         </tr>
@@ -203,6 +220,11 @@
                     </table>
                 </div>
             </div>
+
+            <p class="booking-qr-rule-note" role="note">
+                <i data-lucide="shield-check" aria-hidden="true"></i>
+                <span>QR code is valid strictly on your booked date and 2-hour time slot only.</span>
+            </p>
 
             <div class="kv-action-bar">
                 <button class="btn btn-primary btn-compact" type="submit" @disabled($hasPendingPayment)><i data-lucide="check" aria-hidden="true"></i> Confirm Booking</button>
