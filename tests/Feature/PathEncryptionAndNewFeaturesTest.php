@@ -2413,13 +2413,104 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             'gender' => 'Female',
         ]);
 
-        // 1. Compact single-screen kv-table Create pages for Patient, Doctor, Staff (minlength="8").
+        // 1. Compact single-screen kv-table Create pages for Patient, Doctor, Staff (NO manual password inputs).
         $this->actingAs($adminUser)->get(route('admin.patients.create'))
-            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form');
+            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form')->assertSee('Password protected')
+            ->assertDontSee('name="password"', false);
         $this->actingAs($adminUser)->get(route('admin.doctors.create'))
-            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form');
+            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form')->assertSee('Password protected')
+            ->assertDontSee('name="password"', false);
         $this->actingAs($adminUser)->get(route('admin.staff.create'))
-            ->assertOk()->assertSee('kv-table', false)->assertSee('minlength="8"', false);
+            ->assertOk()->assertSee('kv-table', false)->assertSee('Single-Screen Form')->assertSee('Password protected')
+            ->assertDontSee('name="password"', false);
+
+        // Admin creates Patient, Doctor, and Staff WITHOUT a password -> random password generated & full details saved.
+        $this->actingAs($adminUser)->post(route('admin.patients.store'), [
+            'patient_name' => 'Auto Pass Patient',
+            'ic_number' => '990102-10-4433',
+            'phone_number' => '012-3456099',
+            'email' => 'autopass.patient@gmail.com',
+            'gender' => 'Male',
+            'date_of_birth' => '1999-01-02',
+            'address' => 'No. 88, Jalan Bunga, 40000 Shah Alam, Selangor',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNotEmpty(User::where('email', 'autopass.patient@gmail.com')->firstOrFail()->password);
+
+        $this->actingAs($adminUser)->post(route('admin.doctors.store'), [
+            'doctor_name' => 'Dr Auto Pass',
+            'ic_number' => '880203-10-5566',
+            'phone_number' => '012-3456088',
+            'email' => 'autopass.doctor@gmail.com',
+            'gender' => 'Female',
+            'date_of_birth' => '1988-02-03',
+            'address' => 'No. 14, Jalan Klinik, 40000 Shah Alam, Selangor',
+            'specialization' => 'Family Medicine',
+            'room' => 'Room 5',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $createdDoc = \App\Models\Doctor::where('email', 'autopass.doctor@gmail.com')->firstOrFail();
+        $this->assertSame('880203-10-5566', $createdDoc->ic_number);
+        $this->assertSame('Female', $createdDoc->gender);
+
+        $this->actingAs($adminUser)->post(route('admin.staff.store'), [
+            'name' => 'Auto Pass Staff',
+            'display_name' => 'AutoStaff',
+            'ic_number' => '950304-10-6677',
+            'phone_number' => '012-3456077',
+            'email' => 'autopass.staff@gmail.com',
+            'gender' => 'Female',
+            'date_of_birth' => '1995-03-04',
+            'address' => 'No. 22, Jalan Mawar, 40000 Shah Alam, Selangor',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $createdStaff = User::where('email', 'autopass.staff@gmail.com')->firstOrFail();
+        $this->assertSame('950304-10-6677', $createdStaff->ic_number);
+        $this->assertSame('012-3456077', $createdStaff->phone_number);
+
+        // Self-service Profile pages for Doctor, Staff, and Admin expose & persist full personal details matching Patient.
+        foreach (['doctor.profile' => $doctorUser, 'staff.profile' => $staffUser, 'admin.profile' => $adminUser] as $route => $actor) {
+            $this->actingAs($actor)->get(route($route))
+                ->assertOk()
+                ->assertSee('name="ic_number"', false)
+                ->assertSee('name="phone_number"', false)
+                ->assertSee('name="gender"', false)
+                ->assertSee('name="date_of_birth"', false)
+                ->assertSee('name="address"', false);
+        }
+        $this->actingAs($doctorUser)->put(route('doctor.profile.update'), [
+            'doctor_name' => 'Dr Suite Updated',
+            'display_name' => 'DrSuite',
+            'ic_number' => '900101101122',
+            'phone_number' => '012-3456011',
+            'email' => $doctorUser->email,
+            'gender' => 'Male',
+            'date_of_birth' => '1990-01-01',
+            'address' => 'No. 10, Jalan Damai, 40100 Shah Alam, Selangor',
+            'specialization' => 'General Practice',
+            'room' => 'Room 3',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('900101-10-1122', $doctor->fresh()->ic_number);
+
+        $this->actingAs($staffUser)->put(route('staff.profile.update'), [
+            'name' => 'Staff Suite Updated',
+            'display_name' => 'StaffSuite',
+            'ic_number' => '960101102233',
+            'phone_number' => '013-9998877',
+            'gender' => 'Female',
+            'date_of_birth' => '1996-01-01',
+            'address' => 'No. 11, Jalan Damai, 40100 Shah Alam, Selangor',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('960101-10-2233', $staffUser->fresh()->ic_number);
+
+        $this->actingAs($adminUser)->put(route('admin.profile.update'), [
+            'admin_name' => 'Admin Suite Updated',
+            'display_name' => 'AdminSuite',
+            'ic_number' => '920101103344',
+            'phone_number' => '012-3456010',
+            'email' => $adminUser->email,
+            'gender' => 'Male',
+            'date_of_birth' => '1992-01-01',
+            'address' => 'No. 12, Jalan Damai, 40100 Shah Alam, Selangor',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('920101-10-3344', $adminUser->adminProfile()->first()->ic_number);
 
         // Seed visit, screening (temp 38.4, height 172, weight 68), record, paid payment, and expense.
         $visit = Appointment::create([
@@ -2506,26 +2597,39 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertOk()
             ->assertDontSee('export-csv', false);
 
-        // 5. Expense Ledger defaults to Expenses Only (with recorded_by filter, 2-row layout, Reset, zero CSV) and supports view=all.
-        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['recorded_by' => $adminUser->id]))
+        // 5. Pure Expenses-Only Ledger & Print Statement (zero patient payment tables, includes Month/Date/Day, color pills & day/recorder filters).
+        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['recorded_by' => $adminUser->id, 'day_of_week' => 'Wednesday']))
             ->assertOk()
             ->assertSee('search-two-row', false)
             ->assertSee('data-reset-filters', false)
             ->assertDontSee('export-csv', false)
-            ->assertSee('Lab Reagents Feb')
-            ->assertDontSee('Linked Patient Payments &amp; References', false);
-        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['view' => 'all', 'search' => 'BCPAY-REF-7788']))
-            ->assertOk()->assertSee('Deep Search Patient')->assertSee('Linked Patient Payments &amp; References', false);
-        $this->actingAs($adminUser)->get(route('admin.expenses.print', ['search' => 'Lab Reagents']))
+            ->assertDontSee('Expenses + Payments')
+            ->assertDontSee('Linked Patient Payments')
+            ->assertDontSee('name="payment_status"', false)
+            ->assertSee('Category Expense Breakdown')
+            ->assertSee('Annual Profit, Loss &amp; Expense Ratio', false)
+            ->assertSee('cat-pill-supplies', false)
+            ->assertSee('Wednesday')
+            ->assertSee('Lab Reagents Feb');
+        // Searching weekday name ("Wed") finds the 2031-02-05 (Wednesday) entry; ?view=all no longer exposes patient payment rows.
+        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['view' => 'all', 'search' => 'Wed']))
             ->assertOk()
-            ->assertSee('Lab Reagents Feb')->assertSee('is-pending', false)
+            ->assertSee('Lab Reagents Feb')
+            ->assertDontSee('Linked Patient Payments')
+            ->assertDontSee('BCPAY-REF-7788');
+        $this->actingAs($adminUser)->get(route('admin.expenses.print', ['search' => 'Lab Reagents', 'day_of_week' => 'Wednesday']))
+            ->assertOk()
+            ->assertSee('Clinic Expense Ledger &amp; P&amp;L Statement', false)
+            ->assertSee('Lab Reagents Feb')
+            ->assertSee('cat-pill-supplies', false)
+            ->assertSee('Monthly Expense &amp; P&amp;L Breakdown', false)
+            ->assertSee('Wed')
             ->assertSee('data-print-reset', false)
             ->assertDontSee('data-csv-link', false)
-            ->assertDontSee('Linked Patient Payments &amp; Gateway References', false);
-        $this->actingAs($adminUser)->get(route('admin.expenses.print', ['view' => 'all', 'search' => 'BCPAY-REF-7788']))
-            ->assertOk()
-            ->assertSee('Linked Patient Payments &amp; Gateway References', false)
-            ->assertSee('Deep Search Patient');
+            ->assertDontSee('Expenses + Payments')
+            ->assertDontSee('Linked Patient Payments')
+            ->assertDontSee('name="payment_status"', false)
+            ->assertDontSee('BCPAY-REF-7788');
 
         // 6. Strict Admin-only access on expense print view (CSV export routes removed).
         foreach ([$patientUser, $doctorUser] as $nonAdmin) {

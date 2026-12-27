@@ -18,6 +18,7 @@
             <div class="kv-table-wrap">
                 <table class="kv-table">
                     <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Staff Personal Details &amp; IoT Station Profile</th></tr>
                         <tr>
                             <th>Staff ID</th>
                             <td>#{{ $staff->id }}</td>
@@ -25,16 +26,32 @@
                             <td>{{ $staff->name }}</td>
                         </tr>
                         <tr>
-                            <th>Email</th>
-                            <td>{{ $staff->email }}</td>
-                            <th>Joined</th>
-                            <td>{{ $staff->created_at?->format('d M Y') ?? '—' }}</td>
+                            <th>Display Name</th>
+                            <td>{{ $staff->display_name ?: '—' }}</td>
+                            <th>IC Number</th>
+                            <td>{{ $staff->ic_number ?: '—' }}</td>
                         </tr>
                         <tr>
+                            <th>Phone Number</th>
+                            <td>{{ $staff->phone_number ?: '—' }}</td>
+                            <th>Email</th>
+                            <td>{{ $staff->email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Gender</th>
+                            <td>{{ $staff->gender ?: '—' }}</td>
+                            <th>Date of Birth</th>
+                            <td>{{ $staff->date_of_birth?->format('d M Y') ?? '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Joined</th>
+                            <td>{{ $staff->created_at?->format('d M Y') ?? '—' }}</td>
                             <th>Screenings Saved</th>
-                            <td>{{ $screenings->count() }}</td>
-                            <th>Temperatures</th>
-                            <td>{{ $screenings->filter(fn ($s) => $s->hasTemperature())->count() }}</td>
+                            <td>{{ $screenings->count() }} ({{ $screenings->filter(fn ($s) => $s->hasTemperature())->count() }} temps)</td>
+                        </tr>
+                        <tr>
+                            <th>Address</th>
+                            <td colspan="3">{{ $staff->address ?: '—' }}</td>
                         </tr>
                     </tbody>
                 </table>

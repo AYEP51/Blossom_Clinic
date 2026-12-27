@@ -685,9 +685,15 @@ class DoctorController extends Controller
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
             'display_name' => ClinicInputRules::displayName(),
+            'ic_number' => $request->filled('ic_number') && $request->input('ic_number') === $doctor->ic_number
+                ? ['nullable', 'string', 'max:30']
+                : ['nullable', ...ClinicInputRules::myKad()],
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
+            'gender' => ['nullable', Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => ClinicInputRules::address(),
             'room' => ['required', 'string', 'max:80'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
@@ -696,6 +702,12 @@ class DoctorController extends Controller
 
         $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $doctor->user?->display_name;
         unset($validated['display_name']);
+        if (filled($validated['ic_number'] ?? null)) {
+            $validated['ic_number'] = ClinicInputRules::formatMyKad($validated['ic_number']);
+        }
+        if (filled($validated['phone_number'] ?? null)) {
+            $validated['phone_number'] = ClinicInputRules::formatPhone($validated['phone_number']);
+        }
 
         $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {

@@ -4853,3 +4853,169 @@ html[data-theme="dark"] .status-pill.violet{
     color:#ddd6fe!important;
     border-color:#6d28d9!important;
 }
+
+/* =====================================================================
+ * Uniform 32px Filter Bars & Admin Quick Print Strip (All Screens)
+ * ===================================================================== */
+.clinic-portal .admin-dashboard .print-range-inline{
+    display:flex!important;
+    align-items:center!important;
+    gap:5px!important;
+    flex-wrap:wrap!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline .print-range-label{
+    height:32px!important;
+    min-height:32px!important;
+    max-height:32px!important;
+    display:inline-flex!important;
+    align-items:center!important;
+    gap:5px!important;
+    font-size:.71rem!important;
+    line-height:1!important;
+    white-space:nowrap!important;
+    flex:0 0 auto!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline .print-range-field{
+    display:inline-flex!important;
+    align-items:center!important;
+    height:32px!important;
+    min-height:32px!important;
+    max-height:32px!important;
+    border:1px solid #e6c6d6!important;
+    border-radius:8px!important;
+    overflow:hidden!important;
+    background:#fff!important;
+    gap:0!important;
+    flex:0 0 auto!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline .print-range-field > span{
+    display:inline-flex!important;
+    align-items:center!important;
+    height:100%!important;
+    padding:0 7px!important;
+    font-size:.66rem!important;
+    font-weight:800!important;
+    letter-spacing:.03em!important;
+    text-transform:uppercase!important;
+    color:#7a214b!important;
+    background:#fff2f7!important;
+    border-right:1px solid #ead1dd!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline .print-range-field > input[type="date"]{
+    width:108px!important;
+    height:30px!important;
+    min-height:30px!important;
+    max-height:30px!important;
+    border:0!important;
+    border-radius:0!important;
+    padding:0 6px!important;
+    font-size:.71rem!important;
+    font-weight:600!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline select,
+.clinic-portal .admin-dashboard .print-range-inline .btn{
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:5px!important;
+    height:32px!important;
+    min-height:32px!important;
+    max-height:32px!important;
+    padding:0 10px!important;
+    border-radius:8px!important;
+    font-size:.71rem!important;
+    font-weight:700!important;
+    line-height:1!important;
+    white-space:nowrap!important;
+    flex:0 0 auto!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .admin-dashboard .print-range-inline select{
+    padding:0 8px!important;
+    border:1px solid #e6c6d6!important;
+    background:#fff!important;
+    color:#3a202f!important;
+}
+@media(min-width:1024px){
+    .clinic-portal .admin-dashboard .print-range-inline{
+        flex-wrap:nowrap!important;
+        overflow-x:auto!important;
+        scrollbar-width:thin;
+    }
+}
+html[data-theme="dark"] .clinic-portal .admin-dashboard .print-range-inline .print-range-field{
+    background:#241720!important;
+    border-color:#4c2f40!important;
+}
+html[data-theme="dark"] .clinic-portal .admin-dashboard .print-range-inline .print-range-field > span{
+    background:#311e2a!important;
+    color:#f9a8d4!important;
+    border-right-color:#4c2f40!important;
+}
+html[data-theme="dark"] .clinic-portal .admin-dashboard .print-range-inline .print-range-field > input[type="date"],
+html[data-theme="dark"] .clinic-portal .admin-dashboard .print-range-inline select{
+    color:#f8eaf1!important;
+    background:#241720!important;
+    border-color:#4c2f40!important;
+}
+
+/* Uniform exact 32px height across every .search-form.search-unified control */
+.clinic-portal .search-form.search-unified input[type="search"],
+.clinic-portal .search-form.search-unified input[type="text"],
+.clinic-portal .search-form.search-unified input[type="date"],
+.clinic-portal .search-form.search-unified input[type="month"],
+.clinic-portal .search-form.search-unified select,
+.clinic-portal .search-form.search-unified .btn,
+.clinic-portal .search-form.search-unified .filter-date-field{
+    height:32px!important;
+    min-height:32px!important;
+    max-height:32px!important;
+    font-size:.73rem!important;
+    line-height:1!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .search-form.search-unified .filter-date-field > span{
+    display:inline-flex!important;
+    align-items:center!important;
+    height:100%!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .search-form.search-unified .filter-date-field > input[type="date"],
+.clinic-portal .search-form.search-unified .filter-date-field > input[type="month"]{
+    height:30px!important;
+    min-height:30px!important;
+    max-height:30px!important;
+    box-sizing:border-box!important;
+}
+.clinic-portal .search-form.search-unified .btn{
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:4px!important;
+    white-space:nowrap!important;
+}
+
+/* Distinct color-coded Expense Category Pills (Light & Dark Mode) */
+.clinic-portal .status-pill.cat-pill-staffing{background:#e0f2fe!important;color:#075985!important;border-color:#7dd3fc!important}
+.clinic-portal .status-pill.cat-pill-rent{background:#ede9fe!important;color:#5b21b6!important;border-color:#c4b5fd!important}
+.clinic-portal .status-pill.cat-pill-utilities{background:#fef3c7!important;color:#92400e!important;border-color:#fcd34d!important}
+.clinic-portal .status-pill.cat-pill-supplies{background:#dcfce7!important;color:#166534!important;border-color:#86efac!important}
+.clinic-portal .status-pill.cat-pill-equipment{background:#fce7f3!important;color:#9d174d!important;border-color:#f9a8d4!important}
+.clinic-portal .status-pill.cat-pill-pharmacy{background:#ccfbf1!important;color:#115e59!important;border-color:#5eead4!important}
+.clinic-portal .status-pill.cat-pill-maintenance{background:#ffedd5!important;color:#9a3412!important;border-color:#fdba74!important}
+.clinic-portal .status-pill.cat-pill-other{background:#f1f5f9!important;color:#334155!important;border-color:#cbd5e1!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-staffing{background:#0c2d48!important;color:#bae6fd!important;border-color:#0284c7!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-rent{background:#2e1650!important;color:#ddd6fe!important;border-color:#7c3aed!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-utilities{background:#3d2a08!important;color:#fde68a!important;border-color:#d97706!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-supplies{background:#0c3520!important;color:#bbf7d0!important;border-color:#16a34a!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-equipment{background:#46132b!important;color:#fbcfe8!important;border-color:#db2777!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-pharmacy{background:#0a3532!important;color:#99f6e4!important;border-color:#0d9488!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-maintenance{background:#431e09!important;color:#fed7aa!important;border-color:#ea580c!important}
+html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-other{background:#1e293b!important;color:#cbd5e1!important;border-color:#475569!important}
+.clinic-portal .num-cell{text-align:right!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}

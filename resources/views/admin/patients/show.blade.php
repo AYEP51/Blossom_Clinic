@@ -18,23 +18,30 @@
             <div class="kv-table-wrap">
                 <table class="kv-table">
                     <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Personal &amp; Identity Details</th></tr>
                         <tr>
-                            <th>Name</th>
+                            <th>Full Name</th>
                             <td>{{ $patient->patient_name }}</td>
+                            <th>Display Name</th>
+                            <td>{{ $patient->user?->display_name ?: '—' }}</td>
+                        </tr>
+                        <tr>
                             <th>IC Number</th>
                             <td>{{ $patient->ic_number }}</td>
+                            <th>Phone Number</th>
+                            <td>{{ $patient->phone_number }}</td>
                         </tr>
                         <tr>
-                            <th>Phone</th>
-                            <td>{{ $patient->phone_number }}</td>
                             <th>Email</th>
                             <td>{{ $patient->email }}</td>
-                        </tr>
-                        <tr>
                             <th>Gender</th>
                             <td>{{ $patient->gender }}</td>
+                        </tr>
+                        <tr>
                             <th>Date of Birth</th>
-                            <td>{{ $patient->date_of_birth?->format('Y-m-d') ?? '-' }}</td>
+                            <td>{{ $patient->date_of_birth?->format('d M Y') ?? '—' }}</td>
+                            <th>Total Visits / Records</th>
+                            <td>{{ $patient->appointments->count() }} visits · {{ $patient->medicalRecords->count() }} reports</td>
                         </tr>
                         <tr>
                             <th>Address</th>

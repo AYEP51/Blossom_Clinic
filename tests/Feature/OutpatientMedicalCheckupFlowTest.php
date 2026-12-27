@@ -1348,7 +1348,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertSee('Current Month')
             ->assertSee('Latest')
             ->assertSee('RM 180.00')
-            ->assertSee('Annual Revenue, Expenses');
+            ->assertSee('Annual Profit, Loss &amp; Expense Ratio', false);
 
         // 7. Admin dashboard shows Live queue snapshot & quick Print Selected Range bar.
         $this->actingAs($admin)->get(route('admin.dashboard'))

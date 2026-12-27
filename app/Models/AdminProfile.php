@@ -13,9 +13,17 @@ class AdminProfile extends Model
     protected $fillable = [
         'user_id',
         'admin_name',
+        'ic_number',
         'email',
         'phone_number',
+        'gender',
+        'date_of_birth',
+        'address',
         'avatar',
+    ];
+
+    protected $casts = [
+        'date_of_birth' => 'date',
     ];
 
     public function user()

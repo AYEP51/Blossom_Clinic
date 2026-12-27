@@ -5,14 +5,26 @@
 @section('page_title', 'Clinic Expense Ledger')
 
 @section('content')
+    @php
+        $categoryClass = fn (?string $cat) => match (strtolower(trim((string) $cat))) {
+            'staffing' => 'cat-pill-staffing',
+            'rent' => 'cat-pill-rent',
+            'utilities' => 'cat-pill-utilities',
+            'medical supplies' => 'cat-pill-supplies',
+            'equipment' => 'cat-pill-equipment',
+            'pharmacy' => 'cat-pill-pharmacy',
+            'maintenance' => 'cat-pill-maintenance',
+            default => 'cat-pill-other',
+        };
+    @endphp
     <div class="grid expense-page">
-        <section class="kpi-strip kpi-strip-slim" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));" aria-label="Expense and net profit totals">
+        <section class="kpi-strip kpi-strip-slim" style="grid-template-columns:repeat(auto-fit,minmax(168px,1fr));" aria-label="Expense and net profit totals">
             <article class="metric-card kpi-glow-rose">
                 <span class="metric-icon"><i data-lucide="clock-4"></i></span>
                 <div>
                     <div class="metric-value">RM {{ number_format((float) ($latestExpense?->amount ?? 0), 2) }}</div>
                     <span class="muted">Latest Expense</span>
-                    <small>{{ $latestExpense ? $latestExpense->title . ' · ' . $latestExpense->expense_date->format('d M Y') : 'No entries yet' }}</small>
+                    <small>{{ $latestExpense ? $latestExpense->title . ' · ' . $latestExpense->expense_date->format('D, d M Y') : 'No entries yet' }}</small>
                 </div>
             </article>
             <article class="metric-card kpi-glow-amber">
@@ -24,10 +36,10 @@
                 </div>
             </article>
             <article class="metric-card {{ $netProfitMonth < 0 ? 'kpi-glow-coral' : 'is-paid-glow' }}">
-                <span class="metric-icon"><i data-lucide="trending-up"></i></span>
+                <span class="metric-icon"><i data-lucide="{{ $netProfitMonth < 0 ? 'trending-down' : 'trending-up' }}"></i></span>
                 <div>
                     <div class="metric-value">RM {{ number_format($netProfitMonth, 2) }}</div>
-                    <span class="muted">This Month Net Profit</span>
+                    <span class="muted">This Month Net {{ $netProfitMonth < 0 ? 'Loss' : 'Profit' }}</span>
                     <small>Rev RM {{ number_format($revenueMonth, 2) }} &minus; Exp</small>
                 </div>
             </article>
@@ -35,7 +47,7 @@
                 <span class="metric-icon"><i data-lucide="chart-no-axes-combined"></i></span>
                 <div>
                     <div class="metric-value">RM {{ number_format($netProfitYear, 2) }}</div>
-                    <span class="muted">YTD Net Profit ({{ now()->year }})</span>
+                    <span class="muted">YTD Net {{ $netProfitYear < 0 ? 'Loss' : 'Profit' }} ({{ now()->year }})</span>
                     <small>Rev RM {{ number_format($revenueYear, 2) }} &minus; Exp RM {{ number_format($expenseYear, 2) }}</small>
                 </div>
             </article>
@@ -51,52 +63,91 @@
                 <span class="metric-icon"><i data-lucide="landmark"></i></span>
                 <div>
                     <div class="metric-value">RM {{ number_format($allTimeNetProfit, 2) }}</div>
-                    <span class="muted">All-Time Net Profit</span>
-                    <small>Total Rev RM {{ number_format($allTimeRevenue, 2) }}</small>
+                    <span class="muted">All-Time Net {{ $allTimeNetProfit < 0 ? 'Loss' : 'Profit' }}</span>
+                    <small>Clinic Rev RM {{ number_format($allTimeRevenue, 2) }}</small>
                 </div>
             </article>
         </section>
 
-        {{-- Annual Profit & Expense Summary --}}
-        <section class="panel doc-slim-panel">
-            <div class="panel-title">
-                <div>
-                    <span class="eyebrow">Yearly P&amp;L Roll-Up</span>
-                    <h2>Annual Revenue, Expenses &amp; Ready-Subtracted Net Profit</h2>
+        {{-- Pure Expense Category Breakdown & Annual P&L Roll-Up --}}
+        <section class="two-column" style="gap:12px;align-items:stretch;">
+            <article class="panel doc-slim-panel" style="margin:0;">
+                <div class="panel-title">
+                    <div>
+                        <span class="eyebrow">Cost Distribution · Active Filter Scope</span>
+                        <h2>Category Expense Breakdown</h2>
+                    </div>
+                    <span class="status-pill pill-compact warning">RM {{ number_format($periodExpensesTotal, 2) }}</span>
                 </div>
-                <div class="action-bar no-print-ledger">
-                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', array_merge(request()->query(), ['view' => $viewMode ?? 'expenses_only'])) }}" title="Print Expense Ledger" aria-label="Print Expense Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
-                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.print') }}" title="Payment &amp; Profit Sheet" aria-label="Payment &amp; Profit Sheet"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></a>
-                </div>
-            </div>
-            <div class="table-wrap">
-                <table class="data-table compact-table table-slim-aligned">
-                    <thead>
-                        <tr>
-                            <th>Year</th>
-                            <th>Paid Revenue (RM)</th>
-                            <th>Recorded Expenses (RM)</th>
-                            <th>Net Profit / Loss (RM)</th>
-                            <th>Profit Margin</th>
-                            <th>Expense Entries</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($annualLedgerSummary as $yr)
+                <div class="table-wrap">
+                    <table class="data-table compact-table table-slim-aligned">
+                        <thead>
                             <tr>
-                                <td><strong>{{ $yr['year'] }}</strong></td>
-                                <td>RM {{ number_format($yr['revenue'], 2) }}</td>
-                                <td>RM {{ number_format($yr['expenses'], 2) }}</td>
-                                <td><strong style="color:{{ $yr['net_profit'] < 0 ? '#b91c1c' : '#047857' }};">RM {{ number_format($yr['net_profit'], 2) }}</strong></td>
-                                <td><span class="status-pill pill-compact {{ $yr['net_profit'] < 0 ? 'warning' : 'success' }}">{{ $yr['margin_pct'] !== null ? number_format($yr['margin_pct'], 1) . '%' : '—' }}</span></td>
-                                <td>{{ $yr['entry_count'] }}</td>
+                                <th>Category</th>
+                                <th class="num-cell">Entries</th>
+                                <th class="num-cell">Amount (RM)</th>
+                                <th class="num-cell">Share %</th>
                             </tr>
-                        @empty
-                            <tr><td colspan="6">No annual financial data recorded yet.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            @forelse ($categoryBreakdown as $cb)
+                                <tr>
+                                    <td><span class="status-pill pill-compact {{ $categoryClass($cb['category']) }}">{{ $cb['category'] }}</span></td>
+                                    <td class="num-cell">{{ $cb['count'] }}</td>
+                                    <td class="num-cell"><strong>RM {{ number_format($cb['amount'], 2) }}</strong></td>
+                                    <td class="num-cell"><strong>{{ number_format($cb['share_pct'], 1) }}%</strong></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4">No expense entries match the current filters.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="panel doc-slim-panel" style="margin:0;">
+                <div class="panel-title">
+                    <div>
+                        <span class="eyebrow">Yearly P&amp;L Roll-Up</span>
+                        <h2>Annual Profit, Loss &amp; Expense Ratio</h2>
+                    </div>
+                    <div class="action-bar no-print-ledger">
+                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Expense Ledger" aria-label="Print Expense Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table compact-table table-slim-aligned">
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th class="num-cell">Revenue</th>
+                                <th class="num-cell">Expenses</th>
+                                <th class="num-cell">Exp Ratio</th>
+                                <th class="num-cell">Net P&amp;L</th>
+                                <th class="num-cell">Entries</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($annualLedgerSummary as $yr)
+                                <tr>
+                                    <td><strong>{{ $yr['year'] }}</strong></td>
+                                    <td class="num-cell">RM {{ number_format($yr['revenue'], 2) }}</td>
+                                    <td class="num-cell">RM {{ number_format($yr['expenses'], 2) }}</td>
+                                    <td class="num-cell">{{ $yr['expense_ratio_pct'] !== null ? number_format($yr['expense_ratio_pct'], 1) . '%' : '—' }}</td>
+                                    <td class="num-cell">
+                                        <span class="status-pill pill-compact {{ $yr['net_profit'] < 0 ? 'danger' : 'success' }}">
+                                            {{ $yr['net_profit'] < 0 ? 'Loss' : 'Profit' }} · RM {{ number_format($yr['net_profit'], 2) }}
+                                        </span>
+                                    </td>
+                                    <td class="num-cell">{{ $yr['entry_count'] }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6">No annual financial data recorded yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
         </section>
 
         <section class="expense-workspace-stacked">
@@ -120,8 +171,8 @@
                     <div class="expense-form-grid-action">
                         <div class="field"><label for="notes">Notes <span class="muted">(optional)</span></label><input id="notes" name="notes" type="text" maxlength="2000" value="{{ old('notes', $editExpense?->notes) }}" placeholder="Supplier, invoice reference, or other context"></div>
                         <div class="action-bar" style="align-self:end;">
-                            <button class="btn btn-primary" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
-                            @if($editExpense)<a class="btn btn-secondary" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>@endif
+                            <button class="btn btn-primary btn-small" type="submit"><i data-lucide="{{ $editExpense ? 'save' : 'plus' }}"></i> {{ $editExpense ? 'Save changes' : 'Add to expense ledger' }}</button>
+                            @if($editExpense)<a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>@endif
                         </div>
                     </div>
                 </form>
@@ -130,24 +181,22 @@
             <article class="panel doc-slim-panel expense-ledger-panel">
                 <div class="panel-title">
                     <div>
-                        <span class="eyebrow">Separated by month · Latest &amp; current highlighted</span>
-                        <h2>Monthly Expense Ledger &amp; Net Profit</h2>
+                        <span class="eyebrow">Expenses Only · Separated by month, date &amp; day</span>
+                        <h2>Monthly Clinic Expense Ledger</h2>
                     </div>
                     <div class="action-bar no-print-ledger">
-                        <a class="btn {{ ($viewMode ?? 'expenses_only') === 'expenses_only' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('admin.expenses.index', array_merge(request()->except('view'), ['view' => 'expenses_only'])) }}">Expenses Only</a>
-                        <a class="btn {{ ($viewMode ?? 'expenses_only') === 'all' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('admin.expenses.index', array_merge(request()->except('view'), ['view' => 'all'])) }}">Expenses + Payments</a>
+                        <span class="status-pill pill-compact">{{ $allMatchingExpenses->count() }} {{ $allMatchingExpenses->count() === 1 ? 'entry' : 'entries' }}</span>
                         <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
-                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', array_merge(request()->query(), ['view' => $viewMode ?? 'expenses_only'])) }}" title="Print Detailed Ledger" aria-label="Print Detailed Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Expense Ledger Statement" aria-label="Print Expense Ledger Statement"><i data-lucide="printer" aria-hidden="true"></i></a>
                     </div>
                 </div>
 
                 <form class="search-form search-unified search-inline-bar search-two-row expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
-                    <input type="hidden" name="view" value="{{ $viewMode ?? 'expenses_only' }}">
                     <div class="search-primary-row">
                         <div class="search-input-wrap">
                             <i data-lucide="search" aria-hidden="true"></i>
-                            <label class="sr-only" for="expense-search">Search expenses and patient references</label>
-                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, expense title, category, notes, recorded by, date, amount{{ ($viewMode ?? 'expenses_only') === 'all' ? ', patient, ref, bank, or status' : '' }}...">
+                            <label class="sr-only" for="expense-search">Search expenses</label>
+                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, title, category, notes, day (Mon/Monday), month, date, recorded by, or amount...">
                         </div>
                         <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
                         <button class="btn btn-secondary btn-small btn-reset-filters" type="button" data-reset-filters><i data-lucide="rotate-ccw" aria-hidden="true"></i> Reset</button>
@@ -160,22 +209,18 @@
                                 <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
                             @endforeach
                         </select>
+                        <select name="day_of_week" aria-label="Filter day of week">
+                            <option value="">All days</option>
+                            @foreach (($daysOfWeek ?? []) as $dayName)
+                                <option value="{{ $dayName }}" @selected(($selectedDay ?? '') === $dayName)>{{ $dayName }}</option>
+                            @endforeach
+                        </select>
                         <select name="recorded_by" aria-label="Filter recorded by">
                             <option value="">All recorders</option>
                             @foreach (($recordersList ?? collect()) as $recUser)
                                 <option value="{{ $recUser->id }}" @selected((string) ($recordedByFilter ?? '') === (string) $recUser->id)>{{ $recUser->name }}</option>
                             @endforeach
                         </select>
-                        @if (($viewMode ?? 'expenses_only') === 'all')
-                            <select name="payment_status" aria-label="Filter linked payment status">
-                                <option value="">All pay statuses</option>
-                                <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
-                                <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
-                                <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
-                                <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
-                                <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
-                            </select>
-                        @endif
                         <label class="filter-date-field"><span>Start</span><input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
                         <label class="filter-date-field"><span>End</span><input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
                     </div>
@@ -198,6 +243,9 @@
                                 <div class="ledger-summary-pills">
                                     <span class="doc-readout-chip is-completed">Rev: RM {{ number_format($group['month_revenue'], 2) }}</span>
                                     <span class="doc-readout-chip is-unpaid">Exp: RM {{ number_format($group['month_expenses'], 2) }}</span>
+                                    @if($group['month_expense_ratio_pct'] !== null)
+                                        <span class="doc-readout-chip">Ratio: {{ number_format($group['month_expense_ratio_pct'], 1) }}%</span>
+                                    @endif
                                     <span class="doc-readout-chip {{ $group['month_net_profit'] < 0 ? 'is-cancelled' : 'is-profit' }}">
                                         Net {{ $group['month_net_profit'] < 0 ? 'Loss' : 'Profit' }}: RM {{ number_format($group['month_net_profit'], 2) }}
                                         @if($group['month_margin_pct'] !== null) ({{ number_format($group['month_margin_pct'], 1) }}%) @endif
@@ -209,23 +257,25 @@
                                     <thead>
                                         <tr>
                                             <th>#ID</th>
-                                            <th>Expense &amp; Notes</th>
+                                            <th>Month</th>
+                                            <th>Date &amp; Day</th>
                                             <th>Category</th>
-                                            <th>Date</th>
+                                            <th>Expense &amp; Notes</th>
                                             <th>Recorded By</th>
-                                            <th>Amount (RM)</th>
+                                            <th class="num-cell">Amount (RM)</th>
                                             <th class="no-print-ledger">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($group['items'] as $expense)
                                             <tr>
-                                                <td><strong>#{{ $expense->id }}</strong></td>
+                                                <td class="nowrap-cell"><strong>#{{ $expense->id }}</strong></td>
+                                                <td class="nowrap-cell">{{ $expense->expense_date->format('M Y') }}</td>
+                                                <td class="nowrap-cell"><strong>{{ $expense->expense_date->format('d M Y') }}</strong><br><span class="muted">{{ $expense->expense_date->format('l') }}</span></td>
+                                                <td class="nowrap-cell"><span class="status-pill pill-compact {{ $categoryClass($expense->category) }}">{{ $expense->category }}</span></td>
                                                 <td class="cell-wrap"><strong>{{ $expense->title }}</strong>@if($expense->notes)<br><span class="muted">{{ $expense->notes }}</span>@endif</td>
-                                                <td><span class="status-pill pill-compact">{{ $expense->category }}</span></td>
-                                                <td>{{ $expense->expense_date->format('d M Y') }}</td>
-                                                <td>{{ $expense->recordedBy?->name ?? 'Clinic admin' }}</td>
-                                                <td><strong>RM {{ number_format((float) $expense->amount, 2) }}</strong></td>
+                                                <td class="nowrap-cell">{{ $expense->recordedBy?->name ?? 'Clinic admin' }}</td>
+                                                <td class="nowrap-cell num-cell"><strong>RM {{ number_format((float) $expense->amount, 2) }}</strong></td>
                                                 <td class="no-print-ledger">
                                                     <div class="expense-row-actions">
                                                         <a class="btn btn-secondary btn-small" href="{{ route('admin.expenses.index', ['edit' => $expense->getRouteKey(), 'search' => $search ?: null]) }}" aria-label="Edit {{ $expense->title }}"><i data-lucide="pencil"></i></a>
@@ -240,8 +290,12 @@
                                     </tbody>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="5" style="text-align:right;font-weight:800;">{{ $group['month_label'] }} Total Expenses (Subtracted from Revenue RM {{ number_format($group['month_revenue'], 2) }})</td>
-                                            <td colspan="2" style="font-weight:800;">RM {{ number_format($group['month_expenses'], 2) }}</td>
+                                            <td colspan="6" style="text-align:right;font-weight:800;">
+                                                {{ $group['month_label'] }} Total Expenses
+                                                <span class="muted" style="font-weight:600;">· Clinic Rev RM {{ number_format($group['month_revenue'], 2) }} · Net {{ $group['month_net_profit'] < 0 ? 'Loss' : 'Profit' }} RM {{ number_format($group['month_net_profit'], 2) }}</span>
+                                            </td>
+                                            <td class="num-cell" style="font-weight:800;">RM {{ number_format($group['month_expenses'], 2) }}</td>
+                                            <td class="no-print-ledger"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -251,54 +305,10 @@
                         <div class="empty-state">
                             <i data-lucide="receipt"></i>
                             <strong>No expenses found</strong>
-                            <span>{{ $search ? 'Try another search term.' : 'Add your first clinic cost to start tracking monthly net profit.' }}</span>
+                            <span>{{ $search || $selectedCategory || $selectedDay || $selectedMonth || $recordedByFilter ? 'Try clearing or changing your filters.' : 'Add your first clinic cost to start tracking monthly net profit.' }}</span>
                         </div>
                     @endforelse
                 </div>
-
-                @if (($viewMode ?? 'expenses_only') === 'all')
-                <div class="settings-section-divider" style="margin:12px 0 10px;"></div>
-                <div class="panel-title" style="margin-bottom:6px;">
-                    <div>
-                        <span class="eyebrow">Instant Patient &amp; Gateway Reference Lookup</span>
-                        <h3 style="margin:0;font-size:.86rem;">Linked Patient Payments &amp; References</h3>
-                    </div>
-                    <span class="status-pill pill-compact">{{ ($linkedPayments ?? collect())->count() }} payments</span>
-                </div>
-                <div class="table-wrap table-scroll-20" data-live-results>
-                    <table class="data-table compact-table table-slim-aligned">
-                        <thead>
-                            <tr>
-                                <th>#Pay / #Appt</th>
-                                <th>Patient &amp; IC</th>
-                                <th>Queue / Type</th>
-                                <th>Doctor</th>
-                                <th>Bank / Ref</th>
-                                <th>Date</th>
-                                <th>Amount (RM)</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse (($linkedPayments ?? collect()) as $lp)
-                                @php($lpTone = match ($lp->payment_status) { 'paid' => 'success', 'pending' => 'warning', 'failed', 'cancelled' => 'danger', 'refunded' => 'violet', default => '' })
-                                <tr>
-                                    <td class="nowrap-cell"><strong>#{{ $lp->id }}</strong><br><span class="muted">Apt #{{ $lp->appointment_id }}</span></td>
-                                    <td><strong>{{ $lp->appointment?->patient?->patient_name ?? 'Patient' }}</strong><br><span class="muted">{{ $lp->appointment?->patient?->ic_number ?? '—' }}</span></td>
-                                    <td class="nowrap-cell"><strong>{{ $lp->appointment?->queue?->queue_number ?? '—' }}</strong> <span class="status-pill pill-compact {{ $lp->appointment?->isMedicalCheckup() ? 'warning' : 'success' }}">{{ $lp->appointment?->isMedicalCheckup() ? 'B' : 'A' }}</span></td>
-                                    <td class="nowrap-cell">{{ $lp->appointment?->doctor?->doctor_name ?? '—' }}</td>
-                                    <td>{{ $lp->payment_method }}<br><span class="muted">{{ $lp->gateway_reference ?? '—' }}</span></td>
-                                    <td class="nowrap-cell">{{ ($lp->payment_date ?? $lp->appointment?->appointment_date)?->format('d M Y') ?? '—' }}</td>
-                                    <td class="nowrap-cell"><strong>RM {{ number_format((float) $lp->payment_amount, 2) }}</strong></td>
-                                    <td class="nowrap-cell"><span class="status-pill pill-compact {{ $lpTone }}">{{ ucfirst($lp->payment_status) }}</span></td>
-                                </tr>
-                            @empty
-                                <tr data-empty-row><td colspan="8">No patient payments matched this search or period.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                @endif
             </article>
         </section>
     </div>

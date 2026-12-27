@@ -104,15 +104,16 @@ class AdminController extends Controller
             'gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'address' => ['nullable', 'string', 'max:255'],
-            'password' => ['required', 'confirmed', ClinicInputRules::password()],
+            'password' => ['nullable', 'confirmed', ClinicInputRules::password()],
         ], $this->accountValidationMessages());
 
         $patient = DB::transaction(function () use ($validated) {
+            $rawPassword = filled($validated['password'] ?? null) ? $validated['password'] : \Illuminate\Support\Str::password(16);
             $user = User::create([
                 'name' => $validated['patient_name'],
                 'email' => $validated['email'],
                 'role' => 'patient',
-                'password' => Hash::make($validated['password']),
+                'password' => Hash::make($rawPassword),
             ]);
 
             return Patient::create([
@@ -218,27 +219,36 @@ class AdminController extends Controller
         // Store doctor function: creates user login and doctor profile in database.
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => ['nullable', ...ClinicInputRules::myKad()],
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', ...ClinicInputRules::phone()],
             'email' => ['required', 'string', 'max:255', $this->gmailRule(), 'unique:users,email', 'unique:doctors,email'],
+            'gender' => ['nullable', Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => ClinicInputRules::address(),
             'room' => ['required', 'string', 'max:80'],
-            'password' => ['required', 'confirmed', ClinicInputRules::password()],
+            'password' => ['nullable', 'confirmed', ClinicInputRules::password()],
         ], $this->accountValidationMessages());
 
         $doctor = DB::transaction(function () use ($validated) {
+            $rawPassword = filled($validated['password'] ?? null) ? $validated['password'] : \Illuminate\Support\Str::password(16);
             $user = User::create([
                 'name' => $validated['doctor_name'],
                 'email' => $validated['email'],
                 'role' => 'doctor',
-                'password' => Hash::make($validated['password']),
+                'password' => Hash::make($rawPassword),
             ]);
 
             return Doctor::create([
                 'user_id' => $user->id,
                 'doctor_name' => $validated['doctor_name'],
+                'ic_number' => filled($validated['ic_number'] ?? null) ? ClinicInputRules::formatMyKad($validated['ic_number']) : null,
                 'specialization' => $validated['specialization'],
-                'phone_number' => $validated['phone_number'],
+                'phone_number' => ClinicInputRules::formatPhone($validated['phone_number']),
                 'email' => $validated['email'],
+                'gender' => $validated['gender'] ?? null,
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'address' => $validated['address'] ?? null,
                 'room' => $validated['room'],
             ]);
         });
@@ -274,11 +284,24 @@ class AdminController extends Controller
         }
         $validated = $request->validate([
             'doctor_name' => ['required', ...ClinicInputRules::fullName()],
+            'ic_number' => $request->filled('ic_number') && $request->input('ic_number') === $doctor->ic_number
+                ? ['nullable', 'string', 'max:30']
+                : ['nullable', ...ClinicInputRules::myKad()],
             'specialization' => ['required', 'string', 'max:255'],
             'phone_number' => ['required', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $doctor->phone_number)],
             'email' => ['required', 'email', 'max:255', Rule::unique('doctors', 'email')->ignore($doctor->id), Rule::unique('users', 'email')->ignore($doctor->user_id)],
+            'gender' => ['nullable', Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => ClinicInputRules::address(),
             'room' => ['required', 'string', 'max:80'],
         ], ClinicInputRules::messages());
+
+        if (filled($validated['ic_number'] ?? null)) {
+            $validated['ic_number'] = ClinicInputRules::formatMyKad($validated['ic_number']);
+        }
+        if (filled($validated['phone_number'] ?? null)) {
+            $validated['phone_number'] = ClinicInputRules::formatPhone($validated['phone_number']);
+        }
 
         $doctor->update($validated);
         $doctor->user?->update([
@@ -771,11 +794,14 @@ class AdminController extends Controller
 
     private function buildExpenseLedgerData(Request $request): array
     {
-        $viewMode = $request->query('view') === 'all' ? 'all' : 'expenses_only';
         $search = trim((string) $request->query('search'));
         $selectedCategory = trim((string) $request->query('category'));
         $recordedByFilter = trim((string) $request->query('recorded_by'));
-        $paymentStatus = trim((string) $request->query('payment_status'));
+        $selectedDay = ucfirst(strtolower(trim((string) $request->query('day_of_week'))));
+        $daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        if (! in_array($selectedDay, $daysOfWeek, true)) {
+            $selectedDay = '';
+        }
         $selectedMonth = trim((string) $request->query('month'));
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
@@ -801,6 +827,10 @@ class AdminController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        if ($selectedDay !== '') {
+            $baseExpenses = $baseExpenses->filter(fn (ClinicExpense $e) => $e->expense_date->format('l') === $selectedDay)->values();
+        }
+
         $allMatchingExpenses = $baseExpenses;
         if ($search !== '') {
             $tokens = preg_split('/\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -814,6 +844,8 @@ class AdminController extends Controller
                     $e->expense_date->format('d/m/Y'),
                     $e->expense_date->format('d M Y'),
                     $e->expense_date->format('F Y'),
+                    $e->expense_date->format('l'),
+                    $e->expense_date->format('D'),
                 ])));
                 foreach ($tokens as $tok) {
                     if (strpos($haystack, $tok) === false) {
@@ -824,61 +856,7 @@ class AdminController extends Controller
             })->values();
         }
 
-        // Load linked patient payments & gateway references for the same period + payment status + search.
-        $linkedPayments = Payment::with(['appointment.patient', 'appointment.doctor', 'appointment.queue'])
-            ->when($paymentStatus !== '', fn ($q) => $q->where('payment_status', $paymentStatus))
-            ->orderByDesc('payment_date')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->get();
-
-        if ($dateFrom || $dateTo) {
-            $linkedPayments = $linkedPayments->filter(function (Payment $p) use ($dateFrom, $dateTo) {
-                $d = ($p->payment_date ?? $p->appointment?->appointment_date ?? $p->created_at)?->toDateString();
-                if (! $d) {
-                    return false;
-                }
-                if ($dateFrom && $d < $dateFrom) {
-                    return false;
-                }
-                if ($dateTo && $d > $dateTo) {
-                    return false;
-                }
-                return true;
-            })->values();
-        }
-
-        if ($search !== '') {
-            $tokens = preg_split('/\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-            $linkedPayments = $linkedPayments->filter(function (Payment $p) use ($tokens) {
-                $appt = $p->appointment;
-                $pt = $appt?->patient;
-                $haystack = mb_strtolower(implode(' ', array_filter([
-                    '#' . $p->id, $p->id, 'pay-' . $p->id,
-                    '#' . $p->appointment_id, $p->appointment_id, 'apt-' . $p->appointment_id,
-                    $pt ? '#' . $pt->id : '', $pt?->id,
-                    $pt?->patient_name, $pt?->ic_number, $pt?->phone_number,
-                    $appt?->queue?->queue_number, $appt?->doctor?->doctor_name,
-                    $p->payment_method, $p->gateway_reference, $p->payment_status,
-                    $appt?->serviceTypeLabel(), $appt?->appointment_status,
-                    number_format((float) $p->payment_amount, 2, '.', ''),
-                    $appt?->appointment_date?->format('Y-m-d'),
-                    $appt?->appointment_date?->format('d/m/Y'),
-                    $appt?->appointment_date?->format('d M Y'),
-                    $p->payment_date?->format('Y-m-d'),
-                    $p->payment_date?->format('d/m/Y'),
-                    $p->payment_date?->format('d M Y'),
-                ])));
-                foreach ($tokens as $tok) {
-                    if (strpos($haystack, $tok) === false) {
-                        return false;
-                    }
-                }
-                return true;
-            })->values();
-        }
-
-        // Load all paid payments for monthly & yearly revenue vs expense profit calculation (portable PHP grouping).
+        // Load all paid clinic revenue totals for P&L comparison only (no patient rows or payment tables).
         $allPaid = Payment::where('payment_status', 'paid')->whereNotNull('payment_date')->get(['payment_amount', 'payment_date']);
         $allExp = ClinicExpense::get(['amount', 'expense_date']);
 
@@ -907,17 +885,23 @@ class AdminController extends Controller
                 'month_expenses' => $monthExp,
                 'month_net_profit' => $net,
                 'month_margin_pct' => $monthRev > 0 ? round(($net / $monthRev) * 100, 1) : null,
+                'month_expense_ratio_pct' => $monthRev > 0 ? round(($monthExp / $monthRev) * 100, 1) : null,
                 'entry_count' => $items->count(),
                 'items' => $items,
             ];
         })->values();
 
+        $periodExpensesTotal = round((float) $allMatchingExpenses->sum('amount'), 2);
         $categoryBreakdown = $allMatchingExpenses->groupBy('category')
-            ->map(fn ($items, $cat) => [
-                'category' => $cat,
-                'count' => $items->count(),
-                'amount' => round((float) $items->sum('amount'), 2),
-            ])
+            ->map(function ($items, $cat) use ($periodExpensesTotal) {
+                $amt = round((float) $items->sum('amount'), 2);
+                return [
+                    'category' => $cat,
+                    'count' => $items->count(),
+                    'amount' => $amt,
+                    'share_pct' => $periodExpensesTotal > 0 ? round(($amt / $periodExpensesTotal) * 100, 1) : 0.0,
+                ];
+            })
             ->sortByDesc('amount')
             ->values();
 
@@ -933,16 +917,24 @@ class AdminController extends Controller
                 'expenses' => $exp,
                 'net_profit' => $net,
                 'margin_pct' => $rev > 0 ? round(($net / $rev) * 100, 1) : null,
+                'expense_ratio_pct' => $rev > 0 ? round(($exp / $rev) * 100, 1) : null,
                 'entry_count' => $count,
             ];
         })->values();
 
-        $periodExpensesTotal = round((float) $allMatchingExpenses->sum('amount'), 2);
-        $periodPaidTotal = round((float) $linkedPayments->where('payment_status', 'paid')->sum('payment_amount'), 2);
-        $periodPendingTotal = round((float) $linkedPayments->where('payment_status', 'pending')->sum('payment_amount'), 2);
-        $periodCancelledTotal = round((float) $linkedPayments->whereIn('payment_status', ['cancelled', 'failed'])->sum('payment_amount'), 2);
-        $periodNetProfit = round($periodPaidTotal - $periodExpensesTotal, 2);
-        $periodMarginPct = $periodPaidTotal > 0 ? round(($periodNetProfit / $periodPaidTotal) * 100, 1) : null;
+        $periodRevenue = round((float) $allPaid->filter(function (Payment $p) use ($dateFrom, $dateTo) {
+            $d = $p->payment_date?->toDateString();
+            if (! $d) return false;
+            if ($dateFrom && $d < $dateFrom) return false;
+            if ($dateTo && $d > $dateTo) return false;
+            return true;
+        })->sum('payment_amount'), 2);
+
+        $periodNetProfit = round($periodRevenue - $periodExpensesTotal, 2);
+        $periodMarginPct = $periodRevenue > 0 ? round(($periodNetProfit / $periodRevenue) * 100, 1) : null;
+        $expenseRatioPct = $periodRevenue > 0 ? round(($periodExpensesTotal / $periodRevenue) * 100, 1) : null;
+        $avgExpenseEntry = $allMatchingExpenses->count() > 0 ? round($periodExpensesTotal / $allMatchingExpenses->count(), 2) : 0.0;
+        $topCategory = $categoryBreakdown->first();
 
         $expenseMonth = round((float) ClinicExpense::whereYear('expense_date', today()->year)->whereMonth('expense_date', today()->month)->sum('amount'), 2);
         $expenseYear = round((float) ClinicExpense::whereYear('expense_date', today()->year)->sum('amount'), 2);
@@ -954,7 +946,6 @@ class AdminController extends Controller
         return [
             'expenses' => $allMatchingExpenses,
             'allMatchingExpenses' => $allMatchingExpenses,
-            'linkedPayments' => $linkedPayments,
             'categoryBreakdown' => $categoryBreakdown,
             'monthlyLedgerGroups' => $monthlyLedgerGroups,
             'annualLedgerSummary' => $annualLedgerSummary,
@@ -970,20 +961,21 @@ class AdminController extends Controller
             'allTimeRevenue' => $allTimeRevenue,
             'allTimeExpenses' => $allTimeExpenses,
             'allTimeNetProfit' => round($allTimeRevenue - $allTimeExpenses, 2),
+            'periodRevenue' => $periodRevenue,
             'periodExpensesTotal' => $periodExpensesTotal,
-            'periodPaidTotal' => $periodPaidTotal,
-            'periodPendingTotal' => $periodPendingTotal,
-            'periodCancelledTotal' => $periodCancelledTotal,
             'periodNetProfit' => $periodNetProfit,
             'periodMarginPct' => $periodMarginPct,
+            'expenseRatioPct' => $expenseRatioPct,
+            'avgExpenseEntry' => $avgExpenseEntry,
+            'topCategory' => $topCategory,
             'expenseCount' => ClinicExpense::count(),
             'categories' => ['Staffing', 'Rent', 'Utilities', 'Medical supplies', 'Equipment', 'Pharmacy', 'Maintenance', 'Other'],
+            'daysOfWeek' => $daysOfWeek,
+            'selectedDay' => $selectedDay,
             'recordersList' => User::whereIn('id', ClinicExpense::whereNotNull('recorded_by')->distinct()->pluck('recorded_by'))->orderBy('name')->get(['id', 'name']),
             'recordedByFilter' => $recordedByFilter,
-            'viewMode' => $viewMode,
             'search' => $search,
             'selectedCategory' => $selectedCategory,
-            'paymentStatus' => $paymentStatus,
             'selectedMonth' => $selectedMonth,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
@@ -1638,8 +1630,14 @@ class AdminController extends Controller
         $validated = $request->validate([
             'admin_name' => ['required', ...ClinicInputRules::fullName()],
             'display_name' => ClinicInputRules::displayName(),
+            'ic_number' => $request->filled('ic_number') && $request->input('ic_number') === $admin->ic_number
+                ? ['nullable', 'string', 'max:30']
+                : ['nullable', ...ClinicInputRules::myKad()],
             'email' => ['required', 'email', 'max:255', Rule::unique('admin_profiles', 'email')->ignore($admin->id), Rule::unique('users', 'email')->ignore($admin->user_id)],
             'phone_number' => ['nullable', ...ClinicInputRules::phoneForUpdate($request->input('phone_number'), $admin->phone_number)],
+            'gender' => ['nullable', Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => ClinicInputRules::address(),
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'confirmed', ClinicInputRules::password()],
@@ -1647,6 +1645,12 @@ class AdminController extends Controller
 
         $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $request->user()->display_name;
         unset($validated['display_name']);
+        if (filled($validated['ic_number'] ?? null)) {
+            $validated['ic_number'] = ClinicInputRules::formatMyKad($validated['ic_number']);
+        }
+        if (filled($validated['phone_number'] ?? null)) {
+            $validated['phone_number'] = ClinicInputRules::formatPhone($validated['phone_number']);
+        }
 
         $request->validate(['avatar_choice' => ['nullable', 'integer', 'between:1,6']]);
         if ($request->hasFile('avatar')) {

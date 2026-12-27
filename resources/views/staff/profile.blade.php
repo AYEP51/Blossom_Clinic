@@ -79,8 +79,33 @@
                     <small class="field-hint">Top bar &amp; greeting (letters only)</small>
                 </div>
                 <div class="field">
+                    <label for="staff_ic">IC Number</label>
+                    <input id="staff_ic" name="ic_number" value="{{ old('ic_number', auth()->user()->ic_number) }}" placeholder="e.g. 960514-10-5432" maxlength="14">
+                </div>
+                <div class="field">
+                    <label for="staff_phone">Phone Number</label>
+                    <input id="staff_phone" name="phone_number" value="{{ old('phone_number', auth()->user()->phone_number) }}" placeholder="e.g. 012-3456789">
+                </div>
+                <div class="field">
                     <label for="staff_email">Email Address (Managed by Admin)</label>
                     <input id="staff_email" value="{{ auth()->user()->email }}" disabled>
+                </div>
+                <div class="field">
+                    <label for="staff_gender">Gender</label>
+                    <select id="staff_gender" name="gender">
+                        <option value="">Select gender</option>
+                        <option value="Male" @selected(old('gender', auth()->user()->gender) === 'Male')>Male</option>
+                        <option value="Female" @selected(old('gender', auth()->user()->gender) === 'Female')>Female</option>
+                        <option value="Other" @selected(old('gender', auth()->user()->gender) === 'Other')>Other</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="staff_dob">Date of Birth</label>
+                    <input id="staff_dob" name="date_of_birth" type="date" value="{{ old('date_of_birth', auth()->user()->date_of_birth?->format('Y-m-d')) }}">
+                </div>
+                <div class="field full">
+                    <label for="staff_address">Address</label>
+                    <input id="staff_address" name="address" value="{{ old('address', auth()->user()->address) }}" placeholder="e.g. No. 12, Jalan Harmoni 2, 40000 Shah Alam, Selangor">
                 </div>
             </div>
             <div>

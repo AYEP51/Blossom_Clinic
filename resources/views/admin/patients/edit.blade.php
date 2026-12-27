@@ -19,17 +19,30 @@
             <div class="kv-table-wrap">
                 <table class="kv-table">
                     <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Personal &amp; Identity Details</th></tr>
                         <tr>
-                            <th><label for="pt_name">Name</label></th>
-                            <td><input id="pt_name" name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required></td>
+                            <th><label for="pt_name">Full Name</label></th>
+                            <td>
+                                <input id="pt_name" name="patient_name" value="{{ old('patient_name', $patient->patient_name) }}" required>
+                                @error('patient_name') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                             <th><label for="pt_ic">IC Number</label></th>
-                            <td><input id="pt_ic" name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" required></td>
+                            <td>
+                                <input id="pt_ic" name="ic_number" value="{{ old('ic_number', $patient->ic_number) }}" placeholder="e.g. 990514-10-5432" required>
+                                @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                         </tr>
                         <tr>
-                            <th><label for="pt_phone">Phone</label></th>
-                            <td><input id="pt_phone" name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" required></td>
+                            <th><label for="pt_phone">Phone Number</label></th>
+                            <td>
+                                <input id="pt_phone" name="phone_number" value="{{ old('phone_number', $patient->phone_number) }}" placeholder="e.g. 012-3456789" required>
+                                @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                             <th><label for="pt_email">Email</label></th>
-                            <td><input id="pt_email" name="email" type="email" value="{{ old('email', $patient->email) }}" required></td>
+                            <td>
+                                <input id="pt_email" name="email" type="email" value="{{ old('email', $patient->email) }}" required>
+                                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                         </tr>
                         <tr>
                             <th><label for="pt_gender">Gender</label></th>
@@ -37,14 +50,22 @@
                                 <select id="pt_gender" name="gender" required>
                                     <option value="Male" @selected(old('gender', $patient->gender) === 'Male')>Male</option>
                                     <option value="Female" @selected(old('gender', $patient->gender) === 'Female')>Female</option>
+                                    <option value="Other" @selected(old('gender', $patient->gender) === 'Other')>Other</option>
                                 </select>
+                                @error('gender') <span class="field-error">{{ $message }}</span> @enderror
                             </td>
                             <th><label for="pt_dob">Date of Birth</label></th>
-                            <td><input id="pt_dob" name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}"></td>
+                            <td>
+                                <input id="pt_dob" name="date_of_birth" type="date" value="{{ old('date_of_birth', $patient->date_of_birth?->format('Y-m-d')) }}">
+                                @error('date_of_birth') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                         </tr>
                         <tr>
                             <th><label for="pt_address">Address</label></th>
-                            <td colspan="3"><input id="pt_address" name="address" value="{{ old('address', $patient->address) }}"></td>
+                            <td colspan="3">
+                                <input id="pt_address" name="address" value="{{ old('address', $patient->address) }}" placeholder="e.g. No. 12, Jalan Harmoni 2, 40000 Shah Alam, Selangor">
+                                @error('address') <span class="field-error">{{ $message }}</span> @enderror
+                            </td>
                         </tr>
                     </tbody>
                 </table>

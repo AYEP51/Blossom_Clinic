@@ -713,14 +713,31 @@ class StaffStationController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->email))]);
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
+            'display_name' => \App\Support\ClinicInputRules::displayName(),
+            'ic_number' => ['nullable', ...\App\Support\ClinicInputRules::myKad()],
+            'phone_number' => ['nullable', ...\App\Support\ClinicInputRules::phone()],
+            'gender' => ['nullable', \Illuminate\Validation\Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => \App\Support\ClinicInputRules::address(),
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', \App\Support\ClinicInputRules::password()],
+            'password' => ['nullable', 'confirmed', \App\Support\ClinicInputRules::password()],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ], \App\Support\ClinicInputRules::messages());
-        $staff = User::create(['name' => $data['name'], 'email' => strtolower($data['email']),
-            'password' => Hash::make($data['password']), 'role' => 'staff',
-            'avatar' => 'images/avatars/bloom-' . ($data['avatar_choice'] ?? 1) . '.svg']);
+        $rawPassword = filled($data['password'] ?? null) ? $data['password'] : Str::password(16);
+        $staff = User::create([
+            'name' => $data['name'],
+            'display_name' => filled($data['display_name'] ?? null) ? trim($data['display_name']) : null,
+            'ic_number' => filled($data['ic_number'] ?? null) ? \App\Support\ClinicInputRules::formatMyKad($data['ic_number']) : null,
+            'phone_number' => filled($data['phone_number'] ?? null) ? \App\Support\ClinicInputRules::formatPhone($data['phone_number']) : null,
+            'gender' => $data['gender'] ?? null,
+            'date_of_birth' => $data['date_of_birth'] ?? null,
+            'address' => $data['address'] ?? null,
+            'email' => strtolower($data['email']),
+            'password' => Hash::make($rawPassword),
+            'role' => 'staff',
+            'avatar' => 'images/avatars/bloom-' . ($data['avatar_choice'] ?? 1) . '.svg',
+        ]);
         if ($request->hasFile('avatar')) $staff->update(['avatar' => $this->storeAvatar($request, $staff)]);
         return redirect()->route('admin.staff.index')->with('status', 'Staff account created.');
     }
@@ -944,11 +961,28 @@ class StaffStationController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->email))]);
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
+            'display_name' => \App\Support\ClinicInputRules::displayName(),
+            'ic_number' => $request->filled('ic_number') && $request->input('ic_number') === $staff->ic_number
+                ? ['nullable', 'string', 'max:30']
+                : ['nullable', ...\App\Support\ClinicInputRules::myKad()],
+            'phone_number' => ['nullable', ...\App\Support\ClinicInputRules::phoneForUpdate($request->input('phone_number'), $staff->phone_number)],
+            'gender' => ['nullable', \Illuminate\Validation\Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => \App\Support\ClinicInputRules::address(),
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $staff->id],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ], \App\Support\ClinicInputRules::messages());
-        $updates = ['name' => $data['name'], 'email' => $data['email']];
+        $updates = [
+            'name' => $data['name'],
+            'display_name' => array_key_exists('display_name', $data) ? (filled($data['display_name']) ? trim($data['display_name']) : null) : $staff->display_name,
+            'ic_number' => filled($data['ic_number'] ?? null) ? \App\Support\ClinicInputRules::formatMyKad($data['ic_number']) : null,
+            'phone_number' => filled($data['phone_number'] ?? null) ? \App\Support\ClinicInputRules::formatPhone($data['phone_number']) : null,
+            'gender' => $data['gender'] ?? null,
+            'date_of_birth' => $data['date_of_birth'] ?? null,
+            'address' => $data['address'] ?? null,
+            'email' => $data['email'],
+        ];
         if ($request->hasFile('avatar')) $updates['avatar'] = $this->storeAvatar($request, $staff);
         elseif (isset($data['avatar_choice'])) $updates['avatar'] = 'images/avatars/bloom-' . $data['avatar_choice'] . '.svg';
         $staff->update($updates);
@@ -972,18 +1006,30 @@ class StaffStationController extends Controller
     public function updateProfile(Request $request)
     {
         abort_unless($request->user()->role === 'staff', 403);
+        $staff = $request->user();
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
             'display_name' => \App\Support\ClinicInputRules::displayName(),
+            'ic_number' => $request->filled('ic_number') && $request->input('ic_number') === $staff->ic_number
+                ? ['nullable', 'string', 'max:30']
+                : ['nullable', ...\App\Support\ClinicInputRules::myKad()],
+            'phone_number' => ['nullable', ...\App\Support\ClinicInputRules::phoneForUpdate($request->input('phone_number'), $staff->phone_number)],
+            'gender' => ['nullable', \Illuminate\Validation\Rule::in(['Male', 'Female', 'Other'])],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'address' => \App\Support\ClinicInputRules::address(),
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['required_with:password', 'nullable', 'current_password'],
             'password' => ['nullable', 'confirmed', \App\Support\ClinicInputRules::password()],
         ], \App\Support\ClinicInputRules::messages());
-        $staff = $request->user();
         $updates = [
             'name' => $data['name'],
             'display_name' => array_key_exists('display_name', $data) ? (filled($data['display_name']) ? trim($data['display_name']) : null) : $staff->display_name,
+            'ic_number' => filled($data['ic_number'] ?? null) ? \App\Support\ClinicInputRules::formatMyKad($data['ic_number']) : null,
+            'phone_number' => filled($data['phone_number'] ?? null) ? \App\Support\ClinicInputRules::formatPhone($data['phone_number']) : null,
+            'gender' => $data['gender'] ?? null,
+            'date_of_birth' => $data['date_of_birth'] ?? null,
+            'address' => $data['address'] ?? null,
         ];
         $passwordChanged = ! empty($data['password']);
         if ($passwordChanged) {

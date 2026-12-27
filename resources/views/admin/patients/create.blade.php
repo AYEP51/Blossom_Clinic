@@ -71,21 +71,12 @@
                                 @error('address') <span class="field-error">{{ $message }}</span> @enderror
                             </td>
                         </tr>
-                        <tr class="kv-section-row"><th colspan="4">Account Login Credentials (Min 8 Chars · A–Z, a–z, 0–9 &amp; Symbol)</th></tr>
-                        <tr>
-                            <th><label for="pt_password">Password</label></th>
-                            <td>
-                                <input id="pt_password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="e.g. Blossom@1" required>
-                                @error('password') <span class="field-error">{{ $message }}</span> @enderror
-                            </td>
-                            <th><label for="pt_password_confirm">Confirm Password</label></th>
-                            <td>
-                                <input id="pt_password_confirm" name="password_confirmation" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter password" required>
-                            </td>
-                        </tr>
                     </tbody>
                 </table>
             </div>
+            <p class="kv-inline-note" role="note">
+                <strong>Password protected:</strong> A secure random password is automatically generated when creating this account. Admins cannot set, view, or change user passwords — the patient can set their own password anytime using <strong>Forgot Password</strong> via their registered Gmail.
+            </p>
             <div class="kv-action-bar">
                 <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="user-plus" aria-hidden="true"></i> Create Patient Account</button>
                 <a class="btn btn-secondary btn-compact" href="{{ route('admin.patients.index') }}"><i data-lucide="x" aria-hidden="true"></i> Cancel</a>

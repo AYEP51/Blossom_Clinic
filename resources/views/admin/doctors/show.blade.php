@@ -18,23 +18,40 @@
             <div class="kv-table-wrap">
                 <table class="kv-table">
                     <tbody>
+                        <tr class="kv-section-row"><th colspan="4">Personal, Clinical Profile &amp; Performance</th></tr>
                         <tr>
-                            <th>Name</th>
+                            <th>Full Name</th>
                             <td>{{ $doctor->doctor_name }}</td>
-                            <th>Specialization</th>
-                            <td>{{ $doctor->specialization }}</td>
+                            <th>Display Name</th>
+                            <td>{{ $doctor->user?->display_name ?: '—' }}</td>
                         </tr>
                         <tr>
-                            <th>Phone</th>
+                            <th>IC Number</th>
+                            <td>{{ $doctor->ic_number ?: '—' }}</td>
+                            <th>Phone Number</th>
                             <td>{{ $doctor->phone_number }}</td>
+                        </tr>
+                        <tr>
                             <th>Email</th>
                             <td>{{ $doctor->email }}</td>
+                            <th>Gender</th>
+                            <td>{{ $doctor->gender ?: '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date of Birth</th>
+                            <td>{{ $doctor->date_of_birth?->format('d M Y') ?? '—' }}</td>
+                            <th>Specialization</th>
+                            <td>{{ $doctor->specialization }}</td>
                         </tr>
                         <tr>
                             <th>Room</th>
                             <td>{{ $doctor->room }}</td>
                             <th>Income Handled</th>
-                            <td>RM {{ number_format($incomeTotal, 2) }}</td>
+                            <td><strong>RM {{ number_format($incomeTotal, 2) }}</strong> ({{ $doctor->appointments->count() }} visits)</td>
+                        </tr>
+                        <tr>
+                            <th>Address</th>
+                            <td colspan="3">{{ $doctor->address ?: '—' }}</td>
                         </tr>
                     </tbody>
                 </table>

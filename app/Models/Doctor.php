@@ -14,11 +14,19 @@ class Doctor extends Model
     protected $fillable = [
         'user_id',
         'doctor_name',
+        'ic_number',
         'specialization',
         'phone_number',
         'email',
+        'gender',
+        'date_of_birth',
+        'address',
         'room',
         'avatar',
+    ];
+
+    protected $casts = [
+        'date_of_birth' => 'date',
     ];
 
     public function user()
