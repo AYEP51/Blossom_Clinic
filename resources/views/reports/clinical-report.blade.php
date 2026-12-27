@@ -9,7 +9,8 @@
     $followUp = $record?->follow_up_date
         ? $record->follow_up_date->format('d M Y')
         : ($record?->follow_up_at ? $record->follow_up_at->format('d M Y · h:i A') : 'None scheduled');
-    $logoSrc = ($isPdf ?? false) && !empty($logoDataUri) ? $logoDataUri : asset('images/blossom-logo.svg');
+    $logoSrc = ($isPdf ?? false) && !empty($logoDataUri) ? $logoDataUri : asset('images/blossom-logo-pdf.png');
+    $sealSrc = ($isPdf ?? false) && !empty($sealDataUri) ? $sealDataUri : asset('images/blossom-logo-pdf.png');
     $pdfCleanLabel = fn (string $label) => ($isPdf ?? false) ? trim(str_replace('✓', '', $label)) : $label;
 @endphp
 
@@ -20,8 +21,8 @@
                 <td style="width:62%;vertical-align:middle;">
                     <table class="layout-table">
                         <tr>
-                            <td class="report-logo-cell" style="width:109px;vertical-align:middle;padding-right:10px !important;">
-                                <img src="{{ $logoSrc }}" alt="Blossom Clinic" width="99" height="33" class="report-logo-img">
+                            <td class="report-logo-cell" style="width:58px;vertical-align:middle;padding-right:10px !important;">
+                                <img src="{{ $logoSrc }}" alt="Blossom Clinic" width="48" height="48" class="report-logo-img" style="width:48px;height:48px;object-fit:contain;display:block;">
                             </td>
                             <td style="vertical-align:middle;">
                                 <h2 class="report-title">Blossom Clinic · Clinical Report &amp; Invoice</h2>
@@ -332,22 +333,7 @@
                     <table class="layout-table" style="width:auto;display:inline-table;">
                         <tr>
                             <td class="report-seal-cell" style="vertical-align:middle;padding-right:8px !important;width:48px;">
-                                @if (($isPdf ?? false) && !empty($sealDataUri))
-                                    <img src="{{ $sealDataUri }}" alt="Blossom Clinic Flower Seal" width="40" height="40" class="report-seal-img">
-                                @else
-                                    <svg viewBox="0 0 80 80" width="40" height="40" class="report-seal-img" aria-hidden="true">
-                                        <g transform="translate(40 40)">
-                                            <g fill="#f48fb1" fill-opacity="0.88" stroke="#c2185b" stroke-width="1.2">
-                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
-                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
-                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
-                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
-                                                <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
-                                            </g>
-                                            <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-                                        </g>
-                                    </svg>
-                                @endif
+                                <img src="{{ $sealSrc }}" alt="Blossom Clinic Flower Seal" width="42" height="42" class="report-seal-img" style="width:42px;height:42px;object-fit:contain;display:block;">
                             </td>
                             <td class="report-seal-copy" style="vertical-align:middle;text-align:left;">
                                 <strong style="color:#7a214b;">Blossom Clinic Flower Seal</strong><br>

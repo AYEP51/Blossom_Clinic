@@ -15,7 +15,7 @@
         .receipt-sheet { background: #fff; border: 1px solid #e7ccd9; border-radius: 12px; padding: 12px 13px; box-shadow: 0 6px 18px rgba(154, 48, 88, .05); overflow: hidden; }
         .receipt-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1.5px solid #f2d5e3; padding-bottom: 8px; margin-bottom: 8px; }
         .receipt-brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
-        .receipt-brand img { width: 32px; height: 32px; flex: 0 0 32px; }
+        .receipt-brand img { width: 42px; height: 42px; flex: 0 0 42px; object-fit: contain; display: block; }
         .receipt-brand h2 { margin: 0; font-size: 14px; color: #7a214b; line-height: 1.15; }
         .receipt-brand p { margin: 1px 0 0; font-size: 10px; color: #6c5361; line-height: 1.25; overflow-wrap: anywhere; }
         .receipt-meta { text-align: right; flex: 0 0 auto; }
@@ -55,7 +55,7 @@
         <section class="receipt-sheet">
             <div class="receipt-header">
                 <div class="receipt-brand">
-                    <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+                    <img src="{{ asset('images/blossom-logo-pdf.png') }}" alt="Blossom Clinic" width="42" height="42">
                     <div>
                         <h2>{{ config('clinic.name') }}</h2>
                         <p>Payment Receipt · {{ config('clinic.address') }}</p>

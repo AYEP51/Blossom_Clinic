@@ -58,6 +58,7 @@ class HomepageTest extends TestCase
             ->assertSee('images/homepage/gallery-treatment-room.jpg')
             ->assertSee('images/homepage/gallery-consultation.jpg')
             ->assertSee('images/homepage/gallery-payment.jpg')
+            ->assertSee('images/blossom-logo-mark.png')
             ->assertSee('finale-orbit-stage')
             ->assertSee('orbit-core')
             ->assertDontSee('RM 70')
@@ -65,18 +66,17 @@ class HomepageTest extends TestCase
 
         $this->assertSame(1, substr_count((string) $response->getContent(), 'blossom-care-team-cutout.png'));
 
-        // Login page uses the crisp static ambulance/clinic photo with gentle falling petals (no video).
-        $this->get(route('login'))
-            ->assertOk()
-            ->assertSee('login-bg-scene-layer')
-            ->assertSee('images/blossom-login-video-poster.jpg')
-            ->assertSee('login-petal')
-            ->assertDontSee('login-bg-video')
-            ->assertDontSee('blossom-login-bg.mp4');
-
-        $this->get(route('register'))
-            ->assertOk()
-            ->assertDontSee('login-bg-scene-layer');
+        // Login, Register, and Forgot Password share the crisp ambulance + clinic photo, falling petals, and new 3D blossom logo.
+        foreach ([route('login'), route('register'), route('password.request')] as $authUrl) {
+            $this->get($authUrl)
+                ->assertOk()
+                ->assertSee('login-bg-scene-layer')
+                ->assertSee('images/blossom-login-video-poster.jpg')
+                ->assertSee('login-petal')
+                ->assertSee('images/blossom-logo-mark.png')
+                ->assertDontSee('login-bg-video')
+                ->assertDontSee('blossom-login-bg.mp4');
+        }
     }
 
     public function test_visitor_can_submit_homepage_feedback_and_see_comment_listed(): void

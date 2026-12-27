@@ -118,7 +118,7 @@
     <main class="sheet">
         <header class="head">
             <div class="head-left">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" width="96" height="32" style="width:96px;height:32px;display:block;">
+                <img src="{{ asset('images/blossom-logo-pdf.png') }}" alt="Blossom Clinic" width="44" height="44" style="width:44px;height:44px;object-fit:contain;display:block;flex:0 0 44px;">
                 <div>
                     <h1>Blossom Clinic · Payment Register, Expense Ledger &amp; Profit / Loss Statement</h1>
                     <div class="muted">

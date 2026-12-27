@@ -170,7 +170,7 @@
     <main class="sheet">
         <header class="head">
             <div class="head-left">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic" width="96" height="32" style="width:96px;height:32px;display:block;">
+                <img src="{{ asset('images/blossom-logo-pdf.png') }}" alt="Blossom Clinic" width="44" height="44" style="width:44px;height:44px;object-fit:contain;display:block;flex:0 0 44px;">
                 <div>
                     <h1>Blossom Clinic · Comprehensive Administrative Report (Single-Page Print Edition)</h1>
                     <div class="muted">
@@ -376,18 +376,7 @@
                 <strong>Blossom Clinic</strong> · Confidential Overall Administrative Statement · All {{ $completedReports->count() }} matching records included (IDs, Clinical Details, Invoices, Expense Ledger &amp; Net Profit).
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-                <svg viewBox="0 0 80 80" width="28" height="28" aria-hidden="true">
-                    <g transform="translate(40 40)">
-                        <g fill="#f48fb1" fill-opacity="0.9" stroke="#c2185b" stroke-width="1.3">
-                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(0)" />
-                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(72)" />
-                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(144)" />
-                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(216)" />
-                            <ellipse cx="0" cy="-18" rx="9" ry="15" transform="rotate(288)" />
-                        </g>
-                        <circle cx="0" cy="0" r="7.5" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-                    </g>
-                </svg>
+                <img src="{{ asset('images/blossom-logo-pdf.png') }}" alt="Blossom Clinic Seal" width="34" height="34" style="width:34px;height:34px;object-fit:contain;display:block;">
                 <div style="border-top:1px solid #9d5c7c;padding-top:2px;min-width:140px;text-align:center;">
                     <strong style="color:#7a214b;font-family:Georgia,serif;font-style:italic;">Blossom Clinic</strong><br>
                     <span class="muted">Authorized Admin Seal</span>

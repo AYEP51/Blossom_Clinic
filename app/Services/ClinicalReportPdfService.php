@@ -20,20 +20,15 @@ class ClinicalReportPdfService
             return self::$cachedLogoUri;
         }
 
-        $logoPath = public_path('images/blossom-logo.svg');
+        $logoPath = public_path('images/blossom-logo-pdf.png');
+        if (! is_file($logoPath)) {
+            $logoPath = public_path('images/blossom-logo-mark.png');
+        }
         if (! is_file($logoPath)) {
             return null;
         }
 
-        $svg = (string) file_get_contents($logoPath);
-        if (! preg_match('/\bwidth\s*=/i', $svg)) {
-            $svg = preg_replace('/<svg\b/i', '<svg width="360" height="120"', $svg, 1) ?? $svg;
-        }
-        // Use flat Blossom pink in PDF-only SVG so DomPDF renders rapidly without gradient parsing overhead.
-        $svg = preg_replace('/<defs>.*?<\/defs>/is', '', $svg) ?? $svg;
-        $svg = str_replace('url(#petal)', '#e81f63', $svg);
-
-        self::$cachedLogoUri = 'data:image/svg+xml;base64,' . base64_encode($svg);
+        self::$cachedLogoUri = 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath));
 
         return self::$cachedLogoUri;
     }
@@ -41,7 +36,12 @@ class ClinicalReportPdfService
     private function sealDataUri(): string
     {
         if (self::$cachedSealUri === null) {
-            self::$cachedSealUri = 'data:image/svg+xml;base64,' . base64_encode(self::FLOWER_SEAL_SVG);
+            $sealPath = public_path('images/blossom-logo-pdf.png');
+            if (is_file($sealPath)) {
+                self::$cachedSealUri = 'data:image/png;base64,' . base64_encode((string) file_get_contents($sealPath));
+            } else {
+                self::$cachedSealUri = 'data:image/svg+xml;base64,' . base64_encode(self::FLOWER_SEAL_SVG);
+            }
         }
 
         return self::$cachedSealUri;

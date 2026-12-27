@@ -66,6 +66,7 @@
     <script src="{{ asset('js/clinic-vitals.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-loading.css') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
 </head>
 <body class="clinic-portal">
     <div class="app-shell @if($isProfileRoute) settings-only @endif" data-app-shell data-dashboard-url="{{ $dashboardRoute }}" data-is-dashboard="{{ $isDashboardPage ? '1' : '0' }}">
@@ -74,8 +75,11 @@
             <aside class="sidebar">
                 <div class="sidebar-heading">
                     <a class="sidebar-logo" href="{{ $navs[$user->role][0]['route'] }}">
-                        <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
-                        <span class="sidebar-tagline">Bloom with love,<br><strong>Heal with heart</strong></span>
+                        <img class="blossom-emblem sidebar-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="38" height="38">
+                        <span class="sidebar-brand-copy">
+                            <strong class="sidebar-brand-name">Blossom <span>Clinic</span></strong>
+                            <span class="sidebar-tagline">Bloom with love, <strong>Heal with heart</strong></span>
+                        </span>
                     </a>
                     <button class="utility-button sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><i data-lucide="panel-left-close"></i><span>Collapse</span></button>
                     <button class="utility-button mobile-nav-close" type="button" data-mobile-nav-close aria-label="Close navigation"><i data-lucide="x"></i></button>

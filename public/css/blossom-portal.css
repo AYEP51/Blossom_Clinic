@@ -3840,6 +3840,208 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 }
 
 /* =====================================================================
+ * 3D Blossom Flower Emblem + Unified Slim Auth & Register Layout
+ * ===================================================================== */
+.clinic-portal .blossom-emblem{
+    display:block!important;
+    object-fit:contain!important;
+    flex-shrink:0!important;
+    filter:drop-shadow(0 3px 8px rgba(108,30,64,.30)) drop-shadow(0 1px 2px rgba(84,22,48,.18));
+}
+html[data-theme="dark"] .clinic-portal .blossom-emblem{
+    filter:drop-shadow(0 3px 10px rgba(255,198,222,.28)) drop-shadow(0 1px 3px rgba(0,0,0,.40));
+}
+
+/* Sidebar Brand Lockup (emblem + Blossom Clinic text + tagline; clean emblem-only when collapsed) */
+.clinic-portal .sidebar-logo{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    gap:9px!important;
+    min-width:0!important;
+    overflow:visible!important;
+}
+.clinic-portal .sidebar-logo img.sidebar-emblem{
+    width:40px!important;
+    height:40px!important;
+    max-width:40px!important;
+    min-width:40px!important;
+}
+.clinic-portal .sidebar-brand-copy{
+    display:grid;
+    gap:1px;
+    min-width:0;
+    line-height:1.15;
+}
+.clinic-portal .sidebar-brand-name{
+    font-size:.92rem;
+    font-weight:800;
+    letter-spacing:-.025em;
+    color:#7a1f4a;
+    white-space:nowrap;
+}
+.clinic-portal .sidebar-brand-name span{
+    font-weight:500;
+    color:#4c2d3e;
+}
+html[data-theme="dark"] .clinic-portal .sidebar-brand-name{color:#f9a8d4}
+html[data-theme="dark"] .clinic-portal .sidebar-brand-name span{color:#f3dce7}
+.clinic-portal .sidebar-tagline{
+    font-size:.58rem!important;
+    line-height:1.2!important;
+    white-space:nowrap;
+}
+.clinic-portal .sidebar-collapsed .sidebar-logo{
+    width:auto!important;
+    height:auto!important;
+    margin:0 auto!important;
+    display:flex!important;
+    justify-content:center!important;
+    overflow:visible!important;
+}
+.clinic-portal .sidebar-collapsed .sidebar-logo img.sidebar-emblem{
+    width:36px!important;
+    height:36px!important;
+    max-width:36px!important;
+    min-width:36px!important;
+    object-fit:contain!important;
+}
+.clinic-portal .sidebar-collapsed .sidebar-brand-copy{
+    display:none!important;
+}
+@media(max-width:1024px){
+    .clinic-portal .app-shell.sidebar-collapsed .sidebar-logo img.sidebar-emblem{
+        width:38px!important;
+        height:38px!important;
+        max-width:38px!important;
+    }
+    .clinic-portal .app-shell.sidebar-collapsed .sidebar-brand-copy{
+        display:grid!important;
+    }
+}
+
+/* Guest Auth Emblem Lockup (Login / Register / Forgot Password / Verify / Reset) */
+.clinic-portal.auth-page .brand-lockup.is-emblem{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    text-align:left!important;
+    gap:12px!important;
+    margin-bottom:10px!important;
+}
+.clinic-portal.auth-page .brand-lockup.is-emblem img.blossom-emblem{
+    width:52px!important;
+    height:52px!important;
+    max-width:52px!important;
+    min-width:52px!important;
+}
+.clinic-portal.auth-page .brand-lockup.is-emblem > div{
+    min-width:0;
+}
+.clinic-portal.auth-page .auth-brand-name{
+    display:block;
+    font-size:.66rem;
+    font-weight:800;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:#a73564;
+    margin-bottom:1px;
+}
+html[data-theme="dark"] .clinic-portal.auth-page .auth-brand-name{
+    color:#f9a8d4;
+}
+.clinic-portal.auth-page .auth-alert-slim{
+    margin-bottom:10px!important;
+    padding:8px 11px!important;
+    font-size:.76rem!important;
+}
+
+/* Slim, Clean, Well-Aligned Register Form */
+.clinic-portal.auth-page .auth-card.auth-card-register{
+    width:min(100%,580px)!important;
+    padding:16px 20px!important;
+    border-radius:18px!important;
+}
+.clinic-portal.auth-page .auth-card.auth-card-register .brand-lockup.is-emblem img.blossom-emblem{
+    width:46px!important;
+    height:46px!important;
+    max-width:46px!important;
+    min-width:46px!important;
+}
+.clinic-portal.auth-page .auth-card.auth-card-register .auth-home-link{
+    margin:0 0 8px!important;
+    font-size:.73rem!important;
+}
+.clinic-portal.auth-page .register-form-slim{
+    gap:9px!important;
+}
+.clinic-portal.auth-page .register-grid{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px 11px!important;
+}
+.clinic-portal.auth-page .register-grid .field{
+    gap:2px!important;
+    min-width:0;
+}
+.clinic-portal.auth-page .register-grid .field.full{
+    grid-column:1 / -1;
+}
+.clinic-portal.auth-page .register-grid .field label{
+    margin-bottom:1px!important;
+    font-size:.72rem!important;
+    font-weight:700!important;
+}
+.clinic-portal.auth-page .register-grid .field :is(input,select){
+    height:34px!important;
+    min-height:34px!important;
+    padding:5px 10px!important;
+    font-size:.79rem!important;
+    border-radius:9px!important;
+}
+.clinic-portal.auth-page .register-grid .field-hint{
+    display:block;
+    font-size:.63rem;
+    line-height:1.2;
+    color:#7a606e;
+    margin:1px 0 0;
+}
+html[data-theme="dark"] .clinic-portal.auth-page .register-grid .field-hint{
+    color:#cbb2bf;
+}
+.clinic-portal.auth-page .register-grid .field-error{
+    font-size:.66rem!important;
+    line-height:1.2!important;
+}
+@media(max-width:640px){
+    .clinic-portal.auth-page .auth-card.auth-card-register{
+        width:100%!important;
+        max-width:440px!important;
+        padding:15px 14px!important;
+        border-radius:16px!important;
+    }
+    .clinic-portal.auth-page .register-grid{
+        grid-template-columns:minmax(0,1fr)!important;
+        gap:7px!important;
+    }
+    .clinic-portal.auth-page .brand-lockup.is-emblem{
+        gap:9px!important;
+    }
+    .clinic-portal.auth-page .brand-lockup.is-emblem img.blossom-emblem{
+        width:42px!important;
+        height:42px!important;
+        max-width:42px!important;
+        min-width:42px!important;
+    }
+    .clinic-portal.auth-page .auth-card h1{
+        font-size:1.18rem!important;
+    }
+    .clinic-portal.auth-page .auth-card .subtitle{
+        font-size:.73rem!important;
+    }
+}
+
+/* =====================================================================
  * Single-Row Search & Filter Bars (.search-inline-bar) + Date Labels
  * + Unified Table Tools (.table-tools.search-unified-inline)
  * ===================================================================== */

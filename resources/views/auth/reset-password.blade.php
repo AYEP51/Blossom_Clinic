@@ -5,9 +5,10 @@
 @section('content')
     {{-- New password page: user sets a new strong password after verifying the 6-digit code. --}}
     <main class="auth-card">
-        <div class="brand-lockup">
-            <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+        <div class="brand-lockup is-emblem">
+            <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="48" height="48">
             <div>
+                <span class="auth-brand-name">Blossom Clinic</span>
                 <h1>Create New Password</h1>
                 <p class="subtitle">Set a strong new password for your account</p>
             </div>

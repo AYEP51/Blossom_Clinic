@@ -19,7 +19,7 @@
 <body class="bloom-home">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-    <a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>Blossom<span class="brand-light">Clinic</span><small>Bloom with love. Heal with heart.</small></span></a>
+    <a class="brand" href="{{ route('home') }}"><img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="" width="44" height="44"><span>Blossom<span class="brand-light">Clinic</span><small>Bloom with love. Heal with heart.</small></span></a>
     <button class="menu-toggle" aria-controls="home-nav" aria-expanded="false" aria-label="Open menu"><i data-lucide="menu"></i></button>
     <nav id="home-nav" aria-label="Main navigation"><a href="#care">Platform</a><a href="#journey">Flows &amp; Edge</a><a href="#team">Doctors</a><a href="#achievements">Awards</a><a href="#reviews">Reviews</a><a href="#visit">Find us</a></nav>
     <a class="button button-small header-action" href="{{ auth()->check() ? route($dashboardRoute) : route('login') }}">{{ auth()->check() ? 'My dashboard' : 'Sign in' }}<i data-lucide="arrow-up-right"></i></a>
@@ -842,7 +842,7 @@
                 <span class="orbit-dot is-d3"></span>
             </div>
             <div class="orbit-core">
-                <img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="44" height="44">
+                <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="" width="52" height="52">
                 <strong>Blossom Smart</strong>
                 <span class="orbit-live-tag"><span class="live-pulse-dot"></span> LIVE SYNC</span>
             </div>
@@ -877,7 +877,7 @@
     </div>
 </section>
 </main>
-<footer class="site-footer"><div class="footer-top"><a class="brand" href="{{ route('home') }}"><img src="{{ asset('images/blossom-logo.svg') }}" alt="" width="42" height="42"><span>BlossomClinic<small>Bloom with love. Heal with heart.</small></span></a><div><h3>Explore</h3><a href="#care">Our care</a><a href="#team">Our team</a><a href="#journey">Your visit</a></div><div><h3>Your account</h3><a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a><a href="{{ $visitUrl }}">Book an appointment</a></div><div><h3>Visit Blossom</h3><p>{{ $clinicInfo['address'] }}</p><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $clinicInfo['name'] }}</span><span>For urgent medical concerns, seek urgent medical care.</span><a href="#main">Back to top ↑</a></div></footer>
+<footer class="site-footer"><div class="footer-top"><a class="brand" href="{{ route('home') }}"><img class="blossom-emblem is-on-dark" src="{{ asset('images/blossom-logo-mark.png') }}" alt="" width="44" height="44"><span>BlossomClinic<small>Bloom with love. Heal with heart.</small></span></a><div><h3>Explore</h3><a href="#care">Our care</a><a href="#team">Our team</a><a href="#journey">Your visit</a></div><div><h3>Your account</h3><a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a><a href="{{ $visitUrl }}">Book an appointment</a></div><div><h3>Visit Blossom</h3><p>{{ $clinicInfo['address'] }}</p><a href="tel:{{ preg_replace('/[^+0-9]/', '', $clinicInfo['phone']) }}">{{ $clinicInfo['phone'] }}</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $clinicInfo['name'] }}</span><span>For urgent medical concerns, seek urgent medical care.</span><a href="#main">Back to top ↑</a></div></footer>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-mobile-carousel]').forEach((track) => {

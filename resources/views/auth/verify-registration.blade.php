@@ -4,9 +4,13 @@
 
 @section('content')
 <main class="auth-card compact">
-    <div class="brand-lockup">
-        <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
-        <div><h1>Verify your Gmail</h1><p class="subtitle">Enter the six-digit code sent to <strong>{{ $email }}</strong>. Your account has not been created yet.</p></div>
+    <div class="brand-lockup is-emblem">
+        <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="48" height="48">
+        <div>
+            <span class="auth-brand-name">Blossom Clinic</span>
+            <h1>Verify your Gmail</h1>
+            <p class="subtitle">Enter the 6-digit code sent to <strong>{{ $email }}</strong>. Your account is not created yet.</p>
+        </div>
     </div>
     @if (session('status')) <p class="alert-toast success" role="status">{{ session('status') }}</p> @endif
     @error('code') <p class="field-error" role="alert">{{ $message }}</p> @enderror

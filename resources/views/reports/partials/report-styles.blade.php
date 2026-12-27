@@ -107,7 +107,7 @@
             margin: 0 0 12px;
         }
         .report-sheet.print-report .report-header-wrap { padding-bottom: 6px; margin-bottom: 7px; }
-        .report-sheet.print-report .report-logo-img { width: 99px; height: 33px; display: block; }
+        .report-sheet.print-report .report-logo-img { width: 48px; height: 48px; display: block; object-fit: contain; }
         .report-sheet.print-report .report-title { margin: 0; color: #7a214b; font-size: 13px; line-height: 1.2; font-weight: 700; }
         .report-sheet.print-report .report-subtitle { margin: 2px 0 0; font-size: 8.6px; line-height: 1.25; color: #6c5361; }
         .report-sheet.print-report .report-meta { font-size: 8.8px; line-height: 1.35; text-align: right; }
@@ -154,8 +154,8 @@
             margin: 0 0 16px;
         }
         .report-sheet.print-report .report-header-wrap { padding-bottom: 10px; margin-bottom: 12px; }
-        .report-sheet.print-report .report-logo-cell { width: 138px; padding-right: 12px !important; }
-        .report-sheet.print-report .report-logo-img { width: 126px; height: 42px; display: block; }
+        .report-sheet.print-report .report-logo-cell { width: 64px; padding-right: 10px !important; }
+        .report-sheet.print-report .report-logo-img { width: 54px; height: 54px; display: block; object-fit: contain; }
         .report-sheet.print-report .report-title { margin: 0; color: #7a214b; font-size: 18px; line-height: 1.25; font-weight: 700; }
         .report-sheet.print-report .report-subtitle { margin: 3px 0 0; font-size: 12.5px; line-height: 1.35; color: #6c5361; }
         .report-sheet.print-report .report-meta { font-size: 12.5px; line-height: 1.45; text-align: right; }
@@ -198,8 +198,8 @@
                 line-height: 1.24 !important;
             }
             .report-sheet.print-report .report-header-wrap { padding-bottom: 5px !important; margin-bottom: 5px !important; }
-            .report-sheet.print-report .report-logo-cell { width: 64px !important; padding-right: 5px !important; }
-            .report-sheet.print-report .report-logo-img { width: 60px !important; height: 20px !important; }
+            .report-sheet.print-report .report-logo-cell { width: 40px !important; padding-right: 5px !important; }
+            .report-sheet.print-report .report-logo-img { width: 34px !important; height: 34px !important; object-fit: contain !important; }
             .report-sheet.print-report .report-title { font-size: 10.5px !important; line-height: 1.18 !important; }
             .report-sheet.print-report .report-subtitle { font-size: 7.4px !important; line-height: 1.2 !important; }
             .report-sheet.print-report .report-meta { font-size: 7.2px !important; line-height: 1.24 !important; }
@@ -247,8 +247,8 @@
                 margin: 0 !important;
             }
             .report-sheet.print-report .report-header-wrap { padding-bottom: 6px !important; margin-bottom: 7px !important; }
-            .report-sheet.print-report .report-logo-cell { width: 109px !important; padding-right: 10px !important; }
-            .report-sheet.print-report .report-logo-img { width: 99px !important; height: 33px !important; }
+            .report-sheet.print-report .report-logo-cell { width: 58px !important; padding-right: 10px !important; }
+            .report-sheet.print-report .report-logo-img { width: 48px !important; height: 48px !important; object-fit: contain !important; }
             .report-sheet.print-report .report-title { font-size: 13px !important; line-height: 1.2 !important; }
             .report-sheet.print-report .report-subtitle { font-size: 8.6px !important; margin-top: 2px !important; }
             .report-sheet.print-report .report-meta { font-size: 8.8px !important; line-height: 1.35 !important; }

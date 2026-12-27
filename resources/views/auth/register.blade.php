@@ -4,71 +4,72 @@
 
 @section('content')
     {{-- Register page: patient creates an account or completes verified Google sign-up. --}}
-    <main class="auth-card compact">
-        <div class="brand-lockup">
-            <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+    <main class="auth-card auth-card-register compact">
+        <div class="brand-lockup is-emblem">
+            <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="46" height="46">
             <div>
-                <h1>{{ $googleSignup ? 'Complete your patient profile' : 'Create an Account' }}</h1>
-                <p class="subtitle">{{ $googleSignup ? 'Add the details your care team needs to finish creating your account.' : 'Enter a Gmail address you can access. We will send a code before creating your account.' }}</p>
-                <p class="auth-brand-tagline">Bloom with love, Heal with heart</p>
+                <span class="auth-brand-name">Blossom Clinic</span>
+                <h1>{{ $googleSignup ? 'Complete Patient Profile' : 'Create an Account' }}</h1>
+                <p class="subtitle">{{ $googleSignup ? 'Finish adding your details to activate your account.' : 'Use an active Gmail address for 6-digit verification.' }}</p>
             </div>
         </div>
 
         <a class="auth-home-link" href="{{ route('login') }}"><i data-lucide="arrow-left"></i> Back to Sign In</a>
 
         @if (session('status'))
-            <div class="alert-toast success" style="margin-bottom:16px;">
+            <div class="alert-toast success auth-alert-slim">
                 <i data-lucide="check-circle-2"></i>
                 <strong>{{ session('status') }}</strong>
             </div>
         @endif
 
-        <form class="form-stack" method="POST" action="{{ route('register.store') }}">
+        <form class="form-stack register-form-slim" method="POST" action="{{ route('register.store') }}">
             @csrf
 
-            <div class="form-grid">
+            <div class="form-grid register-grid">
                 <div class="field">
                     <label for="name">Full Name (as per IC)</label>
                     <input id="name" name="name" value="{{ old('name', $googleSignup['name'] ?? '') }}" placeholder="e.g. Ahmad Amirul bin Ismail" title="Enter your full name as on IC using letters and spaces only" required>
-                    <small class="muted">Format: Full name as on IC (letters &amp; spaces only)</small>
+                    <small class="field-hint">Letters &amp; spaces only</small>
                     @error('name') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="ic_number">IC Number (MyKad)</label>
                     <input id="ic_number" name="ic_number" value="{{ old('ic_number') }}" placeholder="e.g. 990514-10-5432" inputmode="numeric" pattern="\d{6}-\d{2}-\d{4}" maxlength="14" title="Format: XXXXXX-XX-XXXX (12-digit MyKad)" required>
-                    <small class="muted">Format: XXXXXX-XX-XXXX (auto-formatted)</small>
+                    <small class="field-hint">e.g. XXXXXX-XX-XXXX</small>
                     @error('ic_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
                     <label for="phone_number">Phone Number</label>
                     <input id="phone_number" name="phone_number" value="{{ old('phone_number') }}" placeholder="e.g. 012-3456789" inputmode="tel" pattern="01[0-9]-\d{7,8}" maxlength="12" title="Format: 01X-XXXXXXX or 01X-XXXXXXXX" required>
-                    <small class="muted">Format: 01X-XXXXXXX (auto-formatted)</small>
+                    <small class="field-hint">01X-XXXXXXX</small>
                     @error('phone_number') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
-                    <label for="email">Email Address</label>
+                    <label for="email">Gmail Address</label>
                     <input id="email" name="email" type="email" value="{{ old('email', $googleSignup['email'] ?? '') }}" placeholder="e.g. ahmad@gmail.com" pattern="^[A-Za-z0-9._%+\-]+@gmail\.com$" title="Please insert a Gmail address, for example ahmad@gmail.com" @if($googleSignup) readonly @endif required>
-                    <small class="muted">Format: name@gmail.com</small>
+                    <small class="field-hint">name@gmail.com</small>
                     @error('email') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
 
                 @unless($googleSignup)
                     <div class="field">
-                        <label for="password">Create a Blossom Clinic password</label>
-                        <input id="password" name="password" type="password" placeholder="Example: Blossom@123" pattern="^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$" title="Password must be at least 8 characters and include alphabet letters, one number, and one symbol" required>
-                        <small class="muted">Create a new password for this clinic. Never enter your Gmail password here.</small>
+                        <label for="password">Password</label>
+                        <input id="password" name="password" type="password" placeholder="e.g. Blossom@123" pattern="^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$" title="Password must be at least 8 characters and include alphabet letters, one number, and one symbol" required>
+                        <small class="field-hint">Min 8 chars: letter, number &amp; symbol</small>
                         @error('password') <span class="field-error">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="field">
                         <label for="password_confirmation">Confirm Password</label>
-                        <input id="password_confirmation" name="password_confirmation" type="password" placeholder="Confirm Password" required>
+                        <input id="password_confirmation" name="password_confirmation" type="password" placeholder="Re-enter password" required>
+                        <small class="field-hint">Not your Gmail password</small>
                     </div>
                 @else
-                    <div class="google-profile-note field full"><i data-lucide="shield-check"></i><span>Your verified Google account will be used for future sign-ins. You do not need to create a second password.</span></div>
+                    <div class="google-profile-note field full"><i data-lucide="shield-check"></i><span>Verified Google account linked — no extra password needed.</span></div>
                 @endunless
 
                 <div class="field">
@@ -90,7 +91,7 @@
                 <div class="field full">
                     <label for="address">Residential Address</label>
                     <input id="address" name="address" value="{{ old('address') }}" placeholder="e.g. No. 12, Jalan Bunga Raya 3, 43000 Kajang, Selangor" minlength="10" maxlength="255">
-                    <small class="muted">Format: No/Unit, Street, Postcode, City, State</small>
+                    <small class="field-hint">No/Unit, Street, Postcode, City, State</small>
                     @error('address') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
             </div>

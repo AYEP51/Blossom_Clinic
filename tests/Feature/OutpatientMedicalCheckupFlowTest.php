@@ -289,7 +289,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertOk()
             ->assertSee('report-sheet print-report', false)
             ->assertSee('Patient, Clinician &amp; Visit Information', false)
-            ->assertSee('<svg viewBox="0 0 80 80"', false)
+            ->assertSee('blossom-logo-pdf.png', false)
             ->assertSee('Normal · 36.7 °C')
             ->assertSee('Stage 1 HTN')
             ->assertSee('MAP 99')
@@ -1711,8 +1711,8 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
                 ->assertSee('max-width: 960px;', false)
                 ->assertSee('font-size: 12.8px !important;', false)
                 ->assertSee('download data-no-loader', false)
-                ->assertSee('width="99" height="33" class="report-logo-img"', false)
-                ->assertSee('width="40" height="40" class="report-seal-img"', false);
+                ->assertSee('width="48" height="48" class="report-logo-img"', false)
+                ->assertSee('width="42" height="42" class="report-seal-img"', false);
         }
 
         // 4. Extra-long clinical notes gracefully overflow to 2+ pages (no blank Page 1 or clipping).
@@ -1789,7 +1789,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertOk()
             ->assertSee('summary-total-row', false)
             ->assertDontSee('<tfoot>', false)
-            ->assertSee('width="96" height="32"', false);
+            ->assertSee('width="44" height="44"', false);
         $this->actingAs($doctorUser)->get(route('doctor.dashboard'))
             ->assertOk()
             ->assertSee('After-Hours Completion Mode', false)

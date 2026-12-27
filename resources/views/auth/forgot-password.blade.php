@@ -5,9 +5,10 @@
 @section('content')
     {{-- Forgot password page: validates genuine registered Google Gmail before sending 6-digit code. --}}
     <main class="auth-card">
-        <div class="brand-lockup">
-            <img src="{{ asset('images/blossom-logo.svg') }}" alt="Blossom Clinic">
+        <div class="brand-lockup is-emblem">
+            <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="48" height="48">
             <div>
+                <span class="auth-brand-name">Blossom Clinic</span>
                 <h1>Reset Password</h1>
                 <p class="subtitle">Enter your registered Google Gmail address</p>
             </div>

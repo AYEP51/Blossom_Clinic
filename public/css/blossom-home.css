@@ -1350,3 +1350,23 @@ p{font-size:14.5px;line-height:1.62}
     .clinic-gallery-card .clinic-gallery-frame,
     .team-grid .doctor-card{animation:none!important}
 }
+
+/* 3D Porcelain Blossom Emblem (drop shadow so flower pops clearly on light & dark surfaces) */
+.blossom-emblem{
+    display:block;
+    object-fit:contain;
+    flex-shrink:0;
+    filter:drop-shadow(0 3px 7px rgba(112,34,68,.30)) drop-shadow(0 1px 2px rgba(90,24,52,.20));
+}
+.site-header .brand img.blossom-emblem{width:44px;height:44px}
+.orbit-core img.blossom-emblem{width:52px;height:52px}
+.site-footer .brand img.blossom-emblem,
+.blossom-emblem.is-on-dark{
+    width:44px;
+    height:44px;
+    filter:drop-shadow(0 3px 10px rgba(255,204,224,.30)) drop-shadow(0 1px 3px rgba(0,0,0,.35));
+}
+@media(max-width:767px){
+    .site-header .brand img.blossom-emblem{width:34px;height:34px}
+    .orbit-core img.blossom-emblem{width:38px;height:38px}
+}
