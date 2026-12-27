@@ -145,18 +145,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const syncPrintAndResetLinks = (filterPanel, incomingPanel, url) => {
             if (!filterPanel) return;
-            // Update print & CSV export launcher links inside the filter panel so they carry active query params.
-            filterPanel.querySelectorAll('a[href*="print"], a[href*="export-csv"]').forEach((link) => {
+            // Update print launcher links inside the filter panel so they carry active query params.
+            filterPanel.querySelectorAll('a[href*="print"]').forEach((link) => {
                 const nextUrl = new URL(link.href, window.location.href);
                 nextUrl.search = url.search;
                 link.href = nextUrl.toString();
             });
-            // Sync Clear / Reset link visibility inside the search row without touching focused inputs.
+            // Keep Clear / Reset link href pointing to clean base URL if present (single Reset button stays visible).
             const curRow = form.querySelector('.search-primary-row');
             const nextRow = incomingPanel?.querySelector('.search-primary-row');
             if (curRow && nextRow) {
-                const curClear = curRow.querySelector('a.text-link');
-                const nextClear = nextRow.querySelector('a.text-link');
+                const curClear = curRow.querySelector('a.text-link:not([data-reset-filters])');
+                const nextClear = nextRow.querySelector('a.text-link:not([data-reset-filters])');
                 if (nextClear && !curClear) {
                     curRow.append(document.importNode(nextClear, true));
                 } else if (!nextClear && curClear) {
@@ -275,6 +275,24 @@ document.addEventListener('DOMContentLoaded', () => {
             ctrl.addEventListener('change', () => {
                 syncActiveFilterClasses(form);
                 clearTimeout(timer);
+                syncWithServer();
+            });
+        });
+
+        form.querySelectorAll('[data-reset-filters]').forEach((resetEl) => {
+            resetEl.addEventListener('click', (e) => {
+                e.preventDefault();
+                clearTimeout(timer);
+                form.querySelectorAll('input[type="text"], input[type="search"], input[type="date"], input[type="month"], input[name="search"], input[name="user_name"]').forEach((inp) => {
+                    inp.value = '';
+                });
+                form.querySelectorAll('select').forEach((sel) => {
+                    if (sel.name === 'role') sel.value = 'all';
+                    else if (sel.name === 'sort') sel.value = 'id';
+                    else sel.value = '';
+                });
+                syncActiveFilterClasses(form);
+                filterRowsLocally(localTargetsFor(form), '');
                 syncWithServer();
             });
         });

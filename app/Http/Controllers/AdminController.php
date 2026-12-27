@@ -604,67 +604,6 @@ class AdminController extends Controller
         return view('admin.payments.print', $this->buildPaymentReportData($request));
     }
 
-    public function exportPaymentsCsv(Request $request)
-    {
-        $data = $this->buildPaymentReportData($request);
-        $filename = 'blossom-payments-' . today()->format('Y-m-d') . '.csv';
-        $headers = [
-            'Payment ID', 'Appointment ID', 'Patient ID', 'Patient Name', 'IC Number', 'Phone',
-            'Queue', 'Visit Type', 'Doctor', 'Visit Date', 'Slot', 'Appointment Status',
-            'Paid Date', 'Bank / Method', 'Gateway Reference', 'Payment Status', 'Amount (RM)',
-        ];
-        $rows = $data['payments']->map(fn (Payment $p) => [
-            $p->id,
-            $p->appointment_id,
-            $p->appointment?->patient_id ?? '',
-            $p->appointment?->patient?->patient_name ?? '',
-            $p->appointment?->patient?->ic_number ?? '',
-            $p->appointment?->patient?->phone_number ?? '',
-            $p->appointment?->queue?->queue_number ?? '',
-            $p->appointment?->isMedicalCheckup() ? 'Medical Checkup (B)' : 'Outpatient (A)',
-            $p->appointment?->doctor?->doctor_name ?? '',
-            $p->appointment?->appointment_date?->format('Y-m-d') ?? '',
-            $p->appointment?->slotWindowLabel() ?? '',
-            $p->appointment?->appointment_status ?? '',
-            $p->payment_date?->format('Y-m-d H:i') ?? '',
-            $p->payment_method ?? '',
-            $p->gateway_reference ?? '',
-            strtoupper((string) $p->payment_status),
-            number_format((float) $p->payment_amount, 2, '.', ''),
-        ]);
-
-        return $this->streamCsvDownload($filename, $headers, $rows);
-    }
-
-    private function csvCell(mixed $value): string
-    {
-        $text = (string) ($value ?? '');
-        if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'" . $text;
-        }
-        return $text;
-    }
-
-    private function streamCsvDownload(string $filename, array $headers, iterable $rows)
-    {
-        return response()->streamDownload(function () use ($headers, $rows) {
-            $out = fopen('php://output', 'w');
-            if ($out === false) {
-                return;
-            }
-            fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($out, array_map(fn ($h) => $this->csvCell($h), $headers));
-            foreach ($rows as $row) {
-                fputcsv($out, array_map(fn ($v) => $this->csvCell($v), $row));
-            }
-            fclose($out);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
     private function buildPaymentReportData(Request $request): array
     {
         $search = trim((string) $request->query('search'));
@@ -830,49 +769,12 @@ class AdminController extends Controller
         return view('admin.expenses.print', $this->buildExpenseLedgerData($request));
     }
 
-    public function exportExpensesCsv(Request $request)
-    {
-        $data = $this->buildExpenseLedgerData($request);
-        $filename = 'blossom-expenses-ledger-' . today()->format('Y-m-d') . '.csv';
-        $headers = [
-            'Type', 'Ref ID', 'Date', 'Category / Method', 'Title / Patient & Queue',
-            'Details / Notes / Gateway Ref', 'Recorded By / Doctor', 'Status', 'Amount (RM)',
-        ];
-        $rows = [];
-        foreach ($data['allMatchingExpenses'] as $exp) {
-            $rows[] = [
-                'EXPENSE',
-                'EXP-' . $exp->id,
-                $exp->expense_date->format('Y-m-d'),
-                $exp->category,
-                $exp->title,
-                $exp->notes ?? '',
-                $exp->recordedBy?->name ?? 'Clinic admin',
-                'RECORDED',
-                '-' . number_format((float) $exp->amount, 2, '.', ''),
-            ];
-        }
-        foreach ($data['linkedPayments'] as $p) {
-            $rows[] = [
-                'PAYMENT',
-                'PAY-' . $p->id . ' / APT-' . $p->appointment_id,
-                ($p->payment_date ?? $p->appointment?->appointment_date)?->format('Y-m-d') ?? '',
-                $p->payment_method ?? '',
-                trim(($p->appointment?->patient?->patient_name ?? 'Patient') . ' ' . ($p->appointment?->queue?->queue_number ?? '')),
-                trim(($p->gateway_reference ?? '') . ' ' . ($p->appointment?->patient?->ic_number ?? '')),
-                $p->appointment?->doctor?->doctor_name ?? '',
-                strtoupper((string) $p->payment_status),
-                number_format((float) $p->payment_amount, 2, '.', ''),
-            ];
-        }
-
-        return $this->streamCsvDownload($filename, $headers, $rows);
-    }
-
     private function buildExpenseLedgerData(Request $request): array
     {
+        $viewMode = $request->query('view') === 'all' ? 'all' : 'expenses_only';
         $search = trim((string) $request->query('search'));
         $selectedCategory = trim((string) $request->query('category'));
+        $recordedByFilter = trim((string) $request->query('recorded_by'));
         $paymentStatus = trim((string) $request->query('payment_status'));
         $selectedMonth = trim((string) $request->query('month'));
         $dateFrom = $request->query('date_from');
@@ -892,6 +794,7 @@ class AdminController extends Controller
 
         $baseExpenses = ClinicExpense::with('recordedBy:id,name')
             ->when($selectedCategory !== '', fn ($q) => $q->where('category', $selectedCategory))
+            ->when($recordedByFilter !== '' && ctype_digit($recordedByFilter), fn ($q) => $q->where('recorded_by', (int) $recordedByFilter))
             ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
             ->orderByDesc('expense_date')
@@ -1075,6 +978,9 @@ class AdminController extends Controller
             'periodMarginPct' => $periodMarginPct,
             'expenseCount' => ClinicExpense::count(),
             'categories' => ['Staffing', 'Rent', 'Utilities', 'Medical supplies', 'Equipment', 'Pharmacy', 'Maintenance', 'Other'],
+            'recordersList' => User::whereIn('id', ClinicExpense::whereNotNull('recorded_by')->distinct()->pluck('recorded_by'))->orderBy('name')->get(['id', 'name']),
+            'recordedByFilter' => $recordedByFilter,
+            'viewMode' => $viewMode,
             'search' => $search,
             'selectedCategory' => $selectedCategory,
             'paymentStatus' => $paymentStatus,
@@ -1204,62 +1110,6 @@ class AdminController extends Controller
     {
         // Single-page landscape overall report with compact tables across Doctors, Staff, Admins, and Visits.
         return view('admin.reports.print-overall', $this->buildRoleReports($request));
-    }
-
-    public function exportReportsCsv(Request $request)
-    {
-        $data = $this->buildRoleReports($request);
-        $filename = 'blossom-clinic-reports-' . today()->format('Y-m-d') . '.csv';
-        $headers = [
-            'Appt ID', 'Date', 'Slot', 'Queue', 'Visit Type', 'Appointment Status',
-            'Patient ID', 'Patient Name', 'IC Number', 'Doctor', 'Room', 'Staff Screener',
-            'Height (cm)', 'Weight (kg)', 'BMI', 'Temp (C)', 'BP', 'SpO2 (%)', 'HR', 'Pulse', 'Pain',
-            'Blood FBC', 'Blood Sugar', 'Blood Lipid', 'Urine/Kidney', 'Eyes', 'Colour Blindness',
-            'Diagnosis', 'Treatment', 'Medication', 'Follow-Up', 'Fee (RM)', 'Payment Method', 'Payment Ref', 'Payment Status',
-        ];
-        $rows = $data['completedReports']->map(function (Appointment $a) {
-            $scr = $a->screening;
-            $rec = $a->medicalRecord;
-            return [
-                $a->id,
-                $a->appointment_date?->format('Y-m-d') ?? '',
-                $a->slotWindowLabel(),
-                $a->queue?->queue_number ?? '',
-                $a->isMedicalCheckup() ? 'Medical Checkup (B)' : 'Outpatient (A)',
-                $a->appointment_status,
-                $a->patient_id,
-                $a->patient?->patient_name ?? '',
-                $a->patient?->ic_number ?? '',
-                $a->doctor?->doctor_name ?? '',
-                $a->doctor?->room ?? $a->queue?->room ?? '',
-                $scr?->recorder?->name ?? '',
-                $a->height_cm ?? '',
-                $a->weight_kg ?? '',
-                $a->bmi ?? '',
-                $scr?->temperature_c ?? '',
-                $scr && $scr->hasBloodPressure() ? $scr->bp_systolic . '/' . $scr->bp_diastolic : '',
-                $scr?->spo2_percent ?? '',
-                $scr?->heart_rate_bpm ?? '',
-                $scr?->pulse_bpm ?? '',
-                $scr?->pain_score ?? '',
-                $scr?->blood_fbc_result ?? '',
-                $scr?->blood_sugar_result ?? '',
-                $scr?->blood_lipid_result ?? '',
-                $scr?->urine_result ?? '',
-                $scr && $scr->hasEyesTest() ? $scr->eyes_left . '/' . $scr->eyes_right : '',
-                $scr?->colour_blindness_result ?? '',
-                $rec?->diagnosis ?? '',
-                $rec?->treatment ?? '',
-                $rec?->medicine ?? '',
-                ($rec?->follow_up_date ?? $rec?->follow_up_at)?->format('Y-m-d') ?? '',
-                number_format((float) ($rec?->consultation_fee ?? $a->payment?->payment_amount ?? 0), 2, '.', ''),
-                $a->payment?->payment_method ?? '',
-                $a->payment?->gateway_reference ?? '',
-                strtoupper((string) ($a->payment?->payment_status ?? 'pending')),
-            ];
-        });
-
-        return $this->streamCsvDownload($filename, $headers, $rows);
     }
 
     public function printReports()

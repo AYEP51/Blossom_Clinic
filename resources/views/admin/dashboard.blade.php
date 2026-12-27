@@ -93,7 +93,6 @@
                     <option value="refunded">Refunded</option>
                 </select>
                 <button type="submit" class="btn btn-primary btn-small"><i data-lucide="printer"></i> Print Selected Range</button>
-                <a href="{{ route('admin.reports.export', ['date_from' => today()->startOfMonth()->toDateString(), 'date_to' => today()->toDateString()]) }}" class="btn btn-secondary btn-small" download data-no-loader><i data-lucide="download"></i> CSV</a>
                 <a href="{{ route('admin.reports.print-overall') }}" class="btn btn-secondary btn-small">All Time</a>
             </form>
         </section>

@@ -20,21 +20,18 @@
                     <p class="muted" style="margin:2px 0 0;font-size:.74rem;">Filter reports by Role, User Name, Visit Type, or Date Range.</p>
                 </div>
                 <div class="action-bar">
-                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.reports.export', request()->query()) }}" download data-no-loader title="Export Filtered CSV" aria-label="Export Filtered CSV"><i data-lucide="download" aria-hidden="true"></i></a>
                     <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.reports.print-overall', request()->query()) }}" title="Print Overall Report (1 Page)" aria-label="Print Overall Report (1 Page)"><i data-lucide="printer" aria-hidden="true"></i></a>
                     <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.reports.print') }}" title="Print Individual Sheets" aria-label="Print Individual Sheets"><i data-lucide="files" aria-hidden="true"></i></a>
                 </div>
             </div>
-            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.reports.index') }}">
+            <form class="search-form search-unified search-inline-bar search-two-row" method="GET" action="{{ route('admin.reports.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>
                         <input name="user_name" value="{{ $userName ?? '' }}" placeholder="Search name, doctor, status (paid/pending), date, temp, height, weight, BMI, queue, or diagnosis...">
                     </div>
                     <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Apply</button>
-                    @if (($roleFilter ?? 'all') !== 'all' || ($serviceType ?? null) || ($userName ?? '') !== '' || ($paymentStatus ?? '') !== '' || ($appointmentStatus ?? '') !== '' || ($doctorFilter ?? '') !== '' || ($clinicalFlag ?? '') !== '' || ($dateFrom ?? null) || ($dateTo ?? null))
-                        <a class="text-link" href="{{ route('admin.reports.index') }}">Reset</a>
-                    @endif
+                    <button class="btn btn-secondary btn-small btn-reset-filters" type="button" data-reset-filters><i data-lucide="rotate-ccw" aria-hidden="true"></i> Reset</button>
                 </div>
                 <div class="search-filters-row">
                     <select name="role" aria-label="Filter role">

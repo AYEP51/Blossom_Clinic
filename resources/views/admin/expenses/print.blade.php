@@ -122,14 +122,17 @@
     <div class="toolbar">
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <a class="ghost" href="{{ route('admin.expenses.index', request()->query()) }}">&larr; Back to Ledger</a>
-            <a class="ghost {{ $activePreset === 'all' ? 'is-active' : '' }}" data-preset="all" href="{{ route('admin.expenses.print') }}" @if($activePreset === 'all') aria-current="page" @endif>All Time</a>
-            <a class="ghost {{ $activePreset === 'this_month' ? 'is-active' : '' }}" data-preset="this_month" href="{{ route('admin.expenses.print', ['date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}" @if($activePreset === 'this_month') aria-current="page" @endif>This Month</a>
-            <a class="ghost {{ $activePreset === 'last_month' ? 'is-active' : '' }}" data-preset="last_month" href="{{ route('admin.expenses.print', ['date_from' => $lastMonthStart, 'date_to' => $lastMonthEnd]) }}" @if($activePreset === 'last_month') aria-current="page" @endif>Last Month</a>
-            <a class="ghost {{ $activePreset === 'last_3_mo' ? 'is-active' : '' }}" data-preset="last_3_mo" href="{{ route('admin.expenses.print', ['date_from' => $threeMoStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'last_3_mo') aria-current="page" @endif>Last 3 Mo</a>
-            <a class="ghost {{ $activePreset === 'this_year' ? 'is-active' : '' }}" data-preset="this_year" href="{{ route('admin.expenses.print', ['date_from' => $thisYearStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'this_year') aria-current="page" @endif>This Year</a>
+            <a class="ghost {{ ($viewMode ?? 'expenses_only') === 'expenses_only' ? 'is-active' : '' }}" data-view-mode="expenses_only" href="{{ route('admin.expenses.print', array_merge(request()->except('view'), ['view' => 'expenses_only'])) }}">Expenses Only</a>
+            <a class="ghost {{ ($viewMode ?? 'expenses_only') === 'all' ? 'is-active' : '' }}" data-view-mode="all" href="{{ route('admin.expenses.print', array_merge(request()->except('view'), ['view' => 'all'])) }}">Expenses + Payments</a>
+            <a class="ghost {{ $activePreset === 'all' ? 'is-active' : '' }}" data-preset="all" href="{{ route('admin.expenses.print', ['view' => $viewMode ?? 'expenses_only']) }}" @if($activePreset === 'all') aria-current="page" @endif>All Time</a>
+            <a class="ghost {{ $activePreset === 'this_month' ? 'is-active' : '' }}" data-preset="this_month" href="{{ route('admin.expenses.print', ['view' => $viewMode ?? 'expenses_only', 'date_from' => $thisMonthStart, 'date_to' => $thisMonthEnd]) }}" @if($activePreset === 'this_month') aria-current="page" @endif>This Month</a>
+            <a class="ghost {{ $activePreset === 'last_month' ? 'is-active' : '' }}" data-preset="last_month" href="{{ route('admin.expenses.print', ['view' => $viewMode ?? 'expenses_only', 'date_from' => $lastMonthStart, 'date_to' => $lastMonthEnd]) }}" @if($activePreset === 'last_month') aria-current="page" @endif>Last Month</a>
+            <a class="ghost {{ $activePreset === 'last_3_mo' ? 'is-active' : '' }}" data-preset="last_3_mo" href="{{ route('admin.expenses.print', ['view' => $viewMode ?? 'expenses_only', 'date_from' => $threeMoStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'last_3_mo') aria-current="page" @endif>Last 3 Mo</a>
+            <a class="ghost {{ $activePreset === 'this_year' ? 'is-active' : '' }}" data-preset="this_year" href="{{ route('admin.expenses.print', ['view' => $viewMode ?? 'expenses_only', 'date_from' => $thisYearStart, 'date_to' => $todayStr]) }}" @if($activePreset === 'this_year') aria-current="page" @endif>This Year</a>
         </div>
         <form method="GET" action="{{ route('admin.expenses.print') }}" data-print-live-form>
-            <input name="search" value="{{ $search ?? '' }}" placeholder="Search expense, notes, patient, ref, bank..." style="width:190px;" autocomplete="off">
+            <input type="hidden" name="view" value="{{ $viewMode ?? 'expenses_only' }}">
+            <input name="search" value="{{ $search ?? '' }}" placeholder="Search expense, notes, recorder, date, amount..." style="width:190px;" autocomplete="off">
             <label>Month <input type="month" name="month" value="{{ $selectedMonth ?? '' }}"></label>
             <label>From <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}"></label>
             <label>To <input type="date" name="date_to" value="{{ $dateTo ?? '' }}"></label>
@@ -139,16 +142,24 @@
                     <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
                 @endforeach
             </select>
-            <select name="payment_status" aria-label="Linked payment status">
-                <option value="">All Pay Status</option>
-                <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
-                <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
-                <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
-                <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
-                <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+            <select name="recorded_by" aria-label="Recorded by">
+                <option value="">All Recorders</option>
+                @foreach (($recordersList ?? collect()) as $recUser)
+                    <option value="{{ $recUser->id }}" @selected((string) ($recordedByFilter ?? '') === (string) $recUser->id)>{{ $recUser->name }}</option>
+                @endforeach
             </select>
-            <a class="ghost" data-csv-link href="{{ route('admin.expenses.export', request()->query()) }}" download title="Export CSV">CSV</a>
+            @if (($viewMode ?? 'expenses_only') === 'all')
+                <select name="payment_status" aria-label="Linked payment status">
+                    <option value="">All Pay Status</option>
+                    <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
+                    <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
+                    <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
+                    <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
+                    <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+                </select>
+            @endif
             <button type="submit" class="ghost">Apply</button>
+            <button type="button" class="ghost" data-print-reset>Reset</button>
             <button type="button" onclick="window.print()" title="Print Ledger" aria-label="Print Ledger" class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button>
         </form>
     </div>
@@ -258,6 +269,7 @@
             </div>
         </section>
 
+        @if (($viewMode ?? 'expenses_only') === 'all')
         <section>
             <h2>Linked Patient Payments &amp; Gateway References ({{ $linkedPayments->count() }} rows)</h2>
             <div class="table-scroll">
@@ -301,6 +313,7 @@
                 </table>
             </div>
         </section>
+        @endif
 
         <footer class="footer">
             <div class="muted">Blossom Clinic Official Expense &amp; Patient Payment Reference Statement · Green = Paid · Amber = Pending · Red = Cancelled/Failed · Violet = Refunded.</div>
@@ -318,7 +331,7 @@
         const form = document.querySelector('[data-print-live-form]');
         const sheet = document.querySelector('main.sheet');
         const presetLinks = [...document.querySelectorAll('.toolbar a[data-preset]')];
-        const csvLink = document.querySelector('[data-csv-link]');
+        const resetBtn = form.querySelector('[data-print-reset]');
         if (!form || !sheet) return;
 
         const presets = {
@@ -361,12 +374,6 @@
                 if (match) link.setAttribute('aria-current', 'page');
                 else link.removeAttribute('aria-current');
             });
-            if (csvLink) {
-                const u = activeUrl ? new URL(activeUrl, window.location.href) : buildUrl();
-                const nextCsv = new URL(csvLink.href, window.location.href);
-                nextCsv.search = u.search;
-                csvLink.href = nextCsv.toString();
-            }
         };
 
         const filterLocalRows = (query) => {
@@ -402,7 +409,17 @@
         if (searchInput) {
             searchInput.setAttribute('autocomplete', 'off');
             searchInput.addEventListener('input', () => {
+                if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input:not([type="hidden"])').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
                 syncActiveStates();
+                refreshSheet();
+            });
+        }
+
+        syncActiveStates();
                 filterLocalRows(searchInput.value);
                 clearTimeout(timer);
                 timer = setTimeout(() => refreshSheet(), 200);
@@ -410,7 +427,17 @@
         }
         form.querySelectorAll('select, input[type="date"], input[type="month"]').forEach((ctrl) => {
             ctrl.addEventListener('change', () => {
+                if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input:not([type="hidden"])').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
                 syncActiveStates();
+                refreshSheet();
+            });
+        }
+
+        syncActiveStates();
                 clearTimeout(timer);
                 refreshSheet();
             });
@@ -429,6 +456,16 @@
                 refreshSheet(url.href);
             });
         });
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input:not([type="hidden"])').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
+                syncActiveStates();
+                refreshSheet();
+            });
+        }
 
         syncActiveStates();
     })();

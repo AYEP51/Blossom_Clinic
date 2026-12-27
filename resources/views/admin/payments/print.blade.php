@@ -167,8 +167,8 @@
                     <option value="{{ $m }}" @selected(($methodFilter ?? '') === $m)>{{ $m }}</option>
                 @endforeach
             </select>
-            <a class="ghost" data-csv-link href="{{ route('admin.payments.export', request()->query()) }}" download title="Export CSV">CSV</a>
             <button type="submit" class="ghost">Apply</button>
+            <button type="button" class="ghost" data-print-reset>Reset</button>
             <button type="button" onclick="window.print()" title="Print Report" aria-label="Print Report" class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button>
         </form>
     </div>
@@ -321,7 +321,7 @@
         const form = document.querySelector('[data-print-live-form]');
         const sheet = document.querySelector('main.sheet');
         const presetLinks = [...document.querySelectorAll('.toolbar a[data-preset]')];
-        const csvLink = document.querySelector('[data-csv-link]');
+        const resetBtn = form.querySelector('[data-print-reset]');
         if (!form || !sheet) return;
 
         const presets = {
@@ -364,12 +364,6 @@
                 if (match) link.setAttribute('aria-current', 'page');
                 else link.removeAttribute('aria-current');
             });
-            if (csvLink) {
-                const u = activeUrl ? new URL(activeUrl, window.location.href) : buildUrl();
-                const nextCsv = new URL(csvLink.href, window.location.href);
-                nextCsv.search = u.search;
-                csvLink.href = nextCsv.toString();
-            }
         };
 
         const filterLocalRows = (query) => {
@@ -405,7 +399,17 @@
         if (searchInput) {
             searchInput.setAttribute('autocomplete', 'off');
             searchInput.addEventListener('input', () => {
+                if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
                 syncActiveStates();
+                refreshSheet();
+            });
+        }
+
+        syncActiveStates();
                 filterLocalRows(searchInput.value);
                 clearTimeout(timer);
                 timer = setTimeout(() => refreshSheet(), 200);
@@ -413,7 +417,17 @@
         }
         form.querySelectorAll('select, input[type="date"], input[type="month"]').forEach((ctrl) => {
             ctrl.addEventListener('change', () => {
+                if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
                 syncActiveStates();
+                refreshSheet();
+            });
+        }
+
+        syncActiveStates();
                 clearTimeout(timer);
                 refreshSheet();
             });
@@ -432,6 +446,16 @@
                 refreshSheet(url.href);
             });
         });
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                clearTimeout(timer);
+                form.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+                form.querySelectorAll('select').forEach((sel) => { sel.value = ''; });
+                syncActiveStates();
+                refreshSheet();
+            });
+        }
 
         syncActiveStates();
     })();

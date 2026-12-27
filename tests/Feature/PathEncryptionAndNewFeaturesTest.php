@@ -2475,45 +2475,62 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             'notes' => 'Invoice INV-LAB-2031',
         ]);
 
-        // 2. Payment Record & Payment Print deep search + filters + color pills + CSV export.
+        // 2. Payment Record & Payment Print: 2-row filter layout, Reset button, zero CSV buttons, deep search + color pills.
         $this->actingAs($adminUser)->get(route('admin.payments.index', ['search' => 'BCPAY-REF-7788', 'status' => 'paid', 'service_type' => 'medical_checkup', 'doctor_id' => $doctor->id]))
-            ->assertOk()->assertSee('Deep Search Patient')->assertSee('185.00');
+            ->assertOk()
+            ->assertSee('search-two-row', false)
+            ->assertSee('data-reset-filters', false)
+            ->assertDontSee('export-csv', false)
+            ->assertSee('Deep Search Patient')->assertSee('185.00');
         $this->actingAs($adminUser)->get(route('admin.payments.print', ['search' => 'Maybank2u', 'status' => 'paid', 'service_type' => 'medical_checkup']))
-            ->assertOk()->assertSee('Deep Search Patient')->assertSee('is-paid', false)->assertSee('data-csv-link', false);
-        $payCsv = $this->actingAs($adminUser)->get(route('admin.payments.export', ['status' => 'paid']))
-            ->assertOk();
-        $this->assertStringContainsString('text/csv', (string) $payCsv->headers->get('Content-Type'));
-        $this->assertStringContainsString('BCPAY-REF-7788', $payCsv->streamedContent());
+            ->assertOk()
+            ->assertSee('Deep Search Patient')->assertSee('is-paid', false)
+            ->assertSee('data-print-reset', false)
+            ->assertDontSee('data-csv-link', false);
 
-        // 3. Reports & Print Overall deep search by temp (38.4), height (172cm), weight (68kg), paid & abnormal flag + CSV.
+        // 3. Reports & Print Overall: 2-row filter layout, Reset button, zero CSV buttons, deep search (38.4 172cm 68kg paid).
         $this->actingAs($adminUser)->get(route('admin.reports.index', ['user_name' => '38.4 172cm 68kg paid', 'clinical_flag' => 'abnormal', 'payment_status' => 'paid']))
-            ->assertOk()->assertSee('Deep Search Patient');
+            ->assertOk()
+            ->assertSee('search-two-row', false)
+            ->assertSee('data-reset-filters', false)
+            ->assertDontSee('export-csv', false)
+            ->assertSee('Deep Search Patient');
         $this->actingAs($adminUser)->get(route('admin.reports.print-overall', ['user_name' => 'Mild Fever', 'payment_status' => 'paid', 'clinical_flag' => 'abnormal']))
-            ->assertOk()->assertSee('Deep Search Patient')->assertSee('is-paid', false)->assertSee('data-csv-link', false);
-        $rptCsv = $this->actingAs($adminUser)->get(route('admin.reports.export', ['payment_status' => 'paid']))
-            ->assertOk();
-        $this->assertStringContainsString('text/csv', (string) $rptCsv->headers->get('Content-Type'));
-        $this->assertStringContainsString('Mild Fever Observation', $rptCsv->streamedContent());
+            ->assertOk()
+            ->assertSee('Deep Search Patient')->assertSee('is-paid', false)
+            ->assertSee('data-print-reset', false)
+            ->assertDontSee('data-csv-link', false);
 
-        // 4. Expense Ledger view & dedicated Print search across expense & patient payment reference + color pills + CSV.
-        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['search' => 'BCPAY-REF-7788']))
+        // 4. Dashboard quick bar has zero CSV buttons.
+        $this->actingAs($adminUser)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee('export-csv', false);
+
+        // 5. Expense Ledger defaults to Expenses Only (with recorded_by filter, 2-row layout, Reset, zero CSV) and supports view=all.
+        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['recorded_by' => $adminUser->id]))
+            ->assertOk()
+            ->assertSee('search-two-row', false)
+            ->assertSee('data-reset-filters', false)
+            ->assertDontSee('export-csv', false)
+            ->assertSee('Lab Reagents Feb')
+            ->assertDontSee('Linked Patient Payments &amp; References', false);
+        $this->actingAs($adminUser)->get(route('admin.expenses.index', ['view' => 'all', 'search' => 'BCPAY-REF-7788']))
             ->assertOk()->assertSee('Deep Search Patient')->assertSee('Linked Patient Payments &amp; References', false);
         $this->actingAs($adminUser)->get(route('admin.expenses.print', ['search' => 'Lab Reagents']))
-            ->assertOk()->assertSee('Lab Reagents Feb')->assertSee('is-pending', false)->assertSee('data-csv-link', false);
-        $expCsv = $this->actingAs($adminUser)->get(route('admin.expenses.export'))
-            ->assertOk();
-        $this->assertStringContainsString('text/csv', (string) $expCsv->headers->get('Content-Type'));
-        $this->assertStringContainsString('Lab Reagents Feb', $expCsv->streamedContent());
-        $this->assertStringContainsString('BCPAY-REF-7788', $expCsv->streamedContent());
+            ->assertOk()
+            ->assertSee('Lab Reagents Feb')->assertSee('is-pending', false)
+            ->assertSee('data-print-reset', false)
+            ->assertDontSee('data-csv-link', false)
+            ->assertDontSee('Linked Patient Payments &amp; Gateway References', false);
+        $this->actingAs($adminUser)->get(route('admin.expenses.print', ['view' => 'all', 'search' => 'BCPAY-REF-7788']))
+            ->assertOk()
+            ->assertSee('Linked Patient Payments &amp; Gateway References', false)
+            ->assertSee('Deep Search Patient');
 
-        // 5. Strict Admin-only access on CSV exports and expense print view.
+        // 6. Strict Admin-only access on expense print view (CSV export routes removed).
         foreach ([$patientUser, $doctorUser] as $nonAdmin) {
-            foreach (['admin.payments.export', 'admin.reports.export', 'admin.expenses.export', 'admin.expenses.print'] as $r) {
-                $this->actingAs($nonAdmin)->get(route($r))->assertStatus(403);
-            }
+            $this->actingAs($nonAdmin)->get(route('admin.expenses.print'))->assertStatus(403);
         }
-        foreach (['admin.payments.export', 'admin.reports.export', 'admin.expenses.export', 'admin.expenses.print'] as $r) {
-            $this->actingAs($staffUser)->get(route($r))->assertRedirect(route('staff.dashboard'));
-        }
+        $this->actingAs($staffUser)->get(route('admin.expenses.print'))->assertRedirect(route('staff.dashboard'));
     }
 }

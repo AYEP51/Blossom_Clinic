@@ -65,8 +65,7 @@
                     <h2>Annual Revenue, Expenses &amp; Ready-Subtracted Net Profit</h2>
                 </div>
                 <div class="action-bar no-print-ledger">
-                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.expenses.export', request()->query()) }}" download data-no-loader title="Export CSV" aria-label="Export CSV"><i data-lucide="download" aria-hidden="true"></i></a>
-                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Expense &amp; Payment Ledger" aria-label="Print Expense &amp; Payment Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                    <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', array_merge(request()->query(), ['view' => $viewMode ?? 'expenses_only'])) }}" title="Print Expense Ledger" aria-label="Print Expense Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
                     <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.print') }}" title="Payment &amp; Profit Sheet" aria-label="Payment &amp; Profit Sheet"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></a>
                 </div>
             </div>
@@ -135,23 +134,23 @@
                         <h2>Monthly Expense Ledger &amp; Net Profit</h2>
                     </div>
                     <div class="action-bar no-print-ledger">
+                        <a class="btn {{ ($viewMode ?? 'expenses_only') === 'expenses_only' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('admin.expenses.index', array_merge(request()->except('view'), ['view' => 'expenses_only'])) }}">Expenses Only</a>
+                        <a class="btn {{ ($viewMode ?? 'expenses_only') === 'all' ? 'btn-primary' : 'btn-secondary' }} btn-small" href="{{ route('admin.expenses.index', array_merge(request()->except('view'), ['view' => 'all'])) }}">Expenses + Payments</a>
                         <span class="status-pill pill-compact">{{ $monthlyLedgerGroups->count() }} {{ $monthlyLedgerGroups->count() === 1 ? 'month' : 'months' }}</span>
-                        <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.expenses.export', request()->query()) }}" download data-no-loader title="Export CSV" aria-label="Export CSV"><i data-lucide="download" aria-hidden="true"></i></a>
-                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', request()->query()) }}" title="Print Detailed Ledger" aria-label="Print Detailed Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
+                        <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.expenses.print', array_merge(request()->query(), ['view' => $viewMode ?? 'expenses_only'])) }}" title="Print Detailed Ledger" aria-label="Print Detailed Ledger"><i data-lucide="printer" aria-hidden="true"></i></a>
                     </div>
                 </div>
 
-                <form class="search-form search-unified search-inline-bar expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
+                <form class="search-form search-unified search-inline-bar search-two-row expense-search no-print-ledger" method="GET" action="{{ route('admin.expenses.index') }}">
+                    <input type="hidden" name="view" value="{{ $viewMode ?? 'expenses_only' }}">
                     <div class="search-primary-row">
                         <div class="search-input-wrap">
                             <i data-lucide="search" aria-hidden="true"></i>
                             <label class="sr-only" for="expense-search">Search expenses and patient references</label>
-                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, expense, notes, patient name, payment ref, bank, status, or amount...">
+                            <input id="expense-search" type="search" name="search" value="{{ $search }}" placeholder="Search #ID, expense title, category, notes, recorded by, date, amount{{ ($viewMode ?? 'expenses_only') === 'all' ? ', patient, ref, bank, or status' : '' }}...">
                         </div>
                         <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Filter</button>
-                        @if($search || ($selectedCategory ?? '') || ($paymentStatus ?? '') || ($selectedMonth ?? '') || ($dateFrom ?? null) || ($dateTo ?? null))
-                            <a class="text-link" href="{{ route('admin.expenses.index') }}">Clear</a>
-                        @endif
+                        <button class="btn btn-secondary btn-small btn-reset-filters" type="button" data-reset-filters><i data-lucide="rotate-ccw" aria-hidden="true"></i> Reset</button>
                     </div>
                     <div class="search-filters-row">
                         <label class="filter-date-field"><span>Month</span><input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month"></label>
@@ -161,14 +160,22 @@
                                 <option value="{{ $cat }}" @selected(($selectedCategory ?? '') === $cat)>{{ $cat }}</option>
                             @endforeach
                         </select>
-                        <select name="payment_status" aria-label="Filter linked payment status">
-                            <option value="">All pay statuses</option>
-                            <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
-                            <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
-                            <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
-                            <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
-                            <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+                        <select name="recorded_by" aria-label="Filter recorded by">
+                            <option value="">All recorders</option>
+                            @foreach (($recordersList ?? collect()) as $recUser)
+                                <option value="{{ $recUser->id }}" @selected((string) ($recordedByFilter ?? '') === (string) $recUser->id)>{{ $recUser->name }}</option>
+                            @endforeach
                         </select>
+                        @if (($viewMode ?? 'expenses_only') === 'all')
+                            <select name="payment_status" aria-label="Filter linked payment status">
+                                <option value="">All pay statuses</option>
+                                <option value="paid" @selected(($paymentStatus ?? '') === 'paid')>Paid</option>
+                                <option value="pending" @selected(($paymentStatus ?? '') === 'pending')>Pending</option>
+                                <option value="cancelled" @selected(($paymentStatus ?? '') === 'cancelled')>Cancelled</option>
+                                <option value="failed" @selected(($paymentStatus ?? '') === 'failed')>Failed</option>
+                                <option value="refunded" @selected(($paymentStatus ?? '') === 'refunded')>Refunded</option>
+                            </select>
+                        @endif
                         <label class="filter-date-field"><span>Start</span><input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" aria-label="Start date"></label>
                         <label class="filter-date-field"><span>End</span><input type="date" name="date_to" value="{{ $dateTo ?? '' }}" aria-label="End date"></label>
                     </div>
@@ -249,6 +256,7 @@
                     @endforelse
                 </div>
 
+                @if (($viewMode ?? 'expenses_only') === 'all')
                 <div class="settings-section-divider" style="margin:12px 0 10px;"></div>
                 <div class="panel-title" style="margin-bottom:6px;">
                     <div>
@@ -290,6 +298,7 @@
                         </tbody>
                     </table>
                 </div>
+                @endif
             </article>
         </section>
     </div>

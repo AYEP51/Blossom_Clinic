@@ -64,21 +64,18 @@
                 </div>
                 <div class="action-bar">
                     <span class="status-pill pill-compact">{{ $payments->count() }} transactions</span>
-                    <a class="btn btn-secondary btn-small btn-icon-only" href="{{ route('admin.payments.export', request()->query()) }}" download data-no-loader title="Export CSV" aria-label="Export CSV"><i data-lucide="download" aria-hidden="true"></i></a>
                     <a class="btn btn-primary btn-small btn-icon-only" href="{{ route('admin.payments.print', request()->query()) }}" title="Print Payment &amp; Profit Report" aria-label="Print Payment &amp; Profit Report"><i data-lucide="printer" aria-hidden="true"></i></a>
                 </div>
             </div>
 
-            <form class="search-form search-unified search-inline-bar" method="GET" action="{{ route('admin.payments.index') }}">
+            <form class="search-form search-unified search-inline-bar search-two-row" method="GET" action="{{ route('admin.payments.index') }}">
                 <div class="search-primary-row">
                     <div class="search-input-wrap">
                         <i data-lucide="search" aria-hidden="true"></i>
                         <input name="search" value="{{ $search }}" placeholder="Search #Pay, #Pt, patient, IC, doctor, bank, ref, queue, date, status, or amount...">
                     </div>
                     <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="search" aria-hidden="true"></i> Apply</button>
-                    @if ($search || ($statusFilter ?? '') || ($serviceType ?? '') || ($appointmentStatus ?? '') || ($methodFilter ?? '') || ($doctorFilter ?? '') || ($dateFrom ?? null) || ($dateTo ?? null) || ($selectedMonth ?? ''))
-                        <a class="text-link" href="{{ route('admin.payments.index') }}">Clear</a>
-                    @endif
+                    <button class="btn btn-secondary btn-small btn-reset-filters" type="button" data-reset-filters><i data-lucide="rotate-ccw" aria-hidden="true"></i> Reset</button>
                 </div>
                 <div class="search-filters-row">
                     <label class="filter-date-field"><span>Month</span><input type="month" name="month" value="{{ $selectedMonth ?? '' }}" aria-label="Filter month"></label>
