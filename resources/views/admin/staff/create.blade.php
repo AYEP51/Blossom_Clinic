@@ -29,7 +29,7 @@
                     @error('email') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
                 <div class="field">
-                    <label>Password (min 10 chars, letter + number + symbol)</label>
+                    <label>Password (min 8 chars · A–Z, a–z, 0–9 &amp; symbol)</label>
                     <input name="password" type="password" required minlength="10">
                     @error('password') <span class="field-error">{{ $message }}</span> @enderror
                 </div>

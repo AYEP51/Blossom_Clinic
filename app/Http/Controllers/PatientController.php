@@ -681,7 +681,7 @@ class PatientController extends Controller
             'address' => ClinicInputRules::address(),
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['nullable', 'required_with:password', 'current_password'],
-            'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+            'password' => ['nullable', 'confirmed', ClinicInputRules::password()],
         ], ClinicInputRules::messages());
 
         $displayName = array_key_exists('display_name', $validated) ? (filled($validated['display_name']) ? trim($validated['display_name']) : null) : $patient->user?->display_name;

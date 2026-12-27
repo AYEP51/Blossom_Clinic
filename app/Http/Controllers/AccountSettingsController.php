@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Services\GoogleClinicMail;
+use App\Support\ClinicInputRules;
 use App\Support\RouteIdCipher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -15,7 +16,7 @@ class AccountSettingsController extends Controller {
   return view('account.settings',['mailReady'=>$mail->connected(),'identity'=>DB::table('identity_reviews')->where('user_id',$r->user()->id)->first(),'reviews'=>$r->user()->role==='admin'?DB::table('identity_reviews')->join('users','users.id','=','identity_reviews.user_id')->select('identity_reviews.*','users.name')->orderBy('identity_reviews.id')->get():collect()]);
  }
  public function preferences(Request $r,GoogleClinicMail $mail) {
-  $r->validate(['current_password'=>['required','current_password'],'email_second_factor'=>['required','in:0,1']]);
+  $r->validate(['current_password'=>['required','current_password'],'email_second_factor'=>['required','in:0,1']],ClinicInputRules::messages());
   if($r->boolean('email_second_factor') && (!$mail->connected() || !$r->user()->email_verified_at)) return back()->withErrors(['security'=>'Verify your email and connect the clinic mail sender before enabling secondary verification.']);
   DB::table('users')->where('id',$r->user()->id)->update(['email_updates'=>false,'email_second_factor'=>$r->boolean('email_second_factor')]);
   return back()->with('status','Account preferences saved.');
@@ -82,8 +83,8 @@ class AccountSettingsController extends Controller {
 
   $validated = $request->validate([
    'current_password' => ['required', 'current_password'],
-   'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-  ]);
+   'password' => ['required', 'confirmed', ClinicInputRules::password()],
+  ], ClinicInputRules::messages());
 
   $code = (string) random_int(100000, 999999);
   try {
@@ -177,8 +178,8 @@ class AccountSettingsController extends Controller {
   $user = $request->user();
   $validated = $request->validate([
    'reset_code' => ['required', 'digits:6'],
-   'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
-  ]);
+   'password' => ['required', 'confirmed', ClinicInputRules::password()],
+  ], ClinicInputRules::messages());
 
   $attemptsKey = 'inline_forgot_attempts_' . $user->id;
   $attempts = (int) session($attemptsKey, 0);

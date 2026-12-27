@@ -9,7 +9,7 @@
     ];
 @endphp
 <fieldset class="avatar-picker avatar-picker-slim">
-    <legend>Choose a cute Blossom floral avatar or upload your own photo</legend>
+    <legend>Floral Avatar (optional — uploaded photo takes priority)</legend>
     <div class="avatar-options avatar-options-slim">
         @foreach ($avatarLabels as $avatarNumber => $avatarName)
             <label class="avatar-option-card" title="{{ $avatarName }}">
@@ -19,5 +19,4 @@
             </label>
         @endforeach
     </div>
-    <small class="muted">An uploaded photo takes priority over the selected floral avatar.</small>
 </fieldset>

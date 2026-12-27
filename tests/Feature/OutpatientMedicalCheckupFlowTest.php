@@ -575,7 +575,7 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
         $this->actingAs($patientUser)
             ->get(route('patient.profile'))
             ->assertOk()
-            ->assertSee('settings-summary-table', false)
+            ->assertSee('settings-meta-strip', false)
             ->assertSee('profile-editor', false)
             ->assertSee('My Profile')
             ->assertSee('Security &amp; Access Controls', false)
@@ -589,20 +589,20 @@ class OutpatientMedicalCheckupFlowTest extends TestCase
             ->assertOk()
             ->assertSee('clinic-portal', false)
             ->assertSee('settings-shell', false)
-            ->assertSee('settings-summary-table', false)
+            ->assertSee('settings-meta-strip', false)
             ->assertSee('profile-editor', false)
             ->assertSee('Back to IoT Station');
 
         $this->actingAs($doctorUser)
             ->get(route('doctor.profile'))
             ->assertOk()
-            ->assertSee('settings-summary-table', false)
+            ->assertSee('settings-meta-strip', false)
             ->assertSee('profile-editor', false);
 
         $this->actingAs($adminUser)
             ->get(route('admin.profile'))
             ->assertOk()
-            ->assertSee('settings-summary-table', false)
+            ->assertSee('settings-meta-strip', false)
             ->assertSee('profile-editor', false);
 
         // Book new open afternoon slot (14:00-16:00), scan inside window, doctor completes, verify FPX Login + TAC form.

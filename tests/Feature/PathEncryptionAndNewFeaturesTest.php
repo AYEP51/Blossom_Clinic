@@ -2237,4 +2237,90 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_profile_password_change_enforces_exact_current_password_and_8_char_mixed_case_rule_for_all_roles(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $capturedCode = null;
+        $fakeMail = new class ($capturedCode) extends \App\Services\GoogleClinicMail {
+            private $capture;
+            public function __construct(&$capture) { $this->capture = &$capture; }
+            public function connected(): bool { return true; }
+            public function send(string $to, string $subject, string $body): void
+            {
+                if (preg_match('/\b(\d{6})\b/', $body, $m)) {
+                    $this->capture = $m[1];
+                }
+            }
+        };
+        $this->app->instance(\App\Services\GoogleClinicMail::class, $fakeMail);
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'email' => 'pw.patient@gmail.com', 'password' => \Illuminate\Support\Facades\Hash::make('OldPass@1')]);
+        $patientUser->patient()->create([
+            'patient_name' => 'Pw Patient',
+            'ic_number' => '980101102211',
+            'phone_number' => '0123456011',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $staffUser = User::factory()->create(['role' => 'staff', 'email' => 'pw.staff@gmail.com', 'password' => \Illuminate\Support\Facades\Hash::make('OldPass@1')]);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'email' => 'pw.doctor@gmail.com', 'password' => \Illuminate\Support\Facades\Hash::make('OldPass@1')]);
+        $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr Pw Check',
+            'specialization' => 'General Practice',
+            'phone_number' => '0123456012',
+            'email' => $doctorUser->email,
+            'room' => 'Room 3',
+        ]);
+        $adminUser = User::factory()->create(['role' => 'admin', 'email' => 'pw.admin@gmail.com', 'password' => \Illuminate\Support\Facades\Hash::make('OldPass@1')]);
+        $adminUser->adminProfile()->create([
+            'admin_name' => 'Admin Pw Check',
+            'email' => $adminUser->email,
+            'phone_number' => '0123456013',
+        ]);
+
+        $cases = [
+            [$patientUser, 'patient.profile', 'account.password.code'],
+            [$staffUser, 'staff.profile', 'staff.profile.password.code'],
+            [$doctorUser, 'doctor.profile', 'account.password.code'],
+            [$adminUser, 'admin.profile', 'account.password.code'],
+        ];
+
+        foreach ($cases as [$user, $profileRoute, $pwRoute]) {
+            foreach (['profile', 'security', 'privacy', 'help'] as $section) {
+                $this->actingAs($user)
+                    ->get(route($profileRoute, ['section' => $section]))
+                    ->assertOk()
+                    ->assertSee('settings-shell-slim', false);
+            }
+
+            // Wrong current password returns the exact clear error message.
+            $this->actingAs($user)->post(route($pwRoute), [
+                'current_password' => 'WrongPass@1',
+                'password' => 'Bloss@12',
+                'password_confirmation' => 'Bloss@12',
+            ])->assertSessionHasErrors([
+                'current_password' => 'Current password is incorrect.',
+            ]);
+
+            // Rejects missing uppercase, lowercase, number, symbol, or < 8 chars.
+            foreach (['blossom@1', 'BLOSSOM@1', 'Blossom@@', 'Blossom12', 'Blos@12'] as $weak) {
+                $this->actingAs($user)->post(route($pwRoute), [
+                    'current_password' => 'OldPass@1',
+                    'password' => $weak,
+                    'password_confirmation' => $weak,
+                ])->assertSessionHasErrors('password');
+            }
+
+            // Exact 8-character strong password (1 uppercase, lowercase, number, symbol) succeeds for ALL 4 roles incl. Staff.
+            $capturedCode = null;
+            $this->actingAs($user)->post(route($pwRoute), [
+                'current_password' => 'OldPass@1',
+                'password' => 'Bloss@12',
+                'password_confirmation' => 'Bloss@12',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertNotEmpty($capturedCode);
+        }
+    }
 }

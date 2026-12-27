@@ -714,7 +714,7 @@ class StaffStationController extends Controller
         $data = $request->validate([
             'name' => ['required', ...\App\Support\ClinicInputRules::fullName()],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
+            'password' => ['required', 'confirmed', \App\Support\ClinicInputRules::password()],
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ], \App\Support\ClinicInputRules::messages());
@@ -978,7 +978,7 @@ class StaffStationController extends Controller
             'avatar_choice' => ['nullable', 'integer', 'between:1,6'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'current_password' => ['required_with:password', 'nullable', 'current_password'],
-            'password' => ['nullable', 'confirmed', Password::min(10)->letters()->numbers()->symbols()],
+            'password' => ['nullable', 'confirmed', \App\Support\ClinicInputRules::password()],
         ], \App\Support\ClinicInputRules::messages());
         $staff = $request->user();
         $updates = [

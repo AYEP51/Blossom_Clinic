@@ -42,7 +42,7 @@
     ];
 @endphp
 
-<div class="settings-shell">
+<div class="settings-shell settings-shell-slim" data-no-table-search>
     <aside class="settings-nav" aria-label="Account sections">
         <a class="settings-back-btn" href="{{ $portalHome }}">
             <i data-lucide="arrow-left" aria-hidden="true"></i>
@@ -73,43 +73,32 @@
                     <span class="status-pill pill-compact success" data-lock-tone="success">{{ $roleLabel }} Account</span>
                 </div>
 
-                <div class="table-wrap" style="margin-bottom:14px;">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
-                        <thead>
-                            <tr>
-                                <th>Account Field</th>
-                                <th>Current Value</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="settings-table-label">Full Name (Official)</td>
-                                <td><strong>{{ $authUser->name }}</strong></td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $roleLabel }}</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Display Name (Website)</td>
-                                <td><strong>{{ $authUser->preferredDisplayName() }}</strong></td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ filled($authUser->display_name) ? 'Custom' : 'Auto' }}</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Signed-In Email</td>
-                                <td>{{ $authUser->email }}</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email_verified_at ? 'Verified' : 'Active' }}</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Assigned Workspace</td>
-                                <td>{{ $workspaceLabel }}</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enabled</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Sign-In Method</td>
-                                <td>{{ $authUser->google_id ? 'Google OAuth 2.0' : 'Email & Password + 6-Digit Code' }}</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Protected</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="settings-meta-strip" aria-label="Account summary">
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Full Name</span>
+                        <strong class="settings-meta-value" title="{{ $authUser->name }}">{{ $authUser->name }}</strong>
+                        <span class="settings-meta-tag">{{ $roleLabel }}</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Display Name</span>
+                        <strong class="settings-meta-value">{{ $authUser->preferredDisplayName() }}</strong>
+                        <span class="settings-meta-tag">{{ filled($authUser->display_name) ? 'Custom' : 'Auto' }}</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Signed-In Email</span>
+                        <strong class="settings-meta-value" title="{{ $authUser->email }}">{{ $authUser->email }}</strong>
+                        <span class="settings-meta-tag">{{ $authUser->email_verified_at ? 'Verified' : 'Active' }}</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Workspace</span>
+                        <strong class="settings-meta-value">{{ $workspaceLabel }}</strong>
+                        <span class="settings-meta-tag">Enabled</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Sign-In Method</span>
+                        <strong class="settings-meta-value">{{ $authUser->google_id ? 'Google OAuth 2.0' : 'Password + 6-Digit Code' }}</strong>
+                        <span class="settings-meta-tag">Protected</span>
+                    </div>
                 </div>
 
                 <div class="settings-section-divider"></div>
@@ -126,118 +115,114 @@
                     <span class="status-pill pill-compact success" data-lock-tone="success"><i data-lucide="shield-check" aria-hidden="true"></i> 2-Step Verified</span>
                 </div>
 
-                <div class="table-wrap" style="margin-bottom:14px;">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
-                        <thead>
-                            <tr>
-                                <th>Security Control</th>
-                                <th>Configuration</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="settings-table-label">Signed-In Email</td>
-                                <td><strong>{{ $authUser->email }}</strong></td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Active</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Authentication Mode</td>
-                                <td>{{ $authUser->google_id ? 'Google OAuth Guard' : 'Hashed Password + Email Code' }}</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enabled</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Email Verification</td>
-                                <td>{{ $authUser->email_verified_at ? 'Verified on ' . $authUser->email_verified_at->format('d M Y') : 'Clinic-managed account' }}</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email_verified_at ? 'Verified' : 'Managed' }}</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Password Policy</td>
-                                <td>Minimum 8 chars · letters, numbers &amp; symbol</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enforced</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="settings-meta-strip is-four" aria-label="Security summary">
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Signed-In Email</span>
+                        <strong class="settings-meta-value" title="{{ $authUser->email }}">{{ $authUser->email }}</strong>
+                        <span class="settings-meta-tag">Active</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Authentication</span>
+                        <strong class="settings-meta-value">{{ $authUser->google_id ? 'Google OAuth Guard' : 'Password + Email Code' }}</strong>
+                        <span class="settings-meta-tag">Enabled</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Email Status</span>
+                        <strong class="settings-meta-value">{{ $authUser->email_verified_at ? 'Verified ' . $authUser->email_verified_at->format('d M Y') : 'Clinic-managed' }}</strong>
+                        <span class="settings-meta-tag">{{ $authUser->email_verified_at ? 'Verified' : 'Managed' }}</span>
+                    </div>
+                    <div class="settings-meta-chip">
+                        <span class="settings-meta-label">Password Policy</span>
+                        <strong class="settings-meta-value">Min 8 chars · A–Z, a–z, 0–9 &amp; symbol</strong>
+                        <span class="settings-meta-tag">Enforced</span>
+                    </div>
                 </div>
 
                 @if ($authUser->google_id)
-                    <div class="alert-toast success">
+                    <div class="alert-toast success settings-toast-slim">
                         <i data-lucide="badge-check" aria-hidden="true"></i>
                         <p>This account signs in via Google. Password updates are managed directly inside your Google Account.</p>
                     </div>
                 @else
                     <div class="settings-section-divider"></div>
-                    <form class="form-stack" method="POST" action="{{ $pwCodeRoute }}">
+                    <form class="form-stack settings-form-compact" method="POST" action="{{ $pwCodeRoute }}">
                         @csrf
-                        <div class="panel-title" style="margin-bottom:6px;">
+                        <div class="panel-title" style="margin-bottom:4px;">
                             <h3 class="settings-panel-subtitle" style="margin:0;"><i data-lucide="key-round" aria-hidden="true"></i> Step 1 · Verify Current Password &amp; Set New Password</h3>
                             <button type="button" class="tiny-forgot-link" id="toggle-inline-forgot">Forgot password?</button>
                         </div>
-                        <div class="form-grid">
+                        <div class="form-grid settings-form-grid-3">
                             <div class="field">
                                 <label for="sec_current_password">Current Password</label>
-                                <input id="sec_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                <input id="sec_current_password" name="current_password" type="password" autocomplete="current-password" placeholder="Enter current password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
                             </div>
                             <div class="field">
                                 <label for="sec_new_password">New Password</label>
-                                <input id="sec_new_password" name="password" type="password" autocomplete="new-password" required minlength="8">
+                                <input id="sec_new_password" name="password" type="password" autocomplete="new-password" placeholder="e.g. Blossom@1" minlength="8" pattern="^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$" title="Min 8 characters: 1 uppercase, 1 lowercase, 1 number & 1 symbol" required>
+                                <small class="field-hint">Min 8 chars: A–Z, a–z, 0–9 &amp; symbol</small>
+                                @error('password') <span class="field-error">{{ $message }}</span> @enderror
                             </div>
                             <div class="field">
                                 <label for="sec_confirm_password">Confirm New Password</label>
-                                <input id="sec_confirm_password" name="password_confirmation" type="password" autocomplete="new-password" required minlength="8">
+                                <input id="sec_confirm_password" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Re-enter new password" minlength="8" required>
                             </div>
                         </div>
                         <div class="action-bar">
-                            <button class="btn btn-primary" type="submit"><i data-lucide="mail-check" aria-hidden="true"></i> Verify &amp; Send 6-Digit Code</button>
+                            <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="mail-check" aria-hidden="true"></i> Verify &amp; Send 6-Digit Code</button>
                         </div>
                     </form>
 
                     @if ($hasPendingPwCode || $errors->has('verification_code'))
                         <div class="settings-section-divider"></div>
-                        <form class="form-stack" method="POST" action="{{ $pwConfirmRoute }}" style="padding:14px;border-radius:14px;border:1px solid #86efac;background:#f4fbf6;">
+                        <form class="form-stack settings-form-compact settings-code-box" method="POST" action="{{ $pwConfirmRoute }}">
                             @csrf
-                            <h3 style="margin:0 0 6px;color:#14532d;font-size:.92rem;">Enter 6-Digit Email Verification Code</h3>
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label for="sec_verification_code">6-Digit Verification Code</label>
+                            <h3 class="settings-code-title">Enter 6-Digit Email Verification Code</h3>
+                            <div class="settings-code-inline">
+                                <div class="field" style="flex:1 1 180px;max-width:220px;">
+                                    <label for="sec_verification_code">6-Digit Code</label>
                                     <input id="sec_verification_code" name="verification_code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="e.g. 482910" required>
+                                    @error('verification_code') <span class="field-error">{{ $message }}</span> @enderror
                                 </div>
-                            </div>
-                            <div>
-                                <button class="btn btn-primary" type="submit"><i data-lucide="key-round" aria-hidden="true"></i> Confirm Code &amp; Save New Password</button>
+                                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="key-round" aria-hidden="true"></i> Confirm &amp; Save Password</button>
                             </div>
                         </form>
                     @endif
 
-                    <div class="forgot-inline-box" id="inline-forgot-panel" @if(! $inlineForgotOpen) hidden @endif>
-                        <div class="panel-title" style="margin-bottom:8px;">
-                            <h3 style="margin:0;font-size:.95rem;color:#6d2649;">Reset Password via Email Code</h3>
+                    <div class="forgot-inline-box settings-forgot-slim" id="inline-forgot-panel" @if(! $inlineForgotOpen) hidden @endif>
+                        <div class="panel-title" style="margin-bottom:5px;">
+                            <h3 style="margin:0;font-size:.82rem;color:#6d2649;">Reset Password via Email Code</h3>
                             <span class="status-pill pill-compact success" data-lock-tone="success">{{ $authUser->email }}</span>
                         </div>
-                        <p class="muted" style="margin:0 0 10px;font-size:.83rem;">Cannot remember your current password? Request a 6-digit verification code to reset it directly.</p>
-                        <form method="POST" action="{{ $forgotSendRoute }}" style="margin-bottom:12px;">
-                            @csrf
-                            <button class="btn btn-secondary btn-small" type="submit"><i data-lucide="send" aria-hidden="true"></i> Send 6-Digit Reset Code</button>
-                        </form>
+                        <div class="settings-forgot-bar">
+                            <p class="muted" style="margin:0;font-size:.73rem;">Forgot your current password? Request a 6-digit code to reset it directly.</p>
+                            <form method="POST" action="{{ $forgotSendRoute }}" style="margin:0;">
+                                @csrf
+                                <button class="btn btn-secondary btn-compact" type="submit"><i data-lucide="send" aria-hidden="true"></i> Send Reset Code</button>
+                            </form>
+                        </div>
 
-                        <form class="form-stack" method="POST" action="{{ $forgotCompleteRoute }}">
+                        <form class="form-stack settings-form-compact" method="POST" action="{{ $forgotCompleteRoute }}">
                             @csrf
-                            <div class="form-grid">
+                            <div class="form-grid settings-form-grid-3">
                                 <div class="field">
                                     <label for="inline_reset_code">6-Digit Reset Code</label>
                                     <input id="inline_reset_code" name="reset_code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required>
+                                    @error('reset_code') <span class="field-error">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="field">
                                     <label for="inline_reset_password">New Password</label>
-                                    <input id="inline_reset_password" name="password" type="password" autocomplete="new-password" required minlength="8">
+                                    <input id="inline_reset_password" name="password" type="password" autocomplete="new-password" placeholder="e.g. Blossom@1" minlength="8" pattern="^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$" title="Min 8 characters: 1 uppercase, 1 lowercase, 1 number & 1 symbol" required>
+                                    <small class="field-hint">Min 8 chars: A–Z, a–z, 0–9 &amp; symbol</small>
+                                    @error('password') <span class="field-error">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="field">
                                     <label for="inline_reset_confirm">Confirm New Password</label>
-                                    <input id="inline_reset_confirm" name="password_confirmation" type="password" autocomplete="new-password" required minlength="8">
+                                    <input id="inline_reset_confirm" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Re-enter new password" minlength="8" required>
                                 </div>
                             </div>
                             <div>
-                                <button class="btn btn-primary btn-small" type="submit"><i data-lucide="check-circle-2" aria-hidden="true"></i> Reset Password</button>
+                                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="check-circle-2" aria-hidden="true"></i> Reset Password</button>
                             </div>
                         </form>
                     </div>
@@ -252,38 +237,35 @@
                     </div>
                     <span class="status-pill pill-compact success" data-lock-tone="success">PDPA 2010</span>
                 </div>
-                <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
-                        <thead>
-                            <tr>
-                                <th>Policy Area</th>
-                                <th>Coverage &amp; Rules</th>
-                                <th>Compliance</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="settings-table-label">Clinical Confidentiality</td>
-                                <td>Patients see basic measurements, temperature, and completion checkmarks. Blood Test (FBC, Blood Sugar Profile, Lipid Profile), BP/SpO2/HR/Pulse/Pain Score, Urine Test (Kidney Function), and Eye Test findings are restricted to Doctors and Admins.</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Restricted</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">2-Hour Slot &amp; QR Validity</td>
-                                <td>Each 2-hour clinic window accommodates up to 10 bookings independently. Booking QR codes must be scanned on the booked date strictly within the selected slot window, or they automatically cancel and require rebooking.</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Strict Window</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Malaysia PDPA Protection</td>
-                                <td>Identity documents, clinical records, offline station logs, and FPX receipts are stored securely on Blossom Clinic's encrypted PostgreSQL database strictly for patient care.</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Encrypted</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Audit &amp; Access Control</td>
-                                <td>Role-based isolation confines Staff, Doctor, Patient, and Admin actions strictly to authorized workspaces with session rotation and login attempt throttling.</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Enforced</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="settings-policy-grid">
+                    <article class="settings-policy-card">
+                        <div class="settings-policy-head">
+                            <h3>Clinical Confidentiality</h3>
+                            <span class="status-pill pill-compact success" data-lock-tone="success">Restricted</span>
+                        </div>
+                        <p>Patients see basic measurements, temperature, and completion checkmarks. Blood Test (FBC, Sugar, Lipid), BP/SpO2/HR/Pulse/Pain Score, Urine Test, and Eye Test findings are restricted to Doctors and Admins.</p>
+                    </article>
+                    <article class="settings-policy-card">
+                        <div class="settings-policy-head">
+                            <h3>2-Hour Slot &amp; QR Validity</h3>
+                            <span class="status-pill pill-compact success" data-lock-tone="success">Strict Window</span>
+                        </div>
+                        <p>Each 2-hour clinic window holds up to 10 bookings independently. Booking QR codes are valid strictly on the booked date inside the selected slot window; missed slots cancel automatically.</p>
+                    </article>
+                    <article class="settings-policy-card">
+                        <div class="settings-policy-head">
+                            <h3>Malaysia PDPA Protection</h3>
+                            <span class="status-pill pill-compact success" data-lock-tone="success">Encrypted</span>
+                        </div>
+                        <p>Identity documents, clinical records, offline station logs, and FPX receipts are stored securely on Blossom Clinic's encrypted PostgreSQL database strictly for patient care.</p>
+                    </article>
+                    <article class="settings-policy-card">
+                        <div class="settings-policy-head">
+                            <h3>Audit &amp; Access Control</h3>
+                            <span class="status-pill pill-compact success" data-lock-tone="success">Enforced</span>
+                        </div>
+                        <p>Role-based isolation confines Staff, Doctor, Patient, and Admin actions strictly to authorized workspaces with session rotation, encrypted route IDs, and login throttling.</p>
+                    </article>
                 </div>
             </section>
         @elseif ($activeSection === 'help')
@@ -296,56 +278,60 @@
                     <span class="status-pill pill-compact success" data-lock-tone="success">Mon – Sat Open</span>
                 </div>
 
-                <h3 class="settings-panel-subtitle"><i data-lucide="book-open-check" aria-hidden="true"></i> Quick Clinic FAQ</h3>
-                <div class="policy-stack" style="margin-bottom:14px;">
-                    <details class="policy-item">
-                        <summary style="cursor:pointer;font-weight:700;color:#6d2649;">How do 2-hour booking slots &amp; QR check-in work?</summary>
-                        <p class="muted" style="margin-top:4px;">All 7 daily 2-hour windows hold up to 10 patients independently. Arrive on your booked date inside your selected slot window to scan QR (A001+ Outpatient / B001+ Medical Checkup).</p>
-                    </details>
-                    <details class="policy-item">
-                        <summary style="cursor:pointer;font-weight:700;color:#6d2649;">What is the 11-stage Medical Checkup flow?</summary>
-                        <p class="muted" style="margin-top:4px;">Booking, QR Check-In, Measurement (Height, Weight, BMI), Vital Signs (BP, Temp, SpO2, HR, Pulse, Pain), Blood Test (FBC, Blood Sugar Profile, Lipid Profile), Urine Test (Kidney Function), Eye Test, Consultation, Medication, Payment &amp; Complete.</p>
-                    </details>
-                    <details class="policy-item">
-                        <summary style="cursor:pointer;font-weight:700;color:#6d2649;">How does Staff offline sync work when internet drops?</summary>
-                        <p class="muted" style="margin-top:4px;">QR scans, height/weight sensor readings, and screening forms are automatically saved locally on the reception station and auto-sync to Supabase once internet connectivity resumes.</p>
-                    </details>
-                </div>
-
-                <div class="settings-section-divider"></div>
-                <h3 class="settings-panel-subtitle"><i data-lucide="headset" aria-hidden="true"></i> Clinic Support Directory</h3>
-                <div class="table-wrap">
-                    <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
-                        <thead>
-                            <tr>
-                                <th>Support Channel</th>
-                                <th>Contact Details</th>
-                                <th>Availability</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="settings-table-label">Reception Hotline</td>
-                                <td><strong>+60 3-5510 8820</strong></td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Mon – Sat</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Support Email</td>
-                                <td><strong>care@blossomclinic.my</strong></td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Same-Day Reply</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Clinic Address</td>
-                                <td>No. 18, Jalan Harmoni, Shah Alam</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Walk-in Desk</span></td>
-                            </tr>
-                            <tr>
-                                <td class="settings-table-label">Operating Hours</td>
-                                <td>8:00 AM – 10:00 PM (7 slots × 10 patients)</td>
-                                <td><span class="status-pill pill-compact success" data-lock-tone="success">Closed Sunday</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="settings-help-grid">
+                    <div>
+                        <h3 class="settings-panel-subtitle"><i data-lucide="book-open-check" aria-hidden="true"></i> Quick Clinic FAQ</h3>
+                        <div class="policy-stack settings-faq-slim">
+                            <details class="policy-item" open>
+                                <summary>How do 2-hour booking slots &amp; QR check-in work?</summary>
+                                <p class="muted">7 daily 2-hour windows hold up to 10 patients each. Scan your QR on your booked date within the selected slot (A001+ Outpatient / B001+ Checkup).</p>
+                            </details>
+                            <details class="policy-item">
+                                <summary>What is the 11-stage Medical Checkup flow?</summary>
+                                <p class="muted">Booking, QR Check-In, Measurement, Vital Signs (BP, Temp, SpO2, HR, Pulse, Pain), Blood Test, Urine Test, Eye Test, Consultation, Medication, Payment &amp; Complete.</p>
+                            </details>
+                            <details class="policy-item">
+                                <summary>How does Staff offline sync work when internet drops?</summary>
+                                <p class="muted">QR scans, sensor readings, and screening forms save locally on the reception station and auto-sync to Supabase once connectivity resumes.</p>
+                            </details>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="settings-panel-subtitle"><i data-lucide="headset" aria-hidden="true"></i> Clinic Support Directory</h3>
+                        <div class="table-wrap">
+                            <table class="data-table compact-table table-slim-aligned settings-summary-table" data-no-table-search>
+                                <thead>
+                                    <tr>
+                                        <th>Channel</th>
+                                        <th>Contact</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="settings-table-label">Hotline</td>
+                                        <td><strong>+60 3-5510 8820</strong></td>
+                                        <td><span class="status-pill pill-compact success" data-lock-tone="success">Mon–Sat</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="settings-table-label">Email</td>
+                                        <td><strong>care@blossomclinic.my</strong></td>
+                                        <td><span class="status-pill pill-compact success" data-lock-tone="success">Same-Day</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="settings-table-label">Address</td>
+                                        <td>No. 18, Jalan Harmoni, Shah Alam</td>
+                                        <td><span class="status-pill pill-compact success" data-lock-tone="success">Walk-in</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="settings-table-label">Hours</td>
+                                        <td>8:00 AM – 10:00 PM (7 slots × 10)</td>
+                                        <td><span class="status-pill pill-compact success" data-lock-tone="success">Sun Closed</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </section>
         @endif

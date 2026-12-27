@@ -82,7 +82,7 @@ class ClinicInputRules
 
     public static function password(): Password
     {
-        return Password::min(10)->letters()->numbers()->symbols();
+        return Password::min(8)->mixedCase()->numbers()->symbols();
     }
 
     public static function messages(): array
@@ -98,6 +98,10 @@ class ClinicInputRules
             'phone_number.regex' => 'Enter a valid Malaysian mobile number in format 01X-XXXXXXX (e.g. 012-3456789).',
             'address.min' => 'Enter a complete address (e.g. No. 12, Jalan Bunga Raya 3, 43000 Kajang, Selangor).',
             'address.regex' => 'Enter a valid street address containing letters, numbers, and standard punctuation.',
+            'current_password.current_password' => 'Current password is incorrect.',
+            'current_password.required' => 'Please enter your current password.',
+            'password.min' => 'New password must be at least 8 characters and include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 symbol.',
+            'password.confirmed' => 'Confirm new password does not match.',
         ];
     }
 }

@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Staff Profile &amp; Settings · Blossom Clinic</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="stylesheet" href="{{ asset('css/blossom.css') }}">
     <link rel="stylesheet" href="{{ asset('css/staff-station.css') }}?v={{ filemtime(public_path('css/staff-station.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/blossom-portal.css') }}?v={{ filemtime(public_path('css/blossom-portal.css')) }}">
@@ -17,7 +18,7 @@
 <body class="clinic-portal clinic-station staff-profile-page">
     <header class="station-header">
         <div class="brand">
-            <span class="flower">✿</span>
+            <img class="blossom-emblem" src="{{ asset('images/blossom-logo-mark.png') }}" alt="Blossom Clinic" width="32" height="32">
             <div><strong>Blossom Clinic</strong><small>Staff · Account &amp; Settings</small></div>
         </div>
         <div class="header-actions">
@@ -49,7 +50,7 @@
         @endif
 
         @php ob_start(); @endphp
-        <form class="form-stack" method="POST" action="{{ route('staff.profile.update') }}" enctype="multipart/form-data">
+        <form class="form-stack profile-form-compact" method="POST" action="{{ route('staff.profile.update') }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
             @include('partials.avatar-picker')
@@ -67,7 +68,7 @@
                     @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
                 </div>
             </div>
-            <div class="form-grid">
+            <div class="form-grid profile-form-grid">
                 <div class="field">
                     <label for="staff_name">Full Name (as per IC)</label>
                     <input id="staff_name" name="name" value="{{ old('name', auth()->user()->name) }}" required>
@@ -75,7 +76,7 @@
                 <div class="field">
                     <label for="staff_display_name">Display Name (Website · Letters Only)</label>
                     <input id="staff_display_name" name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Mei" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols">
-                    <small class="muted">Shown in header bar (letters only).</small>
+                    <small class="field-hint">Top bar &amp; greeting (letters only)</small>
                 </div>
                 <div class="field">
                     <label for="staff_email">Email Address (Managed by Admin)</label>
@@ -83,7 +84,7 @@
                 </div>
             </div>
             <div>
-                <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
+                <button class="btn btn-primary btn-compact" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
             </div>
         </form>
         @php $profileFormHtml = ob_get_clean(); @endphp

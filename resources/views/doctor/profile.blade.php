@@ -6,7 +6,7 @@
 
 @section('content')
     @php ob_start(); @endphp
-    <form class="form-stack" method="POST" action="{{ route('doctor.profile.update') }}" enctype="multipart/form-data">
+    <form class="form-stack profile-form-compact" method="POST" action="{{ route('doctor.profile.update') }}" enctype="multipart/form-data">
         @csrf
         @method('PUT')
         @include('partials.avatar-picker')
@@ -24,15 +24,15 @@
                 @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
             </div>
         </div>
-        <div class="form-grid">
+        <div class="form-grid profile-form-grid">
             <div class="field"><label>Doctor Name (Full Name)</label><input name="doctor_name" value="{{ old('doctor_name', $doctor->doctor_name) }}" required></div>
-            <div class="field"><label>Display Name (Website · Letters Only)</label><input name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Dr Ilyana" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols"><small class="muted">Shown in top bar &amp; greeting (letters only).</small></div>
+            <div class="field"><label>Display Name (Website · Letters Only)</label><input name="display_name" value="{{ old('display_name', auth()->user()->display_name) }}" placeholder="e.g. Dr Ilyana" pattern="[A-Za-z]+( [A-Za-z]+)*" title="Letters and spaces only, no numbers or symbols"><small class="field-hint">Top bar &amp; greeting (letters only)</small></div>
             <div class="field"><label>Specialization</label><input name="specialization" value="{{ old('specialization', $doctor->specialization) }}" required></div>
             <div class="field"><label>Phone Number</label><input name="phone_number" value="{{ old('phone_number', $doctor->phone_number) }}" required></div>
             <div class="field"><label>Email Address</label><input name="email" type="email" value="{{ old('email', $doctor->email) }}" required></div>
             <div class="field"><label>Room</label><input name="room" value="{{ old('room', $doctor->room) }}" required></div>
         </div>
-        <button class="btn btn-primary" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button>
+        <div><button class="btn btn-primary btn-compact" type="submit"><i data-lucide="save" aria-hidden="true"></i> Save Profile</button></div>
     </form>
     @php $profileFormHtml = ob_get_clean(); @endphp
 
