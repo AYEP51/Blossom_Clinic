@@ -89,6 +89,62 @@
             </article>
         </section>
 
+        @php
+            $dashboardRooms = $clinicRooms ?? [];
+            $dashboardActiveRooms = collect($dashboardRooms)->where('active', true)->count();
+            $dashboardAheadList = collect($journeyProgress['aheadQueues'] ?? []);
+            $showDashboardWaiting = $activeQueue && $activeQueue->queue_status === 'waiting' && $activeQueue->check_in_time?->isToday();
+        @endphp
+        @if (!empty($dashboardRooms) || $showDashboardWaiting)
+            <section class="panel panel-slim patient-live-rooms-card" aria-label="Live clinic queue and consultation rooms">
+                <div class="qlb-head">
+                    <div class="qlb-head-title">
+                        <span class="eyebrow">LIVE QUEUE &amp; ROOMS</span>
+                        <h2>Consultation Rooms Now</h2>
+                    </div>
+                    <div class="qlb-head-badges">
+                        <span class="status-pill pill-compact {{ $dashboardActiveRooms > 0 ? 'success' : '' }}">{{ $dashboardActiveRooms }} room{{ $dashboardActiveRooms === 1 ? '' : 's' }} active</span>
+                        <span class="status-pill pill-compact">{{ $waitingClinicCount ?? 0 }} waiting</span>
+                        @if ($showDashboardWaiting)
+                            <span class="status-pill pill-compact warning">Your Queue: {{ $activeQueue->queue_number }} · {{ $journeyProgress['patientsAhead'] ?? 0 }} ahead</span>
+                        @endif
+                    </div>
+                </div>
+                @if (!empty($dashboardRooms))
+                    <div class="queue-room-grid">
+                        @foreach ($dashboardRooms as $roomInfo)
+                            <div class="queue-room-chip {{ $roomInfo['active'] ? 'is-active' : 'is-available' }}">
+                                <div class="queue-room-top">
+                                    <span class="queue-room-name"><i data-lucide="door-closed"></i> {{ $roomInfo['room'] }}</span>
+                                    <span class="queue-room-dot" aria-hidden="true"></span>
+                                </div>
+                                <div class="queue-room-body">
+                                    <strong>{{ $roomInfo['active'] ? ($roomInfo['queue_number'] ?: '—') : 'Available' }}</strong>
+                                    <small>{{ $roomInfo['active'] ? $roomInfo['status'] : 'Ready for next' }}</small>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+                @if ($showDashboardWaiting && $dashboardAheadList->isNotEmpty())
+                    <div class="qlb-dash-line">
+                        <span class="qlb-dash-line-label">Ahead of you ({{ $dashboardAheadList->count() }}):</span>
+                        <div class="queue-line-chips">
+                            @foreach ($dashboardAheadList as $idx => $ahead)
+                                <span class="queue-line-chip {{ $ahead['status'] === 'In consultation' ? 'is-consulting' : '' }}">
+                                    <em class="qlc-idx">#{{ $idx + 1 }}</em>
+                                    <strong>{{ $ahead['number'] }}</strong>
+                                    @if ($ahead['status'] === 'In consultation' && $ahead['room'])
+                                        <small>{{ $ahead['room'] }}</small>
+                                    @endif
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </section>
+        @endif
+
         @if (!empty($upcomingFollowUps) && $upcomingFollowUps->isNotEmpty())
             <section class="slim-alert-ribbon is-followup is-structured" role="status" aria-label="Follow-Up Appointment Reminder">
                 <div class="slim-alert-top">

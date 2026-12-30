@@ -93,9 +93,12 @@ class ClinicCheckInController extends Controller
                 $serviceTypeLabel = $appointment->serviceTypeLabel();
                 $slotLabel = $appointment->slotWindowLabel();
 
-                if ($qrCode->status === 'checked_in' || in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
+                if ($qrCode->status === 'checked_in'
+                    || $appointment->vitals_recorded_at !== null
+                    || in_array($queue->queue_status, ['waiting', 'called', 'in_consultation', 'completed'], true)) {
                     return ['code' => 409, 'body' => [
                         'already_used' => true,
+                        'already_measured' => $appointment->vitals_recorded_at !== null,
                         'message' => 'This QR code has already been scanned and is no longer valid. Please book the next available slot.',
                     ]];
                 }

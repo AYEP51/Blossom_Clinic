@@ -4,11 +4,53 @@ namespace App\Support;
 
 use App\Models\Appointment;
 use App\Models\ClinicQueue;
+use App\Models\Doctor;
 
 class QueueProgress
 {
     private const MIN_CONSULTATION_MINUTES = 10;
     private const MAX_CONSULTATION_MINUTES = 20;
+
+    public static function clinicRoomBoard(): array
+    {
+        $doctorRooms = Doctor::whereNotNull('room')
+            ->where('room', '!=', '')
+            ->orderBy('room')
+            ->pluck('room')
+            ->map(fn ($r) => trim((string) $r))
+            ->filter(fn ($r) => $r !== '')
+            ->unique()
+            ->values();
+
+        $activeByRoom = ClinicQueue::whereIn('queue_status', ['called', 'in_consultation'])
+            ->whereDate('called_at', today())
+            ->orderByDesc('called_at')
+            ->get(['id', 'queue_number', 'queue_status', 'room', 'called_at'])
+            ->filter(fn ($q) => filled($q->room))
+            ->unique(fn ($q) => trim((string) $q->room))
+            ->keyBy(fn ($q) => trim((string) $q->room));
+
+        $rooms = $doctorRooms
+            ->merge($activeByRoom->keys())
+            ->map(fn ($r) => trim((string) $r))
+            ->filter(fn ($r) => $r !== '')
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
+        return $rooms->map(function (string $room) use ($activeByRoom) {
+            $active = $activeByRoom->get($room);
+
+            return [
+                'room' => $room,
+                'queue_number' => $active?->queue_number,
+                'status' => $active
+                    ? ($active->queue_status === 'called' ? 'Called' : 'In consultation')
+                    : 'Available',
+                'active' => (bool) $active,
+            ];
+        })->all();
+    }
 
     public static function build(Appointment $appointment): array
     {
@@ -52,6 +94,15 @@ class QueueProgress
         $patientsAhead = $aheadQueues->count();
         $waitingAhead = $aheadQueues->where('queue_status', 'waiting')->count();
         $consultingAhead = $patientsAhead - $waitingAhead;
+        $clinicRooms = self::clinicRoomBoard();
+        $consultingNowCount = collect($clinicRooms)->where('active', true)->count();
+        $waitingAheadQueues = $aheadQueues
+            ->where('queue_status', 'waiting')
+            ->values()
+            ->map(fn ($ahead, $idx) => [
+                'position' => $idx + 1,
+                'number' => $ahead->queue_number,
+            ])->all();
 
         $servingPatientAhead = $nowServing && $queue && $nowServing->id !== $queue->id
             && $nowServing->check_in_time && $queue->check_in_time
@@ -162,6 +213,9 @@ class QueueProgress
             'patientsAhead' => $patientsAhead,
             'waitingAhead' => $waitingAhead,
             'consultingAhead' => $consultingAhead,
+            'consultingNowCount' => $consultingNowCount,
+            'clinicRooms' => $clinicRooms,
+            'waitingAheadQueues' => $waitingAheadQueues,
             'aheadQueues' => $aheadQueues->map(fn ($ahead) => [
                 'number' => $ahead->queue_number,
                 'status' => in_array($ahead->queue_status, ['called', 'in_consultation'], true) ? 'In consultation' : 'Waiting',
@@ -186,8 +240,9 @@ class QueueProgress
             'symptomDetail' => $symptomCount > 0 ? $symptomCount . ' item' . ($symptomCount === 1 ? '' : 's') . ' shared' : 'Pre-check needed',
             'vitalsState' => $vitalsState,
             'vitalsDetail' => match (true) {
+                $appointment->vitals_recorded_at && $appointment->weight_kg !== null => 'Height, weight & BMI recorded',
                 $appointment->hasPrototypeHeight() => 'Prototype height estimate recorded · weight pending',
-                (bool) $appointment->vitals_recorded_at => $appointment->weight_kg === null ? 'Height recorded · weight pending' : 'Height and weight recorded',
+                (bool) $appointment->vitals_recorded_at => 'Height recorded · weight pending',
                 $inConsultation || $consultationComplete => 'Measurements are not recorded for this visit',
                 $checkedIn => 'Complete at the clinic station',
                 default => 'Complete when you arrive',

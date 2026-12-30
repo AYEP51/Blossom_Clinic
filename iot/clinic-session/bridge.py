@@ -1358,7 +1358,7 @@ def run():
             sync_message = 'QR detected · confirming booking and queue. You may lower the phone.'
             set_scan_event('scanning', sync_message, qr_code=qr_upper)
             threading.Thread(target=play_tone_safe, args=('scanning',), daemon=True).start()
-        last_scan = {code: seen for code, seen in last_scan.items() if now - seen < 20}
+        last_scan = {code: seen for code, seen in last_scan.items() if now - seen < 4}
         pending_scan = outbox.first('scan')
         if pending_scan and scan_future is None and now >= next_scan_attempt:
             scan_request = pending_scan
@@ -1380,6 +1380,9 @@ def run():
                 result = vitals_future.result()
                 station_changed_at = now
                 outbox.acknowledge(vitals_request[0])
+                saved_qr = str(vitals_request[2].get('qr_code') or '').upper()
+                if saved_qr:
+                    last_scan = {code: seen for code, seen in last_scan.items() if code.upper() != saved_qr}
                 sync_message = 'Measurement saved in the visit record.'
                 print('Sensor result saved for visit #' + str(result['appointment_id']), flush=True)
                 if station.get('appointment_id') == result['appointment_id']:

@@ -342,12 +342,69 @@ class StaffStationController extends Controller
         abort_if(! $isActiveOrCompletedToday && $klNow->gte($appointment->checkInDeadline()->addMinutes(30)), 409, 'This visit slot has ended. Editing is closed.');
 
         $allowedSteps = $appointment->isMedicalCheckup()
-            ? ['temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eyes_test', 'colour_blindness']
-            : ['temperature'];
+            ? ['vital_signs', 'temperature', 'blood_test', 'blood_pressure', 'urine_test', 'eye_test', 'eyes_test', 'colour_blindness']
+            : ['vital_signs', 'temperature'];
 
         abort_unless(in_array($step, $allowedSteps, true), 422, 'This screening step is not applicable to '.$appointment->serviceTypeLabel().'.');
 
         $payload = match ($step) {
+            'vital_signs' => (function () use ($request, $appointment) {
+                $isCheckup = $appointment->isMedicalCheckup();
+                $data = $request->validate([
+                    'temperature_c' => ['required', 'numeric', 'between:30,45'],
+                    'temperature_status' => ['nullable', 'in:normal,abnormal'],
+                    'blood_pressure_systolic' => [$isCheckup ? 'required' : 'nullable', 'integer', 'between:50,260'],
+                    'blood_pressure_diastolic' => [$isCheckup ? 'required' : 'nullable', 'integer', 'between:30,180'],
+                    'spo2_percent' => ['nullable', 'integer', 'between:50,100'],
+                    'heart_rate_bpm' => ['nullable', 'integer', 'between:30,220'],
+                    'pulse_bpm' => ['nullable', 'integer', 'between:30,220'],
+                    'pain_score' => ['nullable', 'integer', 'between:0,10'],
+                    'bp_notes' => ['nullable', 'string', 'max:255'],
+                    'vital_signs_status' => ['nullable', 'in:normal,abnormal'],
+                ]);
+
+                $result = [
+                    'temperature_c' => $data['temperature_c'],
+                    'temperature_recorded_at' => now(),
+                    'temperature_status' => $data['temperature_status'] ?? null,
+                    'spo2_percent' => $data['spo2_percent'] ?? null,
+                    'heart_rate_bpm' => $data['heart_rate_bpm'] ?? null,
+                    'pulse_bpm' => $data['pulse_bpm'] ?? null,
+                    'pain_score' => $data['pain_score'] ?? null,
+                    'bp_notes' => $data['bp_notes'] ?? null,
+                    'vital_signs_status' => $data['vital_signs_status'] ?? null,
+                ];
+                if (isset($data['blood_pressure_systolic'], $data['blood_pressure_diastolic'])) {
+                    $result['bp_systolic'] = $data['blood_pressure_systolic'];
+                    $result['bp_diastolic'] = $data['blood_pressure_diastolic'];
+                    $result['bp_recorded_at'] = now();
+                }
+
+                return $result;
+            })(),
+            'eye_test' => (function () use ($request) {
+                $data = $request->validate([
+                    'eyes_test_left' => ['required', 'string', 'max:60'],
+                    'eyes_test_right' => ['required', 'string', 'max:60'],
+                    'eyes_test_notes' => ['nullable', 'string', 'max:255'],
+                    'eyes_test_status' => ['nullable', 'in:normal,abnormal'],
+                    'colour_blindness_result' => ['required', 'string', 'max:120'],
+                    'colour_blindness_notes' => ['nullable', 'string', 'max:255'],
+                    'colour_blindness_status' => ['nullable', 'in:normal,abnormal'],
+                ]);
+
+                return [
+                    'eyes_left' => $data['eyes_test_left'],
+                    'eyes_right' => $data['eyes_test_right'],
+                    'eyes_notes' => $data['eyes_test_notes'] ?? null,
+                    'eyes_test_status' => $data['eyes_test_status'] ?? null,
+                    'eyes_recorded_at' => now(),
+                    'colour_blindness_result' => $data['colour_blindness_result'],
+                    'colour_blindness_notes' => $data['colour_blindness_notes'] ?? null,
+                    'colour_blindness_status' => $data['colour_blindness_status'] ?? null,
+                    'colour_blindness_recorded_at' => now(),
+                ];
+            })(),
             'temperature' => (function () use ($request) {
                 $data = $request->validate([
                     'temperature_c' => ['required', 'numeric', 'between:30,45'],
@@ -467,7 +524,8 @@ class StaffStationController extends Controller
         );
 
         return response()->json([
-            'message' => ucfirst(str_replace('_', ' ', $step)).' saved to Supabase.',
+            'message' => ucfirst(str_replace('_', ' ', $step)).' marked Done & synced to Patient Care Journey.',
+            'step' => $step,
             'screening' => $screening->fresh()->clinicalSummary(),
         ]);
     }

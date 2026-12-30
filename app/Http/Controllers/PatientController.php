@@ -49,6 +49,10 @@ class PatientController extends Controller
             && $appointment->payment?->payment_status !== 'paid');
         $latestClinicalSummary = $this->buildLatestClinicalSummary($appointments);
         $journeyProgress = $journeyAppointment ? QueueProgress::build($journeyAppointment) : null;
+        $clinicRooms = $journeyProgress['clinicRooms'] ?? QueueProgress::clinicRoomBoard();
+        $waitingClinicCount = ClinicQueue::where('queue_status', 'waiting')
+            ->whereDate('check_in_time', today())
+            ->count();
         $upcomingFollowUps = $patient->medicalRecords()
             ->with(['doctor', 'appointment'])
             ->where(function ($query) {
@@ -78,6 +82,8 @@ class PatientController extends Controller
             'latestVitalsAppointment' => $latestVitalsAppointment,
             'latestClinicalSummary' => $latestClinicalSummary,
             'journeyProgress' => $journeyProgress,
+            'clinicRooms' => $clinicRooms,
+            'waitingClinicCount' => $waitingClinicCount,
             'upcomingFollowUps' => $upcomingFollowUps,
             'upcomingAdvanceBookings' => $upcomingAdvanceBookings,
             'completedCount' => $appointments->filter(fn ($appointment) => $appointment->careStatus() === 'Completed')->count(),
@@ -494,7 +500,7 @@ class PatientController extends Controller
         $this->authorizePatientAppointment($appointment);
         app(ClinicNoShowService::class)->expireDue();
         $appointment->refresh();
-        $appointment->load(['queue', 'payment', 'medicalRecord']);
+        $appointment->load(['queue', 'payment', 'medicalRecord', 'screening']);
         $progress = QueueProgress::build($appointment);
         return response()->json([
             'queue_number' => $appointment->queue?->queue_number,
@@ -506,13 +512,15 @@ class PatientController extends Controller
             'checked_in_today' => $progress['checkedInToday'],
             'waiting_ahead' => $appointment->queue?->check_in_time?->isToday() ? $progress['waitingAhead'] : null,
             'patients_ahead' => $appointment->queue?->check_in_time?->isToday() ? $progress['patientsAhead'] : null,
+            'clinic_rooms' => $progress['clinicRooms'],
+            'consulting_now' => $progress['consultingNowCount'],
         ]);
     }
 
     public function queueProgress(Appointment $appointment)
     {
         $this->authorizePatientAppointment($appointment);
-        $appointment->load(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord']);
+        $appointment->load(['doctor', 'payment', 'queue', 'qrCode', 'medicalRecord', 'screening']);
 
         return view('patient.queue.tracker', [
             'appointment' => $appointment,

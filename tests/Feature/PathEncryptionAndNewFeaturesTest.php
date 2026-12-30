@@ -2732,4 +2732,284 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_google_oauth_and_live_polling_do_not_trigger_429(): void
+    {
+        for ($i = 0; $i < 12; $i++) {
+            $response = $this->get(route('auth.google.redirect'));
+            $this->assertNotSame(429, $response->status(), 'Google OAuth redirect must not trigger 429 on attempt #'.($i + 1));
+        }
+
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Poll Burst Patient',
+            'ic_number' => '980202-10-4455',
+            'phone_number' => '012-4445566',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'waiting',
+            'symptom_details' => ['Fever'],
+        ]);
+        $appointment->queue()->create([
+            'queue_number' => 'A001',
+            'queue_status' => 'waiting',
+            'check_in_time' => now(),
+            'room' => 'Waiting for doctor',
+        ]);
+
+        for ($i = 0; $i < 8; $i++) {
+            $this->actingAs($patientUser)->get(route('patient.queue.progress', $appointment))->assertOk();
+            $this->actingAs($patientUser)->getJson(route('patient.queue.live', $appointment))->assertOk();
+        }
+    }
+
+    public function test_queue_progress_and_patient_dashboard_show_all_rooms_without_doctor_names(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-03-04 10:15:00', ClinicHours::TIMEZONE));
+
+        $doctors = [];
+        foreach ([
+            ['Room 1', 'Dr Secret Alpha'],
+            ['Room 2', 'Dr Secret Beta'],
+            ['Room 3', 'Dr Secret Gamma'],
+        ] as [$room, $name]) {
+            $u = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+            $doctors[$room] = $u->doctor()->create([
+                'doctor_name' => $name,
+                'specialization' => 'General Practice',
+                'phone_number' => '012-555'.random_int(1000, 9999),
+                'email' => $u->email,
+                'room' => $room,
+            ]);
+        }
+
+        $makePatient = function (string $name, string $ic) {
+            $u = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+            $p = $u->patient()->create([
+                'patient_name' => $name,
+                'ic_number' => $ic,
+                'phone_number' => '013-666'.random_int(1000, 9999),
+                'email' => $u->email,
+                'gender' => 'Male',
+            ]);
+
+            return [$u, $p];
+        };
+
+        // Patient 1 in Room 1, Patient 2 in Room 2, Patient 3 waiting ahead, Patient 4 is viewer.
+        [, $p1] = $makePatient('Queue P1', '900101-10-1001');
+        $a1 = Appointment::create(['patient_id' => $p1->id, 'doctor_id' => $doctors['Room 1']->id, 'appointment_date' => today(), 'appointment_time' => '10:00:00', 'slot_window' => '10:00-12:00', 'service_type' => 'outpatient', 'appointment_status' => 'in_consultation']);
+        $a1->queue()->create(['queue_number' => 'A001', 'queue_status' => 'in_consultation', 'room' => 'Room 1', 'check_in_time' => now()->subMinutes(30), 'called_at' => now()->subMinutes(8)]);
+
+        [, $p2] = $makePatient('Queue P2', '900101-10-1002');
+        $a2 = Appointment::create(['patient_id' => $p2->id, 'doctor_id' => $doctors['Room 2']->id, 'appointment_date' => today(), 'appointment_time' => '10:00:00', 'slot_window' => '10:00-12:00', 'service_type' => 'medical_checkup', 'appointment_status' => 'in_consultation']);
+        $a2->queue()->create(['queue_number' => 'B001', 'queue_status' => 'in_consultation', 'room' => 'Room 2', 'check_in_time' => now()->subMinutes(25), 'called_at' => now()->subMinutes(5)]);
+
+        [, $p3] = $makePatient('Queue P3', '900101-10-1003');
+        $a3 = Appointment::create(['patient_id' => $p3->id, 'appointment_date' => today(), 'appointment_time' => '10:00:00', 'slot_window' => '10:00-12:00', 'service_type' => 'outpatient', 'appointment_status' => 'waiting']);
+        $a3->queue()->create(['queue_number' => 'A002', 'queue_status' => 'waiting', 'room' => 'Waiting for doctor', 'check_in_time' => now()->subMinutes(20)]);
+
+        [$u4, $p4] = $makePatient('Queue Viewer', '900101-10-1004');
+        $a4 = Appointment::create(['patient_id' => $p4->id, 'appointment_date' => today(), 'appointment_time' => '10:00:00', 'slot_window' => '10:00-12:00', 'service_type' => 'outpatient', 'appointment_status' => 'waiting']);
+        $a4->queue()->create(['queue_number' => 'A003', 'queue_status' => 'waiting', 'room' => 'Waiting for doctor', 'check_in_time' => now()->subMinutes(10)]);
+
+        $progress = \App\Support\QueueProgress::build($a4);
+        $this->assertSame(1, $progress['waitingAhead']);
+        $this->assertSame(3, $progress['patientsAhead']);
+        $this->assertSame(2, $progress['consultingNowCount']);
+        $this->assertCount(3, $progress['clinicRooms']);
+
+        foreach ($progress['clinicRooms'] as $roomInfo) {
+            $this->assertArrayNotHasKey('doctor_name', $roomInfo);
+        }
+
+        $dashboard = $this->actingAs($u4)->get(route('patient.dashboard'))->assertOk();
+        $dashboard->assertSee('Room 1')->assertSee('Room 2')->assertSee('Room 3')
+            ->assertSee('A001')->assertSee('B001')->assertSee('A002')->assertSee('Available')
+            ->assertDontSee('Dr Secret Alpha')
+            ->assertDontSee('Dr Secret Beta')
+            ->assertDontSee('Dr Secret Gamma');
+
+        $tracker = $this->actingAs($u4)->get(route('patient.queue.progress', $a4))->assertOk();
+        $tracker->assertSee('Before your turn')
+            ->assertSee('Room 1')->assertSee('Room 2')->assertSee('Room 3')
+            ->assertSee('A001')->assertSee('B001')->assertSee('A002')
+            ->assertDontSee('Dr Secret Alpha')
+            ->assertDontSee('Dr Secret Beta')
+            ->assertDontSee('Dr Secret Gamma');
+
+        $this->travelBack();
+    }
+
+    public function test_staff_medical_checkup_section_done_buttons_turn_patient_journey_green_one_by_one(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-03-05 10:30:00', ClinicHours::TIMEZONE));
+
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Step By Step Checkup',
+            'ic_number' => '970707-10-7788',
+            'phone_number' => '012-7770011',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appt = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'medical_checkup',
+            'appointment_status' => 'waiting',
+            'height_cm' => 165.0,
+            'weight_kg' => 58.0,
+            'bmi' => 21.3,
+            'vitals_recorded_at' => now(),
+        ]);
+        $appt->queue()->create(['queue_number' => 'B001', 'queue_status' => 'waiting', 'check_in_time' => now()->subMinutes(5)]);
+        $appt->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-STEPDONE001', 'status' => 'checked_in', 'scanned_at' => now()->subMinutes(5)]);
+
+        $stepStates = function () use ($appt) {
+            $progress = \App\Support\QueueProgress::build($appt->fresh());
+
+            return collect($progress['steps'])->pluck('state', 'key')->all();
+        };
+
+        // Initially after measurement: vital_signs is active, blood/urine/eye are pending.
+        $s0 = $stepStates();
+        $this->assertSame('active', $s0['vital_signs']);
+        $this->assertSame('pending', $s0['blood_test']);
+        $this->assertSame('pending', $s0['urine_test']);
+        $this->assertSame('pending', $s0['eye_test']);
+
+        // 1. Staff clicks Done on Vital Signs -> ONLY vital_signs turns green (done).
+        $this->actingAs($staff)->postJson(route('staff.screening.save', [$appt, 'vital_signs']), [
+            'temperature_c' => 36.7,
+            'temperature_status' => 'normal',
+            'blood_pressure_systolic' => 118,
+            'blood_pressure_diastolic' => 76,
+            'spo2_percent' => 98,
+            'heart_rate_bpm' => 72,
+            'pulse_bpm' => 72,
+            'pain_score' => 0,
+            'vital_signs_status' => 'normal',
+        ])->assertOk()->assertJsonPath('screening.vital_signs_done', true);
+
+        $s1 = $stepStates();
+        $this->assertSame('done', $s1['vital_signs']);
+        $this->assertSame('active', $s1['blood_test']);
+        $this->assertSame('pending', $s1['urine_test']);
+        $this->assertSame('pending', $s1['eye_test']);
+
+        // 2. Staff clicks Done on Blood Test -> ONLY blood_test turns green next.
+        $this->actingAs($staff)->postJson(route('staff.screening.save', [$appt, 'blood_test']), [
+            'blood_fbc_result' => 'Normal',
+            'blood_sugar_result' => '4.9 mmol/L',
+            'blood_lipid_result' => 'Optimal',
+            'blood_test_status' => 'normal',
+        ])->assertOk()->assertJsonPath('screening.blood_test_done', true);
+
+        $s2 = $stepStates();
+        $this->assertSame('done', $s2['vital_signs']);
+        $this->assertSame('done', $s2['blood_test']);
+        $this->assertSame('active', $s2['urine_test']);
+        $this->assertSame('pending', $s2['eye_test']);
+
+        // 3. Staff clicks Done on Urine Test -> ONLY urine_test turns green next.
+        $this->actingAs($staff)->postJson(route('staff.screening.save', [$appt, 'urine_test']), [
+            'urine_test_result' => 'Normal · Kidney Function Clear',
+            'urine_test_status' => 'normal',
+        ])->assertOk()->assertJsonPath('screening.urine_done', true);
+
+        $s3 = $stepStates();
+        $this->assertSame('done', $s3['urine_test']);
+        $this->assertSame('active', $s3['eye_test']);
+
+        // 4. Staff clicks Done on Eye Test -> eye_test turns green.
+        $this->actingAs($staff)->postJson(route('staff.screening.save', [$appt, 'eye_test']), [
+            'eyes_test_left' => '6/6',
+            'eyes_test_right' => '6/6',
+            'eyes_test_status' => 'normal',
+            'colour_blindness_result' => 'Normal Trichromatic',
+            'colour_blindness_status' => 'normal',
+        ])->assertOk()->assertJsonPath('screening.eye_test_done', true);
+
+        $s4 = $stepStates();
+        $this->assertSame('done', $s4['eye_test']);
+
+        $this->travelBack();
+    }
+
+    public function test_missed_slot_expires_qr_and_rescan_after_vitals_is_rejected_as_already_used(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        config(['services.clinic_scanner.token' => 'test-scanner-token']);
+        $headers = ['X-Clinic-Scanner-Key' => 'test-scanner-token'];
+
+        // Part A: Missed 2:00-4:00 PM slot expires right after 4:00 PM.
+        $this->travelTo(Carbon::parse('2031-03-06 14:00:00', ClinicHours::TIMEZONE));
+        $pUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $pUser->patient()->create([
+            'patient_name' => 'Window Expiry Patient',
+            'ic_number' => '960606-10-6677',
+            'phone_number' => '012-8881122',
+            'email' => $pUser->email,
+            'gender' => 'Male',
+        ]);
+        $missedAppt = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => today(),
+            'appointment_time' => '14:00:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        $missedAppt->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Waiting for doctor']);
+        $missedQr = $missedAppt->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-MISSED24001', 'status' => 'active']);
+
+        $this->travelTo(Carbon::parse('2031-03-06 16:01:00', ClinicHours::TIMEZONE));
+        app(ClinicNoShowService::class)->expireDue();
+        $this->assertSame('revoked', $missedQr->fresh()->status);
+        $this->assertSame('cancelled', $missedAppt->fresh()->appointment_status);
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $missedQr->qr_code], $headers)->assertStatus(409);
+
+        // Part B: Scanned + height/weight recorded QR is rejected on 2nd scan with already_used & already_measured.
+        $this->travelTo(Carbon::parse('2031-03-07 14:15:00', ClinicHours::TIMEZONE));
+        $activeAppt = Appointment::create([
+            'patient_id' => $patient->id,
+            'appointment_date' => today(),
+            'appointment_time' => '14:00:00',
+            'slot_window' => '14:00-16:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        $activeAppt->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Waiting for doctor']);
+        $activeQr = $activeAppt->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-ONETIME2402', 'status' => 'active']);
+
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $activeQr->qr_code], $headers)->assertOk();
+        $activeAppt->update([
+            'height_cm' => 170.0,
+            'weight_kg' => 65.0,
+            'bmi' => 22.49,
+            'vitals_recorded_at' => now(),
+        ]);
+
+        $this->travelTo(Carbon::parse('2031-03-07 14:20:00', ClinicHours::TIMEZONE));
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $activeQr->qr_code], $headers)
+            ->assertStatus(409)
+            ->assertJsonPath('already_used', true)
+            ->assertJsonPath('already_measured', true)
+            ->assertJsonPath('message', 'This QR code has already been scanned and is no longer valid. Please book the next available slot.');
+
+        $this->travelBack();
+    }
 }

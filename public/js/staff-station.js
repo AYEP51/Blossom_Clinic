@@ -807,10 +807,12 @@ document.addEventListener('DOMContentLoaded', () => {
       el('activate-label').textContent = sensorRequestPending ? 'Activating…' : data.status === 'measuring' ? 'Sensors active' : data.status === 'done' ? 'Measurement saved' : 'Activate sensors';
       if (data.operations_open === false) {
         if (el('save-vital-signs-btn')) el('save-vital-signs-btn').disabled = true;
+        document.querySelectorAll('[data-step-save]').forEach(btn => { btn.disabled = true; });
         if (el('screening-guidance')) el('screening-guidance').textContent = 'Clinic operations closed (10:30 PM – 8:00 AM). Queue resets until 8:00 AM.';
         message('Clinic operations closed (10:30 PM – 8:00 AM). Reopens at 8:00 AM.');
       } else {
         if (el('save-vital-signs-btn')) el('save-vital-signs-btn').disabled = false;
+        document.querySelectorAll('[data-step-save]').forEach(btn => { btn.disabled = false; });
         if (data.grace_window) {
           message('Grace window active (10:00 – 10:30 PM): finishing 8:00 – 10:00 PM slot patients only.');
         }
@@ -1170,11 +1172,34 @@ document.addEventListener('DOMContentLoaded', () => {
     if (formTitle) formTitle.textContent = isCheckup
       ? 'Vital Signs · Temp, BP, SpO2, HR, Pulse & Pain Score'
       : 'Outpatient · Vital Signs (Temp, BP, SpO2, HR, Pulse & Pain Score)';
-    if (saveBtn) saveBtn.textContent = isCheckup ? 'Save Vital Signs & Screening' : 'Save Vital Signs';
+    if (saveBtn) saveBtn.textContent = isCheckup ? 'Save All & Close' : 'Save Vital Signs';
 
     const vitalSignsComplete = isCheckup
       ? (!!scr.temperature_done && !!scr.bp_done && !!scr.blood_test_done && !!scr.urine_done && !!scr.eye_test_done)
       : (!!scr.vital_signs_done || !!scr.temperature_done);
+    const sectionDoneMap = {
+      vital_signs: isCheckup ? !!scr.vital_signs_done : !!(scr.vital_signs_done || scr.temperature_done),
+      blood_test: !!scr.blood_test_done,
+      urine_test: !!scr.urine_done,
+      eye_test: !!scr.eye_test_done,
+    };
+    const sectionIdMap = {
+      vital_signs: 'section-vital-signs',
+      blood_test: 'section-blood-test',
+      urine_test: 'section-urine-test',
+      eye_test: 'section-eye-test',
+    };
+    Object.entries(sectionDoneMap).forEach(([stepKey, isDone]) => {
+      const card = el(sectionIdMap[stepKey]);
+      if (!card) return;
+      card.classList.toggle('is-done', isDone);
+      const stepBtn = card.querySelector('[data-step-save]');
+      if (stepBtn) {
+        stepBtn.classList.toggle('is-done', isDone);
+        const label = stepBtn.querySelector('span');
+        if (label) label.textContent = isDone ? 'Done · Update' : 'Done';
+      }
+    });
 
     if (el('input-bp-sys')) el('input-bp-sys').required = isCheckup;
     if (el('input-bp-dia')) el('input-bp-dia').required = isCheckup;
@@ -1183,14 +1208,26 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `Medical Checkup · ${scr.completed_count ?? 0}/6`
       : `Outpatient · ${(scr.vital_signs_done || scr.temperature_done) ? 'Vital Signs Saved' : 'Enter Vital Signs'}`;
     el('screening-guidance').textContent = isCheckup
-      ? 'Enter Vital Signs (Temp, BP, SpO2, HR, Pulse, Pain), Blood Test, Urine Test (Kidney Function) & Eye Test below.'
-      : 'Height & weight saved. Enter Outpatient Vital Signs (Temperature, SpO2, Pain Score, BP, Heart Rate & Pulse) below and save to hand off to the Doctor.';
+      ? 'Tap Done on each section (1 → 2 → 3 → 4) to turn the Patient Care Journey green step-by-step, or Save All & Close when finished.'
+      : 'Height & weight saved. Enter Outpatient Vital Signs (Temperature, SpO2, Pain Score, BP, Heart Rate & Pulse) below and tap Done or Save.';
 
     form?.classList.toggle('done', vitalSignsComplete);
-    if (el('badge-vital-signs')) el('badge-vital-signs').textContent = (scr.vital_signs_done || scr.temperature_done) ? '✓ Vital Signs Saved' : 'Pending';
-    if (el('badge-blood-test')) el('badge-blood-test').textContent = scr.blood_test_done ? '✓ Saved' : 'Pending';
-    if (el('badge-urine-test')) el('badge-urine-test').textContent = scr.urine_done ? '✓ Saved' : 'Pending';
-    if (el('badge-eyes-test')) el('badge-eyes-test').textContent = scr.eye_test_done ? `${scr.eyes_left ?? '—'}/${scr.eyes_right ?? '—'}` : 'Pending';
+    if (el('badge-vital-signs')) {
+      el('badge-vital-signs').textContent = sectionDoneMap.vital_signs ? '✓ Done' : 'Pending';
+      el('badge-vital-signs').classList.toggle('is-done', sectionDoneMap.vital_signs);
+    }
+    if (el('badge-blood-test')) {
+      el('badge-blood-test').textContent = scr.blood_test_done ? '✓ Done' : 'Pending';
+      el('badge-blood-test').classList.toggle('is-done', !!scr.blood_test_done);
+    }
+    if (el('badge-urine-test')) {
+      el('badge-urine-test').textContent = scr.urine_done ? '✓ Done' : 'Pending';
+      el('badge-urine-test').classList.toggle('is-done', !!scr.urine_done);
+    }
+    if (el('badge-eyes-test')) {
+      el('badge-eyes-test').textContent = scr.eye_test_done ? `✓ ${scr.eyes_left ?? '—'}/${scr.eyes_right ?? '—'}` : 'Pending';
+      el('badge-eyes-test').classList.toggle('is-done', !!scr.eye_test_done);
+    }
 
     if (forcePopulate || loadedFormAppointment !== patient.appointment_id) {
       loadedFormAppointment = patient.appointment_id;
@@ -1221,6 +1258,68 @@ document.addEventListener('DOMContentLoaded', () => {
       setSelectValue('input-colour-blindness-status', scr.colour_blindness_status, 'normal');
     }
   }
+  document.querySelectorAll('[data-step-save]').forEach((stepBtn) => {
+    stepBtn.addEventListener('click', async () => {
+      if (!currentAppointment && !currentAppointmentKey) return;
+      const step = stepBtn.dataset.stepSave;
+      const card = stepBtn.closest('.screening-section-card');
+      if (!step || !card) return;
+      const fields = Array.from(card.querySelectorAll('input:not(:disabled), select:not(:disabled)'));
+      for (const field of fields) {
+        if (!field.reportValidity()) return;
+      }
+      const payload = {};
+      fields.forEach((field) => {
+        if (field.name) payload[field.name] = field.value;
+      });
+      const routeKey = currentAppointmentKey || currentAppointment;
+      const url = `${root.dataset.screeningBaseUrl}/${routeKey}/screening/${step}`;
+      const labelSpan = stepBtn.querySelector('span');
+      const prevText = labelSpan ? labelSpan.textContent : 'Done';
+      stepBtn.disabled = true;
+      if (labelSpan) labelSpan.textContent = 'Saving…';
+      try {
+        if (!navigator.onLine) {
+          enqueueOffline(url, payload, step.replaceAll('_', ' '));
+          message(`Offline · ${step.replaceAll('_', ' ')} saved locally. Will auto-sync to Supabase.`);
+          card.classList.add('is-done');
+          stepBtn.classList.add('is-done');
+          if (labelSpan) labelSpan.textContent = 'Queued';
+          return;
+        }
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Unable to save this section.');
+        message(data.message);
+        if (data.screening) {
+          if (manualEditingAppointment) {
+            manualEditingAppointment = { ...manualEditingAppointment, screening: data.screening };
+            renderScreeningPanel(manualEditingAppointment, false);
+          } else {
+            const match = lastAllBookings.find(v => v.appointment_id === currentAppointment);
+            if (match) match.screening = data.screening;
+            renderScreeningPanel({ ...(match || {}), appointment_id: currentAppointment, appointment_route_key: currentAppointmentKey, service_type: match?.service_type || 'medical_checkup', height_cm: match?.height_cm ?? 1, screening: data.screening }, false);
+          }
+        }
+        await refresh();
+      } catch (error) {
+        if (error instanceof TypeError) {
+          enqueueOffline(url, payload, step.replaceAll('_', ' '));
+          message(`Offline · ${step.replaceAll('_', ' ')} saved locally. Will auto-sync to Supabase.`);
+          if (labelSpan) labelSpan.textContent = 'Queued';
+        } else {
+          message(error.message);
+          if (labelSpan) labelSpan.textContent = prevText;
+        }
+      } finally {
+        stepBtn.disabled = false;
+      }
+    });
+  });
   el('form-vital-signs')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!currentAppointment && !currentAppointmentKey) return;

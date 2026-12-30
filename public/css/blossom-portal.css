@@ -5019,3 +5019,182 @@ html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-pharmacy{background
 html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-maintenance{background:#431e09!important;color:#fed7aa!important;border-color:#ea580c!important}
 html[data-theme="dark"] .clinic-portal .status-pill.cat-pill-other{background:#1e293b!important;color:#cbd5e1!important;border-color:#475569!important}
 .clinic-portal .num-cell{text-align:right!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+
+/* =====================================================================
+   Live Queue Position & Active Consultation Rooms Board (Privacy-Safe)
+   Shows Queue # + Room # ONLY (never doctor names on patient board)
+   ===================================================================== */
+.clinic-portal .patient-tracker{padding:12px 14px!important}
+.clinic-portal .patient-tracker .journey-heading{margin-bottom:8px!important;gap:8px!important}
+.clinic-portal .patient-tracker .journey-heading h2{font-size:1.05rem!important;margin:1px 0 0!important}
+.clinic-portal .queue-live-board{display:grid;gap:8px;margin-bottom:10px}
+.clinic-portal .qlb-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.clinic-portal .qlb-metric{
+    display:grid;gap:2px;padding:7px 10px;border-radius:10px;
+    border:1px solid #f0d7e3;background:#fff9fc;min-width:0;
+}
+.clinic-portal .qlb-metric.is-highlight{
+    background:linear-gradient(135deg,#fff0f6 0%,#ffe4f0 100%);
+    border-color:#e8a9c5;
+}
+.clinic-portal .qlb-label{
+    display:inline-flex;align-items:center;gap:4px;font-size:.64rem;font-weight:800;
+    letter-spacing:.04em;text-transform:uppercase;color:#8c2e5a;line-height:1.1;
+}
+.clinic-portal .qlb-label svg{width:12px;height:12px;flex:0 0 12px}
+.clinic-portal .qlb-val-row{display:flex;align-items:baseline;gap:5px;min-width:0;flex-wrap:wrap}
+.clinic-portal .qlb-val{font-size:1.25rem;line-height:1.1;font-weight:800;color:#2f1c28;font-variant-numeric:tabular-nums}
+.clinic-portal .qlb-val.qlb-val-sm{font-size:.94rem}
+.clinic-portal .qlb-val-row small{font-size:.68rem;font-weight:700;color:#7a3556}
+.clinic-portal .qlb-sub{font-size:.64rem;font-weight:600;color:#785869;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.clinic-portal .qlb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.clinic-portal .qlb-head-title .eyebrow{font-size:.6rem!important;letter-spacing:.06em;display:block;margin-bottom:1px}
+.clinic-portal .qlb-head-title h2{font-size:.92rem!important;margin:0!important;line-height:1.15}
+.clinic-portal .qlb-head-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+
+.clinic-portal .queue-room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
+.clinic-portal .queue-room-grid-slim{margin-top:6px;margin-bottom:8px}
+.clinic-portal .queue-room-chip{
+    display:grid;gap:2px;padding:6px 9px;border-radius:9px;
+    border:1px solid #e9d7e0;background:#fff;min-width:0;
+}
+.clinic-portal .queue-room-chip.is-active{
+    background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 100%);
+    border-color:#86efac;
+}
+.clinic-portal .queue-room-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.clinic-portal .queue-room-name{
+    display:inline-flex;align-items:center;gap:4px;font-size:.66rem;font-weight:800;
+    color:#5e3d4f;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;
+}
+.clinic-portal .queue-room-name svg{width:11px;height:11px;color:#8c2e5a}
+.clinic-portal .queue-room-chip.is-active .queue-room-name{color:#065f46}
+.clinic-portal .queue-room-chip.is-active .queue-room-name svg{color:#059669}
+.clinic-portal .queue-room-dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex:0 0 7px}
+.clinic-portal .queue-room-chip.is-active .queue-room-dot{background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.65)}
+.clinic-portal .queue-room-body{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.clinic-portal .queue-room-body strong{font-size:.9rem;font-weight:800;color:#2f1c28;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clinic-portal .queue-room-chip.is-available .queue-room-body strong{font-size:.74rem;font-weight:700;color:#64748b}
+.clinic-portal .queue-room-body small{font-size:.62rem;font-weight:700;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clinic-portal .queue-room-chip.is-active .queue-room-body small{color:#047857}
+
+.clinic-portal .queue-line-strip{
+    display:grid;gap:4px;padding:6px 9px;border-radius:9px;
+    border:1px solid #f0dae5;background:#fffbfe;
+}
+.clinic-portal .queue-line-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.clinic-portal .queue-line-chip{
+    display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;
+    border:1px solid #e5c9d7;background:#fff;font-size:.7rem;color:#2f1c28;white-space:nowrap;
+}
+.clinic-portal .queue-line-chip.is-consulting{background:#ecfdf5;border-color:#86efac;color:#065f46}
+.clinic-portal .queue-line-chip.is-you{background:#9d174d;border-color:#9d174d;color:#fff}
+.clinic-portal .queue-line-chip .qlc-idx{
+    font-style:normal;font-size:.58rem;font-weight:800;letter-spacing:.03em;opacity:.78;
+}
+.clinic-portal .queue-line-chip strong{font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums}
+.clinic-portal .queue-line-chip small{font-size:.6rem;font-weight:700;opacity:.85}
+.clinic-portal .queue-line-empty{font-size:.72rem;font-weight:600;color:#065f46}
+.clinic-portal .queue-privacy-note{font-size:.61rem;color:#7a5b6c;line-height:1.2}
+.clinic-portal .qlb-dash-line{
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+    margin-top:7px;padding-top:6px;border-top:1px dashed #efd5e2;
+}
+.clinic-portal .qlb-dash-line-label{font-size:.68rem;font-weight:800;color:#7a3556;white-space:nowrap}
+.clinic-portal .journey-current.journey-current-slim{padding:8px 11px!important;margin-bottom:8px!important;gap:10px!important;border-radius:10px!important}
+.clinic-portal .journey-current.journey-current-slim .journey-current-icon{width:30px!important;height:30px!important;flex:0 0 30px!important}
+.clinic-portal .journey-current.journey-current-slim strong{font-size:.82rem!important}
+.clinic-portal .journey-current.journey-current-slim p{font-size:.7rem!important;margin:1px 0 0!important}
+.clinic-portal .journey-current.journey-current-slim .journey-serving strong{font-size:1rem!important}
+
+html[data-theme="dark"] .clinic-portal .qlb-metric,
+html[data-theme="dark"] .clinic-portal .queue-room-chip,
+html[data-theme="dark"] .clinic-portal .queue-line-strip,
+html[data-theme="dark"] .clinic-portal .queue-line-chip{background:#23161f;border-color:#4b2e3f;color:#f8eaf1}
+html[data-theme="dark"] .clinic-portal .qlb-metric.is-highlight{background:linear-gradient(135deg,#3b152a,#4c1a36);border-color:#9d174d}
+html[data-theme="dark"] .clinic-portal .queue-room-chip.is-active,
+html[data-theme="dark"] .clinic-portal .queue-line-chip.is-consulting{background:#0b2f22;border-color:#15803d;color:#bbf7d0}
+html[data-theme="dark"] .clinic-portal .qlb-val,
+html[data-theme="dark"] .clinic-portal .queue-room-body strong{color:#fdf2f8}
+html[data-theme="dark"] .clinic-portal .qlb-sub,
+html[data-theme="dark"] .clinic-portal .queue-privacy-note{color:#d8b4c7}
+
+@media(max-width:767px){
+    .clinic-portal .qlb-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+    .clinic-portal .queue-room-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+    .clinic-portal .qlb-metric{padding:6px 8px}
+    .clinic-portal .qlb-val{font-size:1.05rem}
+}
+
+/* =====================================================================
+   Tablet-Only Responsive Polish (iPad & Android Tablets: 768px–1180px)
+   STRICTLY scoped so Phone (<=767px) and Laptop/Desktop (>=1181px) are untouched.
+   ===================================================================== */
+@media (min-width: 768px) and (max-width: 1180px) {
+    .clinic-portal .main-content{padding:11px 14px!important}
+    .clinic-portal .grid{gap:9px!important}
+    .clinic-portal .panel,.clinic-portal .panel.panel-slim{padding:11px 13px!important;border-radius:13px!important}
+    .clinic-portal .panel-title{gap:8px!important;flex-wrap:wrap!important;margin-bottom:8px!important}
+    .clinic-portal .panel-title h2{font-size:.94rem!important}
+
+    /* Uniform slim 2-row filter bars & zero clipped inputs/dates */
+    .clinic-portal .search-form.search-unified{flex-wrap:wrap!important;gap:6px!important;align-items:center!important}
+    .clinic-portal .search-form.search-unified .search-two-row,
+    .clinic-portal .search-two-row{display:flex!important;flex-wrap:wrap!important;gap:6px!important;width:100%!important;align-items:center!important}
+    .clinic-portal .search-form.search-unified select,
+    .clinic-portal .search-form.search-unified .filter-date-field{flex:1 1 138px!important;max-width:100%!important;min-width:124px!important}
+    .clinic-portal .search-form.search-unified .search-input-wrap{flex:1 1 220px!important;min-width:180px!important}
+    .clinic-portal .filter-grid-slim{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+    .clinic-portal .admin-dashboard .print-range-inline{flex-wrap:wrap!important;overflow-x:visible!important;gap:5px!important}
+
+    /* Balanced Health Snapshot & Live Queue Room grids */
+    .clinic-portal .health-snapshot-strip,
+    .clinic-portal .health-snapshot-strip.has-six{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+    .clinic-portal .qlb-metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
+    .clinic-portal .queue-room-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+
+    /* Compact balanced Key-Value View/Edit Tables */
+    .clinic-portal .kv-table{table-layout:fixed!important;width:100%!important}
+    .clinic-portal .kv-table th{width:22%!important;padding:5px 8px!important;font-size:.66rem!important;white-space:normal!important}
+    .clinic-portal .kv-table td{width:28%!important;padding:5px 8px!important;font-size:.75rem!important}
+    .clinic-portal .table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+    .clinic-portal .data-table th,.clinic-portal .data-table td{padding:6px 8px!important;font-size:.74rem!important}
+
+    /* Booking slots & FPX bank selector */
+    .clinic-portal .slot-window-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+    .clinic-portal .fpx-bank-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+}
+
+/* Portrait Tablet (768px–1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .clinic-portal .kpi-strip.kpi-strip-5,
+    .clinic-portal .kpi-strip-slim.kpi-strip-5{grid-template-columns:repeat(auto-fit,minmax(142px,1fr))!important;gap:7px!important}
+    .clinic-portal .kpi-strip-slim .metric-card,
+    .clinic-portal .metric-card{padding:8px 10px!important;gap:8px!important;min-height:0!important}
+    .clinic-portal .metric-icon{width:30px!important;height:30px!important;flex:0 0 30px!important}
+    .clinic-portal .metric-card .metric-value{font-size:1.02rem!important;line-height:1.15!important}
+    .clinic-portal .two-column,
+    .clinic-portal .bento-2,
+    .clinic-portal .doc-bento-main,
+    .clinic-portal .doc-bento-lower,
+    .clinic-portal .settings-shell{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+    .clinic-portal .qlb-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .clinic-portal .settings-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important}
+}
+
+/* Landscape Tablet (1024px–1180px) */
+@media (min-width: 1024px) and (max-width: 1180px) {
+    .clinic-portal .app-shell:not(.settings-only):not(.sidebar-collapsed){grid-template-columns:200px minmax(0,1fr)!important}
+    .clinic-portal .kpi-strip.kpi-strip-5,
+    .clinic-portal .kpi-strip-slim.kpi-strip-5{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important}
+    .clinic-portal .kpi-strip-slim .metric-card,
+    .clinic-portal .metric-card{padding:7px 9px!important;gap:7px!important;min-height:0!important}
+    .clinic-portal .metric-icon{width:28px!important;height:28px!important;flex:0 0 28px!important}
+    .clinic-portal .metric-card .metric-value{font-size:clamp(.88rem,1.35vw,1.08rem)!important;line-height:1.15!important}
+    .clinic-portal .metric-card .muted{font-size:.66rem!important}
+    .clinic-portal .bento-2,
+    .clinic-portal .doc-bento-main,
+    .clinic-portal .doc-bento-lower{grid-template-columns:minmax(0,1.15fr) minmax(250px,.85fr)!important;gap:10px!important}
+    .clinic-portal .settings-shell{grid-template-columns:188px minmax(0,1fr)!important;gap:10px!important}
+}

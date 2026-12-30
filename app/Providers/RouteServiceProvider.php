@@ -46,12 +46,17 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('clinic-browser', function (Request $request) {
             if ($request->is(
                 'payment-gateway/billplz/callback',
+                'auth/google/redirect',
                 'auth/google/callback',
                 'auth/gmail-sender/callback',
                 'forgot-password',
                 'forgot-password/*',
                 'staff/station/camera-frame',
-                'staff/station/status'
+                'staff/station/status',
+                'clinic/vitals/latest',
+                'patient/appointments/*/queue/progress',
+                'patient/appointments/*/queue/live',
+                'admin/dashboard/flow'
             )) {
                 return Limit::none();
             }
@@ -89,6 +94,16 @@ class RouteServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(10)->by('pw-reset:'.$sessionKey.':'.$email)->response($friendly),
                 Limit::perMinute(40)->by('pw-reset-ip:'.($request->ip() ?: 'unknown'))->response($friendly),
+            ];
+        });
+        RateLimiter::for('clinic-google-oauth', function (Request $request) {
+            $sessionKey = $request->hasSession() ? $request->session()->getId() : ($request->ip() ?: 'unknown');
+            $friendly = fn (Request $req) => redirect()->route('login')
+                ->withErrors(['google' => 'Too many Google sign-in attempts. Please wait a moment and try again.']);
+
+            return [
+                Limit::perMinute(30)->by('google-oauth-session:'.$sessionKey)->response($friendly),
+                Limit::perMinute(120)->by('google-oauth-ip:'.($request->ip() ?: 'unknown'))->response($friendly),
             ];
         });
         RateLimiter::for('clinic-camera-stream', function (Request $request) {

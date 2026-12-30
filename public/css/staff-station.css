@@ -377,3 +377,111 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
 .sensor-readiness span{display:inline-flex;align-items:center;gap:5px;border:1px solid #f0cde0;font-weight:700;transition:all .16s ease}
 .sensor-readiness span.is-connected{background:#ecfdf5!important;border-color:#6ee7b7!important;color:#065f46!important}
 .sensor-readiness span.is-offline{background:#fef2f2!important;border-color:#fecaca!important;color:#991b1b!important}
+
+/* Per-Section Medical Checkup Screening Cards & Individual Done Buttons */
+.clinic-station .screening-section-card{
+    border:1px solid #efd5e2;
+    border-radius:11px;
+    background:#fff;
+    padding:8px 10px;
+    display:grid;
+    gap:7px;
+    transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.clinic-station .screening-section-card.is-done{
+    border-color:#86efac;
+    background:linear-gradient(180deg,#f0fdf4 0%,#ffffff 100%);
+    box-shadow:0 0 0 2px rgba(34,197,94,.08);
+}
+.clinic-station .screening-section-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+}
+.clinic-station .screening-section-title{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-width:0;
+    font-size:.82rem;
+    color:#2f1c28;
+}
+.clinic-station .screening-step-num{
+    display:inline-grid;
+    place-items:center;
+    width:21px;
+    height:21px;
+    border-radius:50%;
+    background:#fce7f3;
+    color:#9d174d;
+    border:1px solid #f9a8d4;
+    font-size:.7rem;
+    font-weight:800;
+    flex:0 0 21px;
+}
+.clinic-station .screening-section-card.is-done .screening-step-num{
+    background:#dcfce7;
+    color:#166534;
+    border-color:#86efac;
+}
+.clinic-station .screening-section-actions{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap;
+}
+.clinic-station .screening-section-actions .badge.is-done{
+    background:#dcfce7!important;
+    border-color:#86efac!important;
+    color:#166534!important;
+}
+.clinic-station .section-done-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    height:28px;
+    padding:0 11px;
+    border-radius:999px;
+    border:1.5px solid #d81b70;
+    background:linear-gradient(135deg,#ec4899 0%,#be185d 100%);
+    color:#fff;
+    font:inherit;
+    font-size:.72rem;
+    font-weight:800;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:all .16s ease;
+}
+.clinic-station .section-done-btn svg{width:13px;height:13px}
+.clinic-station .section-done-btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.clinic-station .section-done-btn.is-done{
+    border-color:#16a34a;
+    background:linear-gradient(135deg,#22c55e 0%,#15803d 100%);
+}
+.clinic-station .section-done-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+
+/* Tablet-Only Responsive Polish for Staff Station (768px–1180px)
+   STRICTLY scoped so Phone (<=680px/<=767px) and Laptop/Desktop (>=1181px) are untouched. */
+@media (min-width: 768px) and (max-width: 1180px) {
+    .clinic-station main{padding:.75rem 14px!important}
+    .clinic-station .staff-kpi-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important}
+    .clinic-station .staff-kpi-card{padding:7px 9px!important;gap:7px!important}
+    .clinic-station .staff-kpi-value{font-size:1rem!important}
+    .clinic-station .staff-kpi-label{font-size:.68rem!important}
+    .clinic-station .kv-table th{width:22%!important;padding:5px 8px!important;font-size:.64rem!important;white-space:normal!important}
+    .clinic-station .kv-table td{width:28%!important;padding:5px 8px!important;font-size:.75rem!important}
+    .clinic-station .arrivals-table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+    .clinic-station .arrivals-table th,.clinic-station .arrivals-table td{padding:.42rem .48rem!important;font-size:.72rem!important}
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+    .clinic-station .staff-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+    .clinic-station .station-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+    .clinic-station .staff-split-queues{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+    .clinic-station .camera-frame{max-width:520px!important;margin:0 auto!important}
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+    .clinic-station .station-grid{grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr)!important;gap:10px!important}
+    .clinic-station .staff-split-queues{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+}
