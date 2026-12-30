@@ -118,6 +118,9 @@ class StaffStationController extends Controller
             'prototype_demo_height_cm' => $station->height_prototype_mode && $station->last_sensor_seen_at
                 && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50))
                     ? PrototypeHeight::demoCentimetres($station->live_height_cm) : null,
+            'prototype_demo_weight_kg' => $station->height_prototype_mode && $station->weight_connected && $station->last_sensor_seen_at
+                && \Carbon\Carbon::parse($station->last_sensor_seen_at)->gt(now()->subSeconds(50))
+                    ? PrototypeHeight::demoKilograms($station->live_weight_kg) : null,
             'live_weight_kg' => $station->live_weight_kg,
             'now_serving' => $nowServing,
             'latest_queue_number' => $latestQueue,
@@ -144,7 +147,7 @@ class StaffStationController extends Controller
                     'bmi' => $visit->bmi,
                     'screening' => $visit->screening?->clinicalSummary(),
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
-                    'sensor_status' => $visit->vitals_recorded_at ? 'Height saved' : 'Awaiting sensor',
+                    'sensor_status' => $visit->vitals_recorded_at ? ($visit->weight_kg !== null ? 'Height, weight & BMI saved' : 'Height saved') : 'Awaiting sensor',
                     'doctor_name' => $visit->doctor?->doctor_name,
                     'room' => $visit->queue?->room ?? $visit->doctor?->room,
                     'queue_status' => $visit->queue?->queue_status,

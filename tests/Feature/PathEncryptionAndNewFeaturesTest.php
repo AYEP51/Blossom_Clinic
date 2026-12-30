@@ -2637,4 +2637,99 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
         }
         $this->actingAs($staffUser)->get(route('admin.expenses.print'))->assertRedirect(route('staff.dashboard'));
     }
+
+    public function test_prototype_height_and_weight_saves_bmi_and_shows_sensor_connected_across_all_roles(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-02-05 10:00:00', ClinicHours::TIMEZONE));
+        config(['services.clinic_scanner.token' => 'test-hx711-key']);
+        $headers = ['X-Clinic-Scanner-Key' => 'test-hx711-key'];
+
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin HX', 'email' => $admin->email]);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr HX',
+            'specialization' => 'GP',
+            'phone_number' => '012-3009001',
+            'email' => $doctorUser->email,
+            'room' => 'Room 2',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient HX',
+            'ic_number' => '960101-10-4411',
+            'phone_number' => '012-3009002',
+            'email' => $patientUser->email,
+            'gender' => 'Female',
+        ]);
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => '2031-02-05',
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        $appointment->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Room 2']);
+        $qr = $appointment->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-HX711TEST01', 'status' => 'active']);
+
+        // Check in, send heartbeat with HC-SR04 + HX711 connected, and activate sensors.
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $qr->qr_code, 'station_id' => 1], $headers)->assertOk();
+        $this->postJson('/api/clinic/station/heartbeat', [
+            'camera' => true,
+            'sensor' => true,
+            'height_prototype_mode' => true,
+            'height_calibrated' => false,
+            'weight_connected' => true,
+            'weight_calibrated' => true,
+            'live_height_cm' => 10.0,
+            'live_weight_kg' => 0.5,
+        ], $headers)->assertOk();
+
+        $this->actingAs($staff)->get(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonPath('sensor_online', true)
+            ->assertJsonPath('weight_connected', true)
+            ->assertJsonPath('weight_calibrated', true)
+            ->assertJsonPath('prototype_demo_height_cm', 175)
+            ->assertJsonPath('prototype_demo_weight_kg', 60);
+
+        $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
+
+        // Combined object height (10 cm -> 175 cm) + object weight (0.5 kg -> 60.0 kg) -> BMI 19.59.
+        $this->postJson('/api/clinic/prototype-height', [
+            'qr_code' => $qr->qr_code,
+            'station_id' => 1,
+            'object_height_cm' => 10.0,
+            'object_weight_kg' => 0.5,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('height_cm', 175)
+            ->assertJsonPath('weight_kg', 60)
+            ->assertJsonPath('bmi', 19.59)
+            ->assertJsonPath('height_source', 'prototype_scaled');
+
+        $fresh = $appointment->fresh();
+        $this->assertEquals(175.0, (float) $fresh->height_cm);
+        $this->assertEquals(60.0, (float) $fresh->weight_kg);
+        $this->assertEquals(19.59, (float) $fresh->bmi);
+
+        // Staff today_bookings reflects full saved status; Patient, Doctor & Admin all receive height, weight & BMI.
+        $this->actingAs($staff)->get(route('staff.station.status'))
+            ->assertOk()
+            ->assertJsonPath('today_bookings.0.sensor_status', 'Height, weight & BMI saved');
+
+        foreach ([$patientUser, $doctorUser, $admin] as $viewer) {
+            $this->actingAs($viewer)->getJson(route('clinic.vitals.latest', ['visit' => $appointment->getRouteKey()]))
+                ->assertOk()
+                ->assertJsonPath('appointment.height_cm', 175)
+                ->assertJsonPath('appointment.weight_kg', 60)
+                ->assertJsonPath('appointment.bmi', 19.59);
+        }
+
+        $this->travelBack();
+    }
 }

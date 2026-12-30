@@ -171,12 +171,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (soundEnabled) playScanSound('scanning');
   });
   const measurementSteps = {
-    waiting_sensor: ['Sensor active · waiting for USB sensor', 'Connect the height sensor USB. The reading will continue automatically.'],
-    clear_surface: ['Sensor active · clear the surface', 'Remove the object beneath the sensor for a few seconds.'],
-    place_object: ['Ready · place the object now', 'The empty surface is recorded. Place the object beneath the sensor without moving the sensor.'],
-    hold_object: ['Object detected · hold it steady', 'Keep the object still until the height is saved.'],
-    measure_height: ['Sensor active · measuring height', 'Keep the patient still under the calibrated sensor.'],
-    saved: ['Measurement saved', 'Height has been saved for this visit.'],
+    waiting_sensor: ['Sensor active · waiting for USB sensor', 'Connect the height & weight sensor USB. The reading will continue automatically.'],
+    clear_surface: ['Sensor active · clear the scale & surface', 'Remove any object from the scale under the sensor for a few seconds to tare & learn the empty baseline.'],
+    place_object: ['Ready · place the object on the scale', 'Empty baseline recorded. Place the object flat on the 20kg scale directly under the height sensor.'],
+    hold_object: ['Object detected · hold steady', 'Keep the object still on the scale until height, weight & BMI are saved.'],
+    measure_height: ['Sensor active · measuring height & weight', 'Keep the patient still on the scale under the calibrated sensor.'],
+    saved: ['Measurement saved', 'Height, weight & BMI have been saved for this visit.'],
   };
   function showMeasurementStep() {
     if (currentStatus !== 'measuring' || Date.now() - localStepAt > 10000) return;
@@ -703,24 +703,41 @@ document.addEventListener('DOMContentLoaded', () => {
       el('scan-corners').hidden = !previewVisible;
       el('scan-status').textContent = scanningLive ? (previewVisible ? 'Live camera ready · Only Blossom Clinic booking QRs (BC-...) are scanned.' : 'Scanning Blossom Clinic QRs in background') : scanActive ? 'Waiting for camera video…' : patient ? 'QR accepted · queue ' + (patient.queue_number || 'pending') : previewReady ? 'Live view active · Only Blossom Clinic QRs (BC-...) accepted' : 'Waiting for camera video…';
       el('sensor-status').textContent = data.sensor_online ? 'ESP32 connected' : 'ESP32 offline';
-      el('height-ready').textContent = data.sensor_online ? (data.height_prototype_mode ? 'HC-SR04: object prototype' : data.height_calibrated ? 'HC-SR04: calibrated' : 'HC-SR04: calibrate height') : 'HC-SR04: offline';
+      const hcConnected = !!data.sensor_online;
+      const hxConnected = !!(data.sensor_online && data.weight_connected);
+      const hcEl = el('height-ready');
+      if (hcEl) {
+        hcEl.textContent = hcConnected
+          ? (data.height_prototype_mode ? 'HC-SR04: connected (prototype)' : data.height_calibrated ? 'HC-SR04: connected' : 'HC-SR04: connected (calibrate)')
+          : 'HC-SR04: offline';
+        hcEl.classList.toggle('is-connected', hcConnected);
+        hcEl.classList.toggle('is-offline', !hcConnected);
+      }
       const liveDemoHeight = data.sensor_online && data.height_prototype_mode ? data.prototype_demo_height_cm : null;
+      const liveDemoWeight = data.sensor_online && data.weight_connected && data.height_prototype_mode ? data.prototype_demo_weight_kg : null;
       const demoHeight = liveDemoHeight ?? patient?.prototype_demo_height_cm ?? null;
       el('height-label').textContent = 'HEIGHT';
       el('live-height-label').textContent = 'Live height';
       el('measurement-help').textContent = data.status === 'scanned'
-        ? 'Press Activate sensors, then clear the area beneath the height sensor.'
+        ? 'Press Activate sensors, then clear the scale beneath the height sensor.'
         : data.status === 'measuring' ? 'Follow the sensor status above.'
-          : data.status === 'done' ? 'Height has been saved for this visit.'
+          : data.status === 'done' ? (patient?.weight_kg != null ? 'Height, weight & BMI have been saved for this visit.' : 'Height has been saved for this visit.')
             : 'Scan a booking QR first.';
       el('measurement-stage').textContent = data.status === 'scanned' ? 'QR saved · ready to activate sensor'
         : data.status === 'measuring' ? (data.sensor_online ? 'Sensor active · checking measurement stage…' : 'Sensor active · waiting for USB sensor')
           : data.status === 'done' ? 'Measurement saved'
             : 'Scan a booking QR to begin.';
       showMeasurementStep();
-      el('weight-ready').textContent = data.sensor_online && data.weight_connected ? (data.weight_calibrated ? 'HX711: calibrated' : 'HX711: calibrate weight') : 'HX711: not connected yet';
+      const hxEl = el('weight-ready');
+      if (hxEl) {
+        hxEl.textContent = hxConnected
+          ? (data.height_prototype_mode ? 'HX711: connected (prototype)' : data.weight_calibrated ? 'HX711: connected' : 'HX711: connected (calibrate)')
+          : 'HX711: offline';
+        hxEl.classList.toggle('is-connected', hxConnected);
+        hxEl.classList.toggle('is-offline', !hxConnected);
+      }
       value('live-height', data.height_prototype_mode ? liveDemoHeight : data.sensor_online ? data.live_height_cm : null);
-      value('live-weight', data.sensor_online && data.weight_connected ? data.live_weight_kg : null);
+      value('live-weight', hxConnected ? (data.height_prototype_mode ? (liveDemoWeight ?? data.live_weight_kg) : data.live_weight_kg) : null);
       el('station-status').textContent = data.status.replaceAll('_', ' ');
       value('now-serving', data.now_serving);
       value('latest-queue', data.latest_queue_number);
@@ -808,7 +825,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       else if (data.camera_active && !data.camera_online && !previewReady) message('ESP32-CAM offline. Start the IoT bridge and check the camera Wi-Fi/IP.');
       else if (data.status === 'measuring') message(data.height_prototype_mode ? 'Prototype active. Clear the sensor, then hold the test object steady under it.' : 'Sensors active. Ask the patient to step away, then stand still under the height sensor.');
-      else if (data.status === 'done') message(patient?.height_source === 'prototype_scaled' ? 'Height saved in the patient record. Weight and BMI remain pending.' : 'Measurements saved and shared with doctor, admin and patient.');
+      else if (data.status === 'done') message(patient?.weight_kg != null ? 'Height, weight & BMI saved and shared with doctor, admin and patient.' : patient?.height_source === 'prototype_scaled' ? 'Height saved in the patient record. Weight and BMI remain pending.' : 'Measurements saved and shared with doctor, admin and patient.');
       else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Activate the sensor to save a labelled prototype height estimate.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
       else message('Waiting for a booking QR scan.');
     } catch (error) { message(error.message); }

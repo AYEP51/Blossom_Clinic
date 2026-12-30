@@ -56,7 +56,7 @@ class Appointment extends Model
             return 'Not recorded';
         }
 
-        return $this->bmi.($this->hasPrototypeHeight() ? ' (prototype estimate)' : '');
+        return number_format((float) $this->bmi, 2);
     }
 
     public function careStatus(): string

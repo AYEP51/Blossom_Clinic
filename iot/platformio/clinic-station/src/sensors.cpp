@@ -12,5 +12,5 @@ ClinicVitals readClinicVitals()
 {
     const HeightReading height = readHeightSensor();
     const WeightReading weight = readWeightSensor();
-    return {weight.connected, weight.ready, weight.kg, height.ready, height.cm, height.distanceCm};
+    return {weight.connected, weight.ready, weight.kg, weight.raw, height.ready, height.cm, height.distanceCm};
 }

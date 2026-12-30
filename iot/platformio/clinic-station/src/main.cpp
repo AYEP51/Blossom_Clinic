@@ -41,7 +41,9 @@ void loop()
     line += ",\"weight_connected\":";
     line += vitals.weightConnected ? "true" : "false";
     line += ",\"weight_kg\":";
-    line += vitals.weightReady ? String(vitals.weightKg, 1) : "null";
+    line += vitals.weightReady ? String(vitals.weightKg, 3) : "null";
+    line += ",\"weight_raw\":";
+    line += vitals.weightConnected ? String(vitals.weightRaw) : "null";
     line += ",\"height_cm\":";
     line += vitals.heightReady ? String(vitals.heightCm, 1) : "null";
     line += ",\"distance_cm\":";

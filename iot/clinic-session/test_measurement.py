@@ -80,6 +80,25 @@ class MeasurementGateTest(unittest.TestCase):
             result = gate.feed({'prototype_mode': True, 'distance_cm': 17.5})
         self.assertEqual(result, {'object_height_cm': 7.5})
 
+    def test_prototype_height_and_weight_captures_both_stable_readings(self):
+        gate = PrototypeHeightGate()
+        gate.select(99)
+        empty = {'prototype_mode': True, 'distance_cm': 20.0, 'weight_connected': True, 'weight_calibrated': True, 'weight_kg': 0.005}
+        height_only = {'prototype_mode': True, 'distance_cm': 10.0, 'weight_connected': True, 'weight_calibrated': True, 'weight_kg': 0.005}
+        both = {'prototype_mode': True, 'distance_cm': 10.0, 'weight_connected': True, 'weight_calibrated': True, 'weight_kg': 0.505}
+        for _ in range(4):
+            self.assertIsNone(gate.feed(empty))
+        self.assertEqual(gate.baseline_distance_cm, 20.0)
+        self.assertEqual(gate.baseline_weight_kg, 0.005)
+        for _ in range(4):
+            self.assertIsNone(gate.feed(height_only))
+        self.assertIsNone(gate.live_object_weight_kg)
+        for _ in range(4):
+            result = gate.feed(both)
+        self.assertEqual(result, {'object_height_cm': 10.0, 'object_weight_kg': 0.5})
+        self.assertEqual(gate.live_object_height_cm, 10.0)
+        self.assertEqual(gate.live_object_weight_kg, 0.5)
+
 
 if __name__ == '__main__':
     unittest.main()

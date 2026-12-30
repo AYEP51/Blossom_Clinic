@@ -7,7 +7,7 @@
 #include "secrets.h"
 #endif
 #ifndef WEIGHT_CALIBRATION_FACTOR
-#define WEIGHT_CALIBRATION_FACTOR 1.0f
+#define WEIGHT_CALIBRATION_FACTOR 105000.0f
 #endif
 #ifndef WEIGHT_SENSOR_INSTALLED
 #define WEIGHT_SENSOR_INSTALLED false
@@ -24,7 +24,7 @@ void setupWeightSensor()
 {
     if (!WEIGHT_SENSOR_INSTALLED) return;
     loadCell.begin(DOUT_PIN, SCK_PIN);
-    loadCellReady = loadCell.is_ready();
+    loadCellReady = loadCell.wait_ready_timeout(500);
     if (loadCellReady) {
         loadCell.set_scale(WEIGHT_CALIBRATION_FACTOR);
         loadCell.tare(10); // Keep the platform empty during startup.
@@ -33,14 +33,15 @@ void setupWeightSensor()
 
 WeightReading readWeightSensor()
 {
-    if (!WEIGHT_SENSOR_INSTALLED) return {false, false, 0.0f};
-    if (!loadCellReady && loadCell.is_ready()) {
+    if (!WEIGHT_SENSOR_INSTALLED) return {false, false, 0.0f, 0};
+    if (!loadCellReady && loadCell.wait_ready_timeout(200)) {
         loadCellReady = true;
         loadCell.set_scale(WEIGHT_CALIBRATION_FACTOR);
         loadCell.tare(10);
     }
-    if (!loadCellReady || !loadCell.is_ready()) return {false, false, 0.0f};
-    const float weight = loadCell.get_units(3);
-    if (!isfinite(weight) || weight < -3.0f || weight > 350.0f) return {true, false, 0.0f};
-    return {true, true, weight < 0.0f ? 0.0f : weight};
+    if (!loadCellReady || !loadCell.wait_ready_timeout(250)) return {false, false, 0.0f, 0};
+    const long raw = (long) lround(loadCell.get_value(3));
+    const float weight = (float) raw / WEIGHT_CALIBRATION_FACTOR;
+    if (!isfinite(weight) || weight < -2.0f || weight > 350.0f) return {true, false, 0.0f, raw};
+    return {true, true, weight < 0.0f ? 0.0f : weight, raw};
 }

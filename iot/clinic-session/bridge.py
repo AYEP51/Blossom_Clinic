@@ -1409,6 +1409,11 @@ def run():
             stable = prototype_gate.feed(reading) if prototype else gate.feed(reading)
             if stable:
                 endpoint = '/prototype-height' if prototype else '/vitals'
+                live_weight_val = (
+                    prototype_gate.live_object_weight_kg
+                    if (prototype and prototype_gate.live_object_weight_kg is not None)
+                    else reading.get('weight_kg')
+                )
                 outbox.put('vitals', endpoint, {
                     **stable, 'qr_code': capture_qr, 'station_id': 1,
                     'sensor_state': {
@@ -1419,7 +1424,7 @@ def run():
                         'weight_calibrated': bool(reading.get('weight_calibrated')),
                         'live_height_cm': (prototype_gate.live_object_height_cm
                                            if prototype else reading.get('height_cm')),
-                        'live_weight_kg': reading.get('weight_kg'),
+                        'live_weight_kg': live_weight_val,
                     },
                 })
         if station.get('status') == 'done':
@@ -1428,8 +1433,9 @@ def run():
             if not sensor_recent:
                 measurement_step = 'waiting_sensor'
             elif reading and reading.get('prototype_mode'):
+                need_weight = bool(reading.get('weight_connected') and reading.get('weight_calibrated'))
                 measurement_step = ('clear_surface' if prototype_gate.baseline_distance_cm is None
-                                    else 'place_object' if prototype_gate.live_object_height_cm is None
+                                    else 'place_object' if (prototype_gate.live_object_height_cm is None or (need_weight and prototype_gate.live_object_weight_kg is None))
                                     else 'hold_object')
             else:
                 measurement_step = 'measure_height'
@@ -1442,6 +1448,12 @@ def run():
             'distance_cm': reading.get('distance_cm') if reading else None,
             'baseline_cm': prototype_gate.baseline_distance_cm,
             'object_height_cm': prototype_gate.live_object_height_cm,
+            'weight_connected': bool(reading.get('weight_connected')) if reading else False,
+            'weight_calibrated': bool(reading.get('weight_calibrated')) if reading else False,
+            'weight_kg': reading.get('weight_kg') if reading else None,
+            'weight_raw': reading.get('weight_raw') if reading else None,
+            'baseline_weight_kg': prototype_gate.baseline_weight_kg,
+            'object_weight_kg': prototype_gate.live_object_weight_kg,
         }
         if vitals_future is None and now >= next_vitals_attempt:
             vitals_request = outbox.first('vitals')
@@ -1469,6 +1481,11 @@ def run():
                 'live_stream_url': live_stream_url,
             }
             if sensor_recent and reading:
+                live_hb_weight = (
+                    prototype_gate.live_object_weight_kg
+                    if (reading.get('prototype_mode') and prototype_gate.live_object_weight_kg is not None)
+                    else reading.get('weight_kg')
+                )
                 heartbeat.update({
                     'height_calibrated': bool(reading.get('height_calibrated')),
                     'height_prototype_mode': bool(reading.get('prototype_mode')),
@@ -1476,7 +1493,7 @@ def run():
                     'weight_calibrated': bool(reading.get('weight_calibrated')),
                     'live_height_cm': (prototype_gate.live_object_height_cm
                                        if reading.get('prototype_mode') else reading.get('height_cm')),
-                    'live_weight_kg': reading.get('weight_kg'),
+                    'live_weight_kg': live_hb_weight,
                 })
             heartbeat_future = api_workers.submit(api, 'POST', '/station/heartbeat', json=heartbeat)
             last_heartbeat = now

@@ -374,3 +374,6 @@ html,body{width:100%;max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100
   .clinic-station .kv-table td[colspan="3"]{grid-column:2!important}
   .clinic-station .kv-table :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){height:29px!important;min-height:29px!important;max-height:29px!important;font-size:.76rem!important;padding:2px 7px!important}
 }
+.sensor-readiness span{display:inline-flex;align-items:center;gap:5px;border:1px solid #f0cde0;font-weight:700;transition:all .16s ease}
+.sensor-readiness span.is-connected{background:#ecfdf5!important;border-color:#6ee7b7!important;color:#065f46!important}
+.sensor-readiness span.is-offline{background:#fef2f2!important;border-color:#fecaca!important;color:#991b1b!important}

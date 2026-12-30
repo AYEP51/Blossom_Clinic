@@ -137,6 +137,7 @@ class ClinicActivityController extends Controller
         $data = $request->validate([
             'qr_code' => ['required', 'string', 'max:42'],
             'object_height_cm' => ['required', 'numeric', 'between:5,23'],
+            'object_weight_kg' => ['sometimes', 'nullable', 'numeric', 'between:0.02,20'],
             'station_id' => ['required', 'integer', 'in:1'],
         ]);
 
@@ -158,23 +159,38 @@ class ClinicActivityController extends Controller
             abort_unless($demoHeight !== null, 422, 'Object height is outside the prototype range.');
             abort_if($appointment->height_source === 'measured', 409,
                 'A measured patient height already exists for this visit.');
-            $appointment->update([
+
+            $objectWeight = isset($data['object_weight_kg']) ? round((float) $data['object_weight_kg'], 3) : null;
+            $demoWeight = $objectWeight !== null ? PrototypeHeight::demoKilograms($objectWeight) : null;
+            $demoBmi = $demoWeight !== null ? round($demoWeight / (($demoHeight / 100) ** 2), 2) : null;
+
+            $updates = [
                 'height_cm' => $demoHeight,
                 'height_source' => 'prototype_scaled',
                 'prototype_object_height_cm' => $objectHeight,
                 'prototype_demo_height_cm' => $demoHeight,
                 'prototype_recorded_at' => now(),
                 'vitals_recorded_at' => now(),
-            ]);
+            ];
+            if ($demoWeight !== null) {
+                $updates['weight_kg'] = $demoWeight;
+                $updates['bmi'] = $demoBmi;
+            }
+            $appointment->update($updates);
             DB::table('iot_stations')->where('id', $data['station_id'])->update([
                 'sensor_active' => false, 'status' => 'done',
                 'measured_at' => now(), 'updated_at' => now(),
             ]);
             return response()->json([
-                'message' => 'Prototype height estimate saved in patient height with source label.',
+                'message' => $demoWeight !== null
+                    ? 'Height, weight & BMI saved in the patient record.'
+                    : 'Prototype height estimate saved in patient height with source label.',
                 'appointment_id' => $appointment->id,
                 'height_cm' => $demoHeight,
                 'height_source' => 'prototype_scaled',
+                'weight_kg' => $demoWeight,
+                'bmi' => $demoBmi,
+                'object_weight_kg' => $objectWeight,
                 'prototype_object_height_cm' => $objectHeight,
                 'prototype_demo_height_cm' => $demoHeight,
             ]);
