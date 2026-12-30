@@ -122,6 +122,35 @@ def extract_quick_tunnel_url(line):
     return ''
 
 
+def wait_for_tunnel_dns(hostname, stop_event, timeout_s=40.0):
+    """Wait via Cloudflare DoH until the quick-tunnel A record is live so Windows DNS never negative-caches NXDOMAIN."""
+    if not hostname:
+        return False
+    deadline = time.monotonic() + timeout_s
+    doh_errors = 0
+    while time.monotonic() < deadline and not stop_event.is_set():
+        try:
+            resp = requests.get(
+                'https://cloudflare-dns.com/dns-query',
+                params={'name': hostname, 'type': 'A'},
+                headers={'Accept': 'application/dns-json'},
+                timeout=(3, 4),
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get('Status') == 0 and data.get('Answer'):
+                    return True
+                doh_errors = 0
+        except (requests.RequestException, ValueError, OSError):
+            doh_errors += 1
+            if doh_errors >= 3:
+                stop_event.wait(8.0)
+                return True
+        if stop_event.wait(2.0):
+            return False
+    return False
+
+
 def verify_tunnel_reachable(base_url, attempts=1, delay_s=1.5):
     """Verify the tunnel reaches this bridge's /sync-status endpoint before advertising it."""
     if not base_url or not CAMERA_KEY:
@@ -146,6 +175,34 @@ def find_cloudflared():
     return shutil.which('cloudflared')
 
 
+def cleanup_stale_cloudflared():
+    """Remove orphaned cloudflared quick-tunnel processes & stale logs from earlier runs."""
+    tmp = Path(tempfile.gettempdir())
+    if os.name == 'nt':
+        target_port = f'127.0.0.1:{PREVIEW_PORT}'
+        ps_cmd = (
+            "Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | "
+            f"Where-Object {{ $_.CommandLine -like '*{target_port}*' }} | "
+            "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+        )
+        try:
+            subprocess.run(
+                ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', ps_cmd],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=8,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    for old_log in tmp.glob('blossom-cloudflared-*.log'):
+        try:
+            old_log.unlink()
+        except OSError:
+            pass
+
+
 def tunnel_worker():
     """Expose local live video stream over HTTPS via a verified Cloudflare quick tunnel."""
     global tunnel_public_base, tunnel_process
@@ -153,20 +210,30 @@ def tunnel_worker():
     if not exe:
         print('cloudflared not found; remote phones will use snapshot fallback.', flush=True)
         return
+    cleanup_stale_cloudflared()
     flags = (subprocess.CREATE_NO_WINDOW | 0x00000020) if os.name == 'nt' else 0
-    cf_log = Path(tempfile.gettempdir()) / 'blossom-cloudflared-tunnel.log'
-    cf_log.parent.mkdir(parents=True, exist_ok=True)
     while True:
         proc = None
         stop_watchdog = threading.Event()
         verified_state = {'url': ''}
+        cf_log = Path(tempfile.gettempdir()) / f'blossom-cloudflared-{os.getpid()}-{int(time.time() * 1000)}.log'
+        cf_log.parent.mkdir(parents=True, exist_ok=True)
 
         def verify_and_watch(candidate_url, active_proc):
             global tunnel_public_base
-            # Allow DNS propagation before the first HTTP probe so Windows DNS does not cache NXDOMAIN.
-            if stop_watchdog.wait(3.5) or active_proc.poll() is not None:
+            # Confirm via Cloudflare DoH first so Windows DNS does not negative-cache NXDOMAIN for 60s.
+            hostname = urlparse(candidate_url).hostname or ''
+            if not wait_for_tunnel_dns(hostname, stop_watchdog, timeout_s=40.0) or stop_watchdog.is_set() or active_proc.poll() is not None:
+                print(f'Video tunnel DNS not ready, retrying: {candidate_url}', flush=True)
+                if active_proc.poll() is None:
+                    try:
+                        active_proc.terminate()
+                    except OSError:
+                        pass
                 return
-            if not verify_tunnel_reachable(candidate_url, attempts=10, delay_s=2.0):
+            if stop_watchdog.wait(1.5) or active_proc.poll() is not None:
+                return
+            if not verify_tunnel_reachable(candidate_url, attempts=10, delay_s=2.5):
                 print(f'Video tunnel candidate unreachable, retrying: {candidate_url}', flush=True)
                 if active_proc.poll() is None:
                     try:
@@ -244,7 +311,7 @@ def tunnel_worker():
                 if (
                     candidate_url
                     and not verifier_started
-                    and (registered or (time.monotonic() - candidate_at >= 5.0))
+                    and (registered or (time.monotonic() - candidate_at >= 20.0))
                 ):
                     verifier_started = True
                     print(f'Video tunnel candidate detected (registered={registered}): {candidate_url}', flush=True)
@@ -269,6 +336,11 @@ def tunnel_worker():
                     except OSError:
                         pass
             tunnel_process = None
+            try:
+                if cf_log.exists():
+                    cf_log.unlink()
+            except OSError:
+                pass
             with lock:
                 if tunnel_public_base:
                     tunnel_public_base = ''
@@ -1122,13 +1194,13 @@ def cloud_preview_relay_worker():
 
 def wifi_camera_worker():
     global wifi_frame
+    force_usb = setting('IOT_CAMERA_FORCE_USB', 'false').lower() == 'true'
     while True:
-        with lock:
-            url = camera_stream_url
-            usb_available = bool(serial_camera_frame) and time.monotonic() - serial_camera_at < 3
-        if usb_available:
+        if force_usb:
             time.sleep(1)
             continue
+        with lock:
+            url = camera_stream_url
         camera = None
         try:
             camera = MjpegStream(url)
@@ -1295,8 +1367,8 @@ def run():
         if usb_port and now - max(last_frame_at, started_at) > 25 and now - last_usb_request > 30:
             usb_video_requested.set()
             last_usb_request = now
-        if (now - max(last_frame_at, started_at) > 120
-                and now - last_usb_reset > 120):
+        if (now - max(last_frame_at, started_at) > 35
+                and now - last_usb_reset > 45):
             last_usb_reset = now
             reset_camera_usb()
         blossom_qr_visible = bool(now - last_qr_seen_at < 1)

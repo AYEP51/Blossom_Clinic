@@ -708,7 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const hcEl = el('height-ready');
       if (hcEl) {
         hcEl.textContent = hcConnected
-          ? (data.height_prototype_mode ? 'HC-SR04: connected (prototype)' : data.height_calibrated ? 'HC-SR04: connected' : 'HC-SR04: connected (calibrate)')
+          ? ((data.height_prototype_mode || data.height_calibrated) ? 'HC-SR04: connected' : 'HC-SR04: connected (calibrate)')
           : 'HC-SR04: offline';
         hcEl.classList.toggle('is-connected', hcConnected);
         hcEl.classList.toggle('is-offline', !hcConnected);
@@ -731,7 +731,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const hxEl = el('weight-ready');
       if (hxEl) {
         hxEl.textContent = hxConnected
-          ? (data.height_prototype_mode ? 'HX711: connected (prototype)' : data.weight_calibrated ? 'HX711: connected' : 'HX711: connected (calibrate)')
+          ? ((data.height_prototype_mode || data.weight_calibrated) ? 'HX711: connected' : 'HX711: connected (calibrate)')
           : 'HX711: offline';
         hxEl.classList.toggle('is-connected', hxConnected);
         hxEl.classList.toggle('is-offline', !hxConnected);
@@ -826,9 +826,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       else if (data.camera_active && !data.camera_online && !previewReady) message('ESP32-CAM offline. Start the IoT bridge and check the camera Wi-Fi/IP.');
-      else if (data.status === 'measuring') message(data.height_prototype_mode ? 'Prototype active. Clear the sensor, then hold the test object steady under it.' : 'Sensors active. Ask the patient to step away, then stand still under the height sensor.');
+      else if (data.status === 'measuring') message('Sensors active. Clear the sensor, then hold steady for height & weight reading.');
       else if (data.status === 'done') message(patient?.weight_kg != null ? 'Height, weight & BMI saved and shared with doctor, admin and patient.' : patient?.height_source === 'prototype_scaled' ? 'Height saved in the patient record. Weight and BMI remain pending.' : 'Measurements saved and shared with doctor, admin and patient.');
-      else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : data.height_prototype_mode ? 'QR accepted. Activate the sensor to save a labelled prototype height estimate.' : !data.height_calibrated ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
+      else if (data.status === 'scanned') message(!data.sensor_online ? 'QR accepted. Connect the sensor ESP32 by USB.' : (!data.height_calibrated && !data.height_prototype_mode) ? 'QR accepted. Calibrate HC-SR04 before recording a patient.' : 'QR accepted. Check the patient details, then activate sensors.');
       else message('Waiting for a booking QR scan.');
     } catch (error) { message(error.message); }
   }
