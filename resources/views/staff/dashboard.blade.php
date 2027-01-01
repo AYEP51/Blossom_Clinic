@@ -76,7 +76,7 @@
                     <div id="patient-empty" class="empty">Waiting for a booking QR scan.</div>
                 </article>
                 <article class="card sensor-card"><div class="card-heading"><div><span class="eyebrow">03 · MEASUREMENTS</span><h2>Height, weight & BMI</h2></div><span class="badge" id="sensor-status">Connecting…</span></div>
-                    <div class="measure-grid"><div><small id="height-label">HEIGHT</small><strong id="height">—</strong><span>cm</span></div><div><small>WEIGHT</small><strong id="weight">—</strong><span>kg</span></div><div><small>BMI</small><strong id="bmi">—</strong><span>kg/m²</span></div></div>
+                    <div class="measure-grid"><div><small id="height-label">HEIGHT</small><strong id="height">—</strong><span>cm</span></div><div><small>WEIGHT</small><strong id="weight">—</strong><span>kg</span></div><div id="bmi-tile"><small>BMI</small><strong id="bmi">—</strong><span>kg/m²</span><em id="bmi-category" class="bmi-pill" hidden></em></div></div>
                     <div class="sensor-readiness"><span id="height-ready">HC-SR04: checking…</span><span id="weight-ready">HX711: checking…</span></div>
                     <p class="measurement-stage" id="measurement-stage" role="status">Scan a booking QR to begin.</p>
                     <p class="hint"><span id="live-height-label">Live height</span>: <strong id="live-height">—</strong> cm · Weight: <strong id="live-weight">—</strong> kg</p>

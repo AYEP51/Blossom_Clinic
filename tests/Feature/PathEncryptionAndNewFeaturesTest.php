@@ -2695,11 +2695,11 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertJsonPath('weight_connected', true)
             ->assertJsonPath('weight_calibrated', true)
             ->assertJsonPath('prototype_demo_height_cm', 175)
-            ->assertJsonPath('prototype_demo_weight_kg', 60);
+            ->assertJsonPath('prototype_demo_weight_kg', 79);
 
         $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
 
-        // Combined object height (10 cm -> 175 cm) + object weight (0.5 kg -> 60.0 kg) -> BMI 19.59.
+        // Combined object height (10 cm -> 175 cm) + object weight (0.5 kg -> 79.0 kg) -> BMI 25.8 (Overweight).
         $this->postJson('/api/clinic/prototype-height', [
             'qr_code' => $qr->qr_code,
             'station_id' => 1,
@@ -2708,26 +2708,29 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
         ], $headers)
             ->assertOk()
             ->assertJsonPath('height_cm', 175)
-            ->assertJsonPath('weight_kg', 60)
-            ->assertJsonPath('bmi', 19.59)
+            ->assertJsonPath('weight_kg', 79)
+            ->assertJsonPath('bmi', 25.8)
+            ->assertJsonPath('bmi_category.label', 'Overweight')
             ->assertJsonPath('height_source', 'prototype_scaled');
 
         $fresh = $appointment->fresh();
         $this->assertEquals(175.0, (float) $fresh->height_cm);
-        $this->assertEquals(60.0, (float) $fresh->weight_kg);
-        $this->assertEquals(19.59, (float) $fresh->bmi);
+        $this->assertEquals(79.0, (float) $fresh->weight_kg);
+        $this->assertEquals(25.8, (float) $fresh->bmi);
 
         // Staff today_bookings reflects full saved status; Patient, Doctor & Admin all receive height, weight & BMI.
         $this->actingAs($staff)->get(route('staff.station.status'))
             ->assertOk()
-            ->assertJsonPath('today_bookings.0.sensor_status', 'Height, weight & BMI saved');
+            ->assertJsonPath('today_bookings.0.sensor_status', 'Height, weight & BMI saved')
+            ->assertJsonPath('today_bookings.0.bmi_category.label', 'Overweight');
 
         foreach ([$patientUser, $doctorUser, $admin] as $viewer) {
             $this->actingAs($viewer)->getJson(route('clinic.vitals.latest', ['visit' => $appointment->getRouteKey()]))
                 ->assertOk()
                 ->assertJsonPath('appointment.height_cm', 175)
-                ->assertJsonPath('appointment.weight_kg', 60)
-                ->assertJsonPath('appointment.bmi', 19.59);
+                ->assertJsonPath('appointment.weight_kg', 79)
+                ->assertJsonPath('appointment.bmi', 25.8)
+                ->assertJsonPath('appointment.bmi_category.label', 'Overweight');
         }
 
         $this->travelBack();
@@ -3009,6 +3012,117 @@ class PathEncryptionAndNewFeaturesTest extends TestCase
             ->assertJsonPath('already_used', true)
             ->assertJsonPath('already_measured', true)
             ->assertJsonPath('message', 'This QR code has already been scanned and is no longer valid. Please book the next available slot.');
+
+        $this->travelBack();
+    }
+
+    public function test_short_light_objects_and_bmi_category_badges_across_all_roles(): void
+    {
+        $this->assertSame(141.0, \App\Support\PrototypeHeight::demoCentimetres(1.5));
+        $this->assertSame(147.0, \App\Support\PrototypeHeight::demoCentimetres(3.0));
+        $this->assertSame(175.0, \App\Support\PrototypeHeight::demoCentimetres(10.0));
+        $this->assertSame(38.4, \App\Support\PrototypeHeight::demoKilograms(0.005));
+        $this->assertSame(54.4, \App\Support\PrototypeHeight::demoKilograms(0.2));
+        $this->assertSame(79.0, \App\Support\PrototypeHeight::demoKilograms(0.5));
+        $this->assertSame(107.7, \App\Support\PrototypeHeight::demoKilograms(0.85));
+
+        $this->assertSame('Underweight', \App\Support\BmiCategory::classify(17.2)['label']);
+        $this->assertSame('Normal', \App\Support\BmiCategory::classify(22.1)['label']);
+        $this->assertSame('Overweight', \App\Support\BmiCategory::classify(27.5)['label']);
+        $this->assertSame('Obese (Class I)', \App\Support\BmiCategory::classify(32.0)['label']);
+        $this->assertSame('Obese (Class II+)', \App\Support\BmiCategory::classify(37.4)['label']);
+
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->travelTo(Carbon::parse('2031-03-10 10:00:00', ClinicHours::TIMEZONE));
+        config(['services.clinic_scanner.token' => 'test-bmi-key']);
+        $headers = ['X-Clinic-Scanner-Key' => 'test-bmi-key'];
+
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Test-login@123']);
+        $admin->adminProfile()->create(['admin_name' => 'Admin BMI', 'email' => $admin->email]);
+        $staff = User::factory()->create(['role' => 'staff', 'password' => 'Test-login@123']);
+        $doctorUser = User::factory()->create(['role' => 'doctor', 'password' => 'Test-login@123']);
+        $doctor = $doctorUser->doctor()->create([
+            'doctor_name' => 'Dr BMI',
+            'specialization' => 'GP',
+            'phone_number' => '012-4009001',
+            'email' => $doctorUser->email,
+            'room' => 'Room 1',
+        ]);
+        $patientUser = User::factory()->create(['role' => 'patient', 'password' => 'Test-login@123']);
+        $patient = $patientUser->patient()->create([
+            'patient_name' => 'Patient BMI',
+            'ic_number' => '950101-10-4422',
+            'phone_number' => '012-4009002',
+            'email' => $patientUser->email,
+            'gender' => 'Male',
+        ]);
+        $appt = Appointment::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_date' => today(),
+            'appointment_time' => '10:00:00',
+            'slot_window' => '10:00-12:00',
+            'service_type' => 'outpatient',
+            'appointment_status' => 'awaiting_qr_scan',
+        ]);
+        $queue = $appt->queue()->create(['queue_status' => 'awaiting_scan', 'room' => 'Room 1']);
+        $qr = $appt->qrCode()->create(['patient_id' => $patient->id, 'qr_code' => 'BC-BMITEST001', 'status' => 'active']);
+
+        $this->postJson('/api/clinic/check-in', ['qr_code' => $qr->qr_code, 'station_id' => 1], $headers)->assertOk();
+        $this->postJson('/api/clinic/station/heartbeat', [
+            'camera' => true,
+            'sensor' => true,
+            'height_prototype_mode' => true,
+            'height_calibrated' => false,
+            'weight_connected' => true,
+            'weight_calibrated' => true,
+            'live_height_cm' => 2.0,
+            'live_weight_kg' => 0.015,
+        ], $headers)->assertOk();
+        $this->actingAs($staff)->post(route('staff.station.activate'))->assertOk();
+
+        // Short object (2.0 cm -> 143.0 cm) + light object (0.015 kg -> 39.2 kg) -> BMI 19.17 (Normal).
+        $this->postJson('/api/clinic/prototype-height', [
+            'qr_code' => $qr->qr_code,
+            'station_id' => 1,
+            'object_height_cm' => 2.0,
+            'object_weight_kg' => 0.015,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('height_cm', 143)
+            ->assertJsonPath('weight_kg', 39.2)
+            ->assertJsonPath('bmi', 19.17)
+            ->assertJsonPath('bmi_category.label', 'Normal');
+
+        $queue->update(['queue_status' => 'in_consultation', 'called_at' => now()]);
+        $appt->update(['appointment_status' => 'in_consultation']);
+
+        // Patient Dashboard & Detail
+        $this->actingAs($patientUser)->get(route('patient.dashboard'))->assertOk()->assertSee('bmi-normal', false)->assertSee('Normal');
+        $this->actingAs($patientUser)->get(route('patient.appointments.show', $appt))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
+
+        // Staff Detail
+        $this->actingAs($staff)->get(route('staff.appointments.show', $appt))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
+
+        // Doctor Queue & Appointment Detail
+        $this->actingAs($doctorUser)->get(route('doctor.queue.show', $queue))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
+        $this->actingAs($doctorUser)->get(route('doctor.appointments.show', $appt))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
+
+        // Admin Appointment Detail
+        $this->actingAs($admin)->get(route('admin.appointments.show', $appt))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
+
+        // Clinical Report View (after consultation record exists)
+        MedicalRecord::create([
+            'appointment_id' => $appt->id,
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Routine check',
+            'treatment' => 'Healthy lifestyle',
+            'medicine' => 'None',
+            'consultation_fee' => 80,
+            'record_date' => today(),
+        ]);
+        $this->actingAs($doctorUser)->get(route('doctor.records.print', $appt))->assertOk()->assertSee('bmi-normal', false)->assertSee('19.17');
 
         $this->travelBack();
     }

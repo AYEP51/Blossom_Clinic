@@ -347,10 +347,21 @@
                 </thead>
                 <tbody>
                     @forelse ($completedReports as $appt)
-                        @php($scr = $appt->screening)
-                        @php($rec = $appt->medicalRecord)
-                        @php($payStatus = strtolower($appt->payment?->payment_status ?? 'pending'))
-                        @php($payPill = match ($payStatus) { 'paid' => 'is-paid', 'pending' => 'is-pending', 'failed', 'cancelled' => 'is-danger', 'refunded' => 'is-violet', default => '' })
+                        @php
+                            $scr = $appt->screening;
+                            $rec = $appt->medicalRecord;
+                            $payStatus = strtolower($appt->payment?->payment_status ?? 'pending');
+                            $payPill = match ($payStatus) { 'paid' => 'is-paid', 'pending' => 'is-pending', 'failed', 'cancelled' => 'is-danger', 'refunded' => 'is-violet', default => '' };
+                            $printBmiCat = \App\Support\BmiCategory::classify($appt->bmi);
+                            $printBmiStyle = match ($printBmiCat['code'] ?? '') {
+                                'underweight' => 'background:#e0f2fe;border:1px solid #0284c7;color:#0369a1;',
+                                'normal' => 'background:#dcfce7;border:1px solid #16a34a;color:#15803d;',
+                                'overweight' => 'background:#fef9c3;border:1px solid #ca8a04;color:#854d0e;',
+                                'obese_1' => 'background:#ffedd5;border:1px solid #ea580c;color:#9a3412;',
+                                'obese_2' => 'background:#fee2e2;border:1px solid #dc2626;color:#991b1b;',
+                                default => '',
+                            };
+                        @endphp
                         <tr>
                             <td class="nowrap"><strong>#{{ $appt->id }}</strong><span class="meta-sub">Pt #{{ $appt->patient_id }}</span></td>
                             <td class="nowrap"><strong>{{ $appt->appointment_date->format('d/m/Y') }}</strong><span class="meta-sub">{{ $appt->slotWindowLabel() }}</span></td>
@@ -359,7 +370,15 @@
                             <td class="nowrap">{{ $appt->doctor?->doctor_name ?? '—' }}<span class="meta-sub">Staff: {{ $scr?->recorder?->name ?? '—' }}</span></td>
                             <td class="nowrap">
                                 {{ $appt->height_cm ? round((float)$appt->height_cm).'cm' : '—' }} / {{ $appt->weight_kg ? round((float)$appt->weight_kg,1).'kg' : '—' }}
-                                <span class="meta-sub">BMI {{ $appt->bmi ?? '—' }} · {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}</span>
+                                <span class="meta-sub">BMI
+                                    @if ($printBmiCat)
+                                        <strong>{{ number_format((float) $appt->bmi, 2) }}</strong>
+                                        <span class="bmi-pill {{ $printBmiCat['class'] }}" style="display:inline-block;padding:0 5px;border-radius:999px;font-size:8px;font-weight:800;margin-left:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact;{{ $printBmiStyle }}">{{ $printBmiCat['short'] }}</span>
+                                    @else
+                                        —
+                                    @endif
+                                    · {{ $scr?->temperature_c ? $scr->temperature_c.'°C' : '—' }}
+                                </span>
                             </td>
                             <td class="scr-cell">
                                 @if ($appt->isMedicalCheckup() && $scr)

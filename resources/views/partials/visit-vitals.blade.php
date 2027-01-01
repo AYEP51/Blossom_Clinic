@@ -40,12 +40,21 @@
                         $isLab = $item['lab'];
                         $tone = $entry['tone'] ?? null;
                         $display = $isLab ? ($entry['label'] ?? '') : ($entry['value'] ?? '');
+                        $bmiCat = $key === 'bmi' ? ($entry['bmi_category'] ?? null) : null;
+                        $chipClass = $bmiCat ? 'bmi-chip-' . str_replace('_', '-', $bmiCat['code']) : ($tone === 'danger' ? 'is-abnormal' : ($tone === 'success' ? 'is-normal' : ''));
                     @endphp
-                    <div class="snapshot-chip {{ $tone === 'danger' ? 'is-abnormal' : ($tone === 'success' ? 'is-normal' : '') }}">
+                    <div class="snapshot-chip {{ $chipClass }}" @if($key === 'bmi') data-vitals-bmi-chip @endif>
                         <span class="snapshot-icon {{ $isLab ? 'is-lab' : '' }} {{ $tone === 'danger' ? 'is-danger' : '' }}"><i data-lucide="{{ $item['icon'] }}" aria-hidden="true"></i></span>
                         <div>
                             <span>{{ $item['label'] }}</span>
-                            <strong @if($item['attr']) {!! $item['attr'] !!} @endif class="{{ $tone === 'danger' ? 'text-danger' : ($tone === 'success' ? 'text-success' : '') }}">{{ $display }}</strong>
+                            @if ($key === 'bmi')
+                                <div class="snapshot-bmi-row">
+                                    <strong data-vitals-bmi>{{ $display }}</strong>
+                                    <span class="bmi-pill {{ $bmiCat['class'] ?? '' }}" data-vitals-bmi-badge @if(!$bmiCat) hidden @endif>{{ $bmiCat['short'] ?? '' }}</span>
+                                </div>
+                            @else
+                                <strong @if($item['attr']) {!! $item['attr'] !!} @endif class="{{ $tone === 'danger' ? 'text-danger' : ($tone === 'success' ? 'text-success' : '') }}">{{ $display }}</strong>
+                            @endif
                             @if (! empty($entry['source']))
                                 <small class="snapshot-source muted">{{ $entry['source'] }}</small>
                             @endif
@@ -80,9 +89,16 @@
                 <span class="snapshot-icon"><i data-lucide="scale" aria-hidden="true"></i></span>
                 <div><span>Weight</span><strong data-vitals-weight>{{ $vitalsAppointment?->weight_kg ? number_format((float) $vitalsAppointment->weight_kg, 1) . ' kg' : 'Awaiting' }}</strong></div>
             </div>
-            <div class="snapshot-chip">
+            @php($liveBmiCat = $vitalsAppointment?->bmiCategory())
+            <div class="snapshot-chip {{ $liveBmiCat ? 'bmi-chip-' . str_replace('_', '-', $liveBmiCat['code']) : '' }}" data-vitals-bmi-chip>
                 <span class="snapshot-icon"><i data-lucide="activity" aria-hidden="true"></i></span>
-                <div><span>BMI</span><strong data-vitals-bmi>{{ $vitalsAppointment?->bmi ?? 'Awaiting' }}</strong></div>
+                <div>
+                    <span>BMI</span>
+                    <div class="snapshot-bmi-row">
+                        <strong data-vitals-bmi>{{ $vitalsAppointment?->bmi ? number_format((float) $vitalsAppointment->bmi, 2) : 'Awaiting' }}</strong>
+                        <span class="bmi-pill {{ $liveBmiCat['class'] ?? '' }}" data-vitals-bmi-badge @if(!$liveBmiCat) hidden @endif>{{ $liveBmiCat['short'] ?? '' }}</span>
+                    </div>
+                </div>
             </div>
             <div class="snapshot-chip">
                 <span class="snapshot-icon"><i data-lucide="thermometer" aria-hidden="true"></i></span>

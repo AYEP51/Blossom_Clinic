@@ -40,8 +40,9 @@ WeightReading readWeightSensor()
         loadCell.tare(10);
     }
     if (!loadCellReady || !loadCell.wait_ready_timeout(250)) return {false, false, 0.0f, 0};
-    const long raw = (long) lround(loadCell.get_value(3));
+    const long raw = (long) lround(loadCell.get_value(5));
     const float weight = (float) raw / WEIGHT_CALIBRATION_FACTOR;
-    if (!isfinite(weight) || weight < -2.0f || weight > 350.0f) return {true, false, 0.0f, raw};
-    return {true, true, weight < 0.0f ? 0.0f : weight, raw};
+    if (!isfinite(weight) || fabsf(weight) > 350.0f) return {true, false, 0.0f, raw};
+    const float magnitude = fabsf(weight);
+    return {true, true, magnitude < 0.002f ? 0.0f : magnitude, raw};
 }

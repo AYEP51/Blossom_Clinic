@@ -12,12 +12,12 @@ final class PrototypeHeight
         }
 
         $height = (float) $objectHeight;
-        if ($height < 5 || $height > 23) {
+        if ($height < 1.5 || $height > 25.0) {
             return null;
         }
 
-        // 7.5 cm -> 165 cm, 10 cm -> 175 cm; the result is never a real body measurement.
-        return round(135 + 4 * $height, 1);
+        // 1.5 cm -> 141 cm, 3 cm -> 147 cm, 7.5 cm -> 165 cm, 10 cm -> 175 cm (capped at 200 cm).
+        return round(min(200.0, 135.0 + 4.0 * $height), 1);
     }
 
     /** An explicitly labelled adult-weight estimate from a tabletop object on the 20kg load cell. */
@@ -28,11 +28,16 @@ final class PrototypeHeight
         }
 
         $weight = (float) $objectWeightKg;
-        if ($weight < 0.02 || $weight > 20.0) {
+        if ($weight < 0.005 || $weight > 20.0) {
             return null;
         }
 
-        // Maps 0.02–20 kg objects smoothly to realistic adult demo weights (e.g. 0.50 kg -> 60.0 kg).
-        return round(min(140.0, 45.0 + 30.0 * $weight), 1);
+        // Maps 5g–1kg objects proportionally across realistic adult weights (38.4 kg – 120.0 kg),
+        // and 1–20 kg objects smoothly up to 160.0 kg.
+        if ($weight <= 1.0) {
+            return round(38.0 + 82.0 * $weight, 1);
+        }
+
+        return round(min(160.0, 120.0 + 4.0 * ($weight - 1.0)), 1);
     }
 }

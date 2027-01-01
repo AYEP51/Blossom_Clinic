@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Support\BmiCategory;
 use App\Support\PrototypeHeight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +66,7 @@ class ClinicActivityController extends Controller
             'height_source' => $appointment->height_source,
             'weight_kg' => $appointment->weight_kg === null ? null : (float) $appointment->weight_kg,
             'bmi' => $appointment->bmi === null ? null : (float) $appointment->bmi,
+            'bmi_category' => $appointment->bmiCategory(),
             'temperature_c' => $appointment->screening?->temperature_c === null ? null : (float) $appointment->screening->temperature_c,
             'recorded_at' => $appointment->vitals_recorded_at?->toIso8601String(),
             'prototype_demo_height_cm' => $demoHeight ?? ($appointment->prototype_demo_height_cm === null ? null : (float) $appointment->prototype_demo_height_cm),
@@ -128,6 +130,7 @@ class ClinicActivityController extends Controller
             return response()->json([
                 'message' => 'Measurements saved', 'appointment_id' => $appointment->id,
                 'height_cm' => $height, 'weight_kg' => $weight, 'bmi' => $bmi,
+                'bmi_category' => BmiCategory::classify($bmi),
             ]);
         });
     }
@@ -136,8 +139,8 @@ class ClinicActivityController extends Controller
     {
         $data = $request->validate([
             'qr_code' => ['required', 'string', 'max:42'],
-            'object_height_cm' => ['required', 'numeric', 'between:5,23'],
-            'object_weight_kg' => ['sometimes', 'nullable', 'numeric', 'between:0.02,20'],
+            'object_height_cm' => ['required', 'numeric', 'between:1.5,25'],
+            'object_weight_kg' => ['sometimes', 'nullable', 'numeric', 'between:0.005,20'],
             'station_id' => ['required', 'integer', 'in:1'],
         ]);
 
@@ -190,6 +193,7 @@ class ClinicActivityController extends Controller
                 'height_source' => 'prototype_scaled',
                 'weight_kg' => $demoWeight,
                 'bmi' => $demoBmi,
+                'bmi_category' => BmiCategory::classify($demoBmi),
                 'object_weight_kg' => $objectWeight,
                 'prototype_object_height_cm' => $objectHeight,
                 'prototype_demo_height_cm' => $demoHeight,

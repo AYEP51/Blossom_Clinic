@@ -59,6 +59,11 @@ class Appointment extends Model
         return number_format((float) $this->bmi, 2);
     }
 
+    public function bmiCategory(): ?array
+    {
+        return \App\Support\BmiCategory::classify($this->bmi);
+    }
+
     public function careStatus(): string
     {
         if ($this->appointment_status === 'cancelled' && $this->queue?->check_in_time !== null) {

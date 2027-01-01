@@ -68,7 +68,7 @@
                             </tr>
                             <tr>
                                 <th>BMI</th>
-                                <td>{{ $appointment->displayBmi() }}</td>
+                                <td>@include('partials.bmi-badge', ['bmi' => $appointment->bmi])</td>
                                 <th>Temperature</th>
                                 <td>{{ $scr?->temperature_c !== null ? number_format((float) $scr->temperature_c, 1).' °C' : 'Pending' }}</td>
                             </tr>

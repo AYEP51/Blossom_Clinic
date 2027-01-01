@@ -51,7 +51,7 @@ class PrototypeHeightGate:
             self.live_object_height_cm = None
             self.live_object_weight_kg = None
             return None
-        self.live_object_height_cm = round(height, 1) if 5 <= height <= 23 else None
+        self.live_object_height_cm = round(height, 1) if 1.5 <= height <= 25.0 else None
         if self.live_object_height_cm is None:
             self.samples.clear()
             self.weight_samples.clear()
@@ -64,8 +64,8 @@ class PrototypeHeightGate:
             if len(self.samples) < 4 or max(self.samples) - min(self.samples) > 1.0:
                 return None
             return {'object_height_cm': round(median(self.samples), 1)}
-        net_weight = max(0.0, float(reading['weight_kg']) - (self.baseline_weight_kg or 0.0))
-        self.live_object_weight_kg = round(net_weight, 3) if 0.02 <= net_weight <= 20.0 else None
+        net_weight = abs(float(reading['weight_kg']) - (self.baseline_weight_kg or 0.0))
+        self.live_object_weight_kg = round(net_weight, 3) if 0.005 <= net_weight <= 20.0 else None
         if self.live_object_weight_kg is None:
             self.samples.clear()
             self.weight_samples.clear()

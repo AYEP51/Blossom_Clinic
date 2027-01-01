@@ -169,7 +169,7 @@
                             <tr>
                                 <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
                                 <td>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }}</td>
-                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $appointment->bmi ?? '—' }}</td>
+                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / @include('partials.bmi-badge', ['bmi' => $appointment->bmi, 'compact' => true, 'empty' => '—'])</td>
                                 <td class="nowrap-cell">
                                     @if ($tempVal !== null)
                                         <span class="status-pill pill-compact {{ $tempTone }}">{{ number_format($tempVal, 1) }} °C</span>

@@ -783,6 +783,7 @@ document.addEventListener('DOMContentLoaded', () => {
         value('height', manualEditingAppointment.height_cm ?? editDemoHeight);
         value('weight', manualEditingAppointment.weight_kg);
         value('bmi', manualEditingAppointment.bmi);
+        updateBmiBadge(manualEditingAppointment.bmi);
         renderScreeningPanel(manualEditingAppointment, false);
       } else {
         el('patient-empty').hidden = !!patient; el('patient-details').hidden = !patient;
@@ -794,9 +795,11 @@ document.addEventListener('DOMContentLoaded', () => {
           typeEl.textContent = patient.service_type_label || 'Outpatient';
           typeEl.className = 'visit-type-pill ' + (patient.service_type === 'medical_checkup' ? 'is-checkup' : 'is-outpatient');
           value('height', patient.height_cm ?? demoHeight); value('weight', patient.weight_kg); value('bmi', patient.bmi);
+          updateBmiBadge(patient.bmi);
           renderScreeningPanel(patient);
         } else {
           ['height','weight','bmi'].forEach(id => value(id, null));
+          updateBmiBadge(null);
           loadedFormAppointment = null;
           renderScreeningPanel(null);
         }
@@ -1003,6 +1006,52 @@ document.addEventListener('DOMContentLoaded', () => {
     timeEl.textContent = visit.slot || visit.appointment_time || '—';
     cell.append(dateEl, timeEl);
   }
+  const bmiClasses = ['bmi-underweight', 'bmi-normal', 'bmi-overweight', 'bmi-obese-1', 'bmi-obese-2'];
+  const bmiChipClasses = ['bmi-chip-underweight', 'bmi-chip-normal', 'bmi-chip-overweight', 'bmi-chip-obese-1', 'bmi-chip-obese-2'];
+  function classifyBmi(raw) {
+    const val = Number(raw);
+    if (!raw || !Number.isFinite(val) || val <= 0) return null;
+    if (val < 18.5) return { label: 'Underweight', short: 'Underweight', cls: 'bmi-underweight', chip: 'bmi-chip-underweight' };
+    if (val < 25.0) return { label: 'Normal', short: 'Normal', cls: 'bmi-normal', chip: 'bmi-chip-normal' };
+    if (val < 30.0) return { label: 'Overweight', short: 'Overweight', cls: 'bmi-overweight', chip: 'bmi-chip-overweight' };
+    if (val < 35.0) return { label: 'Obese (Class I)', short: 'Obese I', cls: 'bmi-obese-1', chip: 'bmi-chip-obese-1' };
+    return { label: 'Obese (Class II+)', short: 'Obese II+', cls: 'bmi-obese-2', chip: 'bmi-chip-obese-2' };
+  }
+  function updateBmiBadge(raw) {
+    const cat = classifyBmi(raw);
+    const pill = el('bmi-category');
+    const tile = el('bmi-tile');
+    if (pill) {
+      pill.classList.remove(...bmiClasses);
+      if (cat) {
+        pill.textContent = cat.short;
+        pill.classList.add(cat.cls);
+        pill.hidden = false;
+      } else {
+        pill.textContent = '';
+        pill.hidden = true;
+      }
+    }
+    if (tile) {
+      tile.classList.remove(...bmiChipClasses);
+      if (cat) tile.classList.add(cat.chip);
+    }
+  }
+  function appendMetricsCell(row, visit) {
+    const cell = row.insertCell();
+    const metricsText = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
+    const line = document.createElement('span');
+    line.textContent = metricsText;
+    cell.append(line);
+    const cat = classifyBmi(visit.bmi);
+    if (cat) {
+      cell.append(' ');
+      const pill = document.createElement('span');
+      pill.className = 'bmi-pill ' + cat.cls;
+      pill.textContent = cat.short;
+      cell.append(pill);
+    }
+  }
   function createTempPill(scr) {
     const pill = document.createElement('span');
     if (scr?.temperature_done && scr.temperature_c !== null && scr.temperature_c !== undefined) {
@@ -1054,7 +1103,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const scr = visit.screening;
         const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        appendMetricsCell(row, visit);
         row.insertCell().append(createTempPill(scr));
         row.insertCell().textContent = formatCareSummary(visit);
         appendActionButton(row.insertCell(), visit);
@@ -1069,9 +1119,9 @@ document.addEventListener('DOMContentLoaded', () => {
       } else checkupList.forEach(visit => {
         const row = chkBody.insertRow();
         const scr = visit.screening;
-        const metrics = `${visit.height_cm == null ? '—' : visit.height_cm + ' cm'} / ${visit.weight_kg == null ? '—' : visit.weight_kg + ' kg'} / ${visit.bmi ?? '—'}`;
         appendDateTimeCell(row, visit);
-        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status, metrics].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        [visit.queue || '—', visit.name, visit.scan_status, visit.sensor_status].forEach(item => { row.insertCell().textContent = item ?? '—'; });
+        appendMetricsCell(row, visit);
         row.insertCell().append(createTempPill(scr));
         row.insertCell().append(createCheckupStatusPill(visit));
         row.insertCell().textContent = formatCareSummary(visit);

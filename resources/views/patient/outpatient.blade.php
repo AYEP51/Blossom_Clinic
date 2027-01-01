@@ -97,7 +97,7 @@
                                 <td class="nowrap-cell"><strong>{{ $appointment->appointment_date->format('d M Y') }}</strong><br><span class="muted">{{ $appointment->slotWindowLabel() }}</span></td>
                                 <td>{{ $appointment->doctor?->doctor_name ?? 'Assigned by queue' }}<br><span class="muted">{{ $appointment->doctor?->room ?? $appointment->queue?->room ?? 'Pending' }}</span></td>
                                 <td class="nowrap-cell"><strong>{{ $appointment->queue?->queue_number ?? 'Pending' }}</strong></td>
-                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / {{ $appointment->displayBmi() }}</td>
+                                <td class="nowrap-cell">{{ $appointment->displayHeight() }} / {{ $appointment->weight_kg ? $appointment->weight_kg.' kg' : '—' }} / @include('partials.bmi-badge', ['bmi' => $appointment->bmi, 'compact' => true, 'empty' => 'Not recorded'])</td>
                                 <td class="nowrap-cell">{{ $appointment->screening?->temperature_c !== null ? number_format((float) $appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
                                 <td class="nowrap-cell">
                                     @if ($appointment->payment)

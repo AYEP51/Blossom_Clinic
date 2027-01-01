@@ -92,7 +92,25 @@
                 <tr>
                     <td>{{ $appointment->displayHeight() }}</td>
                     <td>{{ $appointment->weight_kg ? number_format((float) $appointment->weight_kg, 1).' kg' : 'Awaiting' }}</td>
-                    <td>{{ $appointment->displayBmi() }}</td>
+                    <td>
+                        @php
+                            $reportBmiCat = \App\Support\BmiCategory::classify($appointment->bmi);
+                            $reportBmiStyle = match ($reportBmiCat['code'] ?? '') {
+                                'underweight' => 'background:#e0f2fe;border:1px solid #0284c7;color:#0369a1;',
+                                'normal' => 'background:#dcfce7;border:1px solid #16a34a;color:#15803d;',
+                                'overweight' => 'background:#fef9c3;border:1px solid #ca8a04;color:#854d0e;',
+                                'obese_1' => 'background:#ffedd5;border:1px solid #ea580c;color:#9a3412;',
+                                'obese_2' => 'background:#fee2e2;border:1px solid #dc2626;color:#991b1b;',
+                                default => '',
+                            };
+                        @endphp
+                        @if ($reportBmiCat)
+                            <strong>{{ number_format((float) $appointment->bmi, 2) }}</strong>
+                            <span class="bmi-pill {{ $reportBmiCat['class'] }}" style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:9px;font-weight:700;margin-left:4px;{{ $reportBmiStyle }}">{{ $reportBmiCat['label'] }}</span>
+                        @else
+                            {{ $appointment->displayBmi() }}
+                        @endif
+                    </td>
                     @if ($role === 'admin')
                         <td>{{ $screening?->recorder?->name ?? 'Clinic Staff' }}</td>
                     @endif

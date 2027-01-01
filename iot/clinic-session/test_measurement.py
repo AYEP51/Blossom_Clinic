@@ -99,6 +99,20 @@ class MeasurementGateTest(unittest.TestCase):
         self.assertEqual(gate.live_object_height_cm, 10.0)
         self.assertEqual(gate.live_object_weight_kg, 0.5)
 
+    def test_prototype_detects_short_and_light_objects(self):
+        gate = PrototypeHeightGate()
+        gate.select(101)
+        empty = {'prototype_mode': True, 'distance_cm': 18.0, 'weight_connected': True, 'weight_calibrated': True, 'weight_kg': 0.001}
+        short_light = {'prototype_mode': True, 'distance_cm': 16.5, 'weight_connected': True, 'weight_calibrated': True, 'weight_kg': 0.009}
+        for _ in range(4):
+            self.assertIsNone(gate.feed(empty))
+        self.assertEqual(gate.baseline_distance_cm, 18.0)
+        for _ in range(4):
+            result = gate.feed(short_light)
+        self.assertEqual(result, {'object_height_cm': 1.5, 'object_weight_kg': 0.008})
+        self.assertEqual(gate.live_object_height_cm, 1.5)
+        self.assertEqual(gate.live_object_weight_kg, 0.008)
+
 
 if __name__ == '__main__':
     unittest.main()

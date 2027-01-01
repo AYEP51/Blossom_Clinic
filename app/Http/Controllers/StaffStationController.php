@@ -145,6 +145,7 @@ class StaffStationController extends Controller
                     'prototype_demo_height_cm' => $visit->prototype_demo_height_cm,
                     'weight_kg' => $visit->weight_kg,
                     'bmi' => $visit->bmi,
+                    'bmi_category' => $visit->bmiCategory(),
                     'screening' => $visit->screening?->clinicalSummary(),
                     'scan_status' => $visit->missed_check_in_at ? 'Cancelled · missed check-in' : ($visit->appointment_status === 'cancelled' ? 'Cancelled' : ($visit->queue?->check_in_time ? 'QR scanned' : 'Awaiting QR')),
                     'sensor_status' => $visit->vitals_recorded_at ? ($visit->weight_kg !== null ? 'Height, weight & BMI saved' : 'Height saved') : 'Awaiting sensor',
@@ -256,6 +257,7 @@ class StaffStationController extends Controller
             'prototype_demo_height_cm' => $appointment->prototype_demo_height_cm,
             'weight_kg' => $appointment->weight_kg,
             'bmi' => $appointment->bmi,
+            'bmi_category' => $appointment->bmiCategory(),
             'screening' => $appointment->screening?->clinicalSummary(),
         ];
     }

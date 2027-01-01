@@ -808,7 +808,10 @@ class PatientController extends Controller
                 'source' => $sourceLabel($weightAppt),
             ] : null,
             'bmi' => $bmiAppt ? [
-                'value' => (string) $bmiAppt->bmi,
+                'value' => number_format((float) $bmiAppt->bmi, 2),
+                'bmi_value' => (float) $bmiAppt->bmi,
+                'bmi_category' => $bmiAppt->bmiCategory(),
+                'tone' => $bmiAppt->bmiCategory()['tone'] ?? null,
                 'source' => $sourceLabel($bmiAppt),
             ] : null,
             'temp' => $tempAppt ? [

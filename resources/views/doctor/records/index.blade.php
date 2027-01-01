@@ -89,7 +89,7 @@
                                 <td class="cell-wrap">{{ $record->medicine ?: '-' }}</td>
                                 <td>{{ $record->appointment?->displayHeight() ?? '—' }}</td>
                                 <td>{{ $record->appointment?->weight_kg ? $record->appointment->weight_kg . ' kg' : '—' }}</td>
-                                <td>{{ $record->appointment?->displayBmi() ?? '—' }}</td>
+                                <td>@include('partials.bmi-badge', ['bmi' => $record->appointment?->bmi, 'compact' => true, 'empty' => '—'])</td>
                                 <td>{{ $record->appointment?->screening?->temperature_c !== null ? number_format((float) $record->appointment->screening->temperature_c, 1).' °C' : '—' }}</td>
                                 <td>RM {{ number_format((float) ($record->consultation_fee ?? $record->appointment?->payment?->payment_amount ?? 80), 2) }}</td>
                                 <td>{{ $record->follow_up_date?->format('M d, Y') ?? $record->follow_up_at?->format('M d, Y') ?? '—' }}</td>
